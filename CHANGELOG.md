@@ -1,5 +1,13 @@
 # Pocagi Changelog
 
+## [Unreleased] - 2026-12-04 (conversations)
+### Added
+- **The generative-UI chat is a conversation.** Every reply stays on screen and interactive; changes you make to any reply's widgets (checkbox, switch, slider, number, radio, combo, input, colour, date, rating, sortable order, checklist items, tabs, graph/cfg selection, section children) are captured against what was last sent and go to the model with your next message as `My changes to your UI:` lines. A note shows how many changes are pending (with discard); a generated button sends immediately. Verified in the browser: a two-turn lighting conversation, with the second reply responding to the user's slider change.
+- History sent to the model: the last 6 messages within 6,000 characters, assistant turns as compact validated JSON. Intent routing reads only what the user typed.
+- **Multi-turn eval** (`src/ui/eval/conversation.js`): 8 two-turn conversations whose follow-ups carry changes simulated from the model's own first reply. On SmolLM2-360M: all 8 second turns validated with zero issues; 94% strict parse and 88% validation pass across all 16 replies. The model's prose sometimes parrots the change lines.
+- **CPU fallback engine** when the GPU can't run WebLLM (Firefox and Safari on Apple Silicon report `maxStorageBuffersPerShaderStage=9`, WebLLM needs 10), plus `?engine=transformers` to force it.
+- **Versioned asset URLs** per build: Cloudflare's 4-hour browser cache had kept stale workers alive after deploys.
+
 ## [Unreleased] - 2026-12-04 (charts, graphs and diagrams)
 ### Added
 - **9 visualisation elements** (37 total): `chart bars boxplot band heatmap timeline graph cfg bubbles`, built on **egui_plot 0.36**, **egui_graphs 0.31**, a port of **egui-cfg** (MIT, vendored as `cfg_view.rs`) and deterministic circle packing, chosen from Rerun's `plots` and `graphs` examples (`docs/viz-element-map.md`). Verified in the browser: line/area/step/scatter plots, bars, box plot, uncertainty band, heatmap, timeline, force/tree/circle/grid graphs, a control-flow graph with true/false edges and self-loops, and bubbles.

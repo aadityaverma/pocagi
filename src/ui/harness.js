@@ -55,13 +55,23 @@ export const DEFAULTS = {
 // would), or an arm that merely omits `sampling` silently loses the penalties.
 const defined = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 
+// The app appends the user's widget changes after this marker. Route on what the
+// user typed, not on widget labels from the previous reply.
+export const CHANGES_MARKER = "\n\nMy changes to your UI:";
+const LEGACY_STATE_MARKER = "\n\nCurrent UI state:";
+
+/** The part of a user turn the user actually typed. */
+export function typedText(content) {
+  return String(content).split(CHANGES_MARKER)[0].split(LEGACY_STATE_MARKER)[0];
+}
+
 export function prepareUiRequest(engine, turns, opts = {}) {
   const o = { ...DEFAULTS, ...defined(opts) };
   const constraint = engine.capabilities.constrained ? o.constraint : "none";
   // Routing reads the LAST user turn. It narrows the schema's first widget slot
   // (only meaningful when constrained) and tells the model in plain words.
   const lastUser = [...turns].reverse().find((m) => m.role === "user")?.content ?? "";
-  const routed = o.route ? route(lastUser.split("\n\nCurrent UI state:")[0], { types: typesFor(o.profile) }) : null;
+  const routed = o.route ? route(typedText(lastUser), { types: typesFor(o.profile) }) : null;
   const withHint = routed
     ? turns.map((m, i) => (i === turns.length - 1 && m.role === "user" ? { ...m, content: m.content + hintLine(routed) } : m))
     : turns;

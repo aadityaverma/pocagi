@@ -61,7 +61,8 @@ function rules(profile) {
 - Node types: ${types}.
 - In text you may use markdown: **bold**, *italic*, ==highlight==, \`code\`, ~~strike~~, and emoji.
 - Use specific, realistic values taken from the request. Never write generic words like "string", "label" or "Item 1".
-- Prefer the few nodes that fit the request over many.`;
+- Prefer the few nodes that fit the request over many.
+- If the user's message lists "My changes to your UI", those are their answers to your last reply: respond to them and show the next useful step.`;
 }
 
 /** The examples a profile shows the model. */

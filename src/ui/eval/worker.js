@@ -3,6 +3,7 @@
 // responsive to read progress).
 import { createWebLLMEngine } from "../engines/webllm.js";
 import { runEval } from "./run.js";
+import { CONVERSATIONS, runConversations } from "./conversation.js";
 import { warmUp } from "../harness.js";
 import { PROMPTS, QUICK, RICH_PROMPTS, VIZ_PROMPTS } from "./prompts.js";
 
@@ -32,7 +33,8 @@ self.onmessage = async (e) => {
     state.done = 0;
     state.status = "running";
     push();
-    state.result = await runEval(engine, prompts, arms, {
+    if (set === "conv") state.total = CONVERSATIONS.length * 2 * arms.length;
+    state.result = await (set === "conv" ? (e, _p, a, o) => runConversations(e, CONVERSATIONS, a, o) : runEval)(engine, prompts, arms, {
       temperature, maxTokens, seed,
       onRecord: (rec) => {
         state.done += 1;
