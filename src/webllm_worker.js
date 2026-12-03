@@ -4,6 +4,7 @@
 import { createWebLLMEngine } from "./ui/engines/webllm.js";
 import { prepareUiRequest, warmUp } from "./ui/harness.js";
 import { assertEngine } from "./ui/engine.js";
+import { chooseEngine, isGpuCapabilityError, probeWebGPU } from "./ui/engines/select.js";
 
 let engine = null;
 let currentConfig = {};
@@ -39,10 +40,31 @@ self.onmessage = async (event) => {
       currentConfig = cfg;
       lastProgressText = null;
       if (engine) await engine.unload();
-      engine = await createEngine(cfg.engine ?? "webllm");
+      // Pick the engine this device can actually run, before any download.
+      const choice = chooseEngine({ requested: cfg.engine, ...(await probeWebGPU()) });
+      console.log(`Engine: ${choice.engine} (${choice.reason})`);
+      if (choice.engine === "transformers" && choice.reason !== "requested") {
+        postProgress({ text: `Using the compatible CPU engine (${choice.reason})`, progress: 0 });
+      }
+      engine = await createEngine(choice.engine);
       console.log(`Initializing ${engine.name} engine: ${cfg.modelId} (${cfg.dtype ?? "q4f16"})`);
-      const loaded = await engine.load(cfg, postProgress);
-      console.log(`Model initialized: ${loaded}`);
+      let loaded;
+      try {
+        loaded = await engine.load(cfg, postProgress);
+      } catch (e) {
+        // A limit the probe did not cover can still fail at device creation.
+        if (engine.name !== "webllm" || !isGpuCapabilityError(e)) throw e;
+        console.warn("WebLLM cannot run on this GPU; falling back to the CPU engine.", e);
+        postProgress({ text: "This GPU can't run WebLLM; switching to the compatible CPU engine", progress: 0 });
+        try {
+          await engine.unload();
+        } catch {
+          /* engine never finished starting */
+        }
+        engine = await createEngine("transformers");
+        loaded = await engine.load(cfg, postProgress);
+      }
+      console.log(`Model initialized: ${loaded} on ${engine.name}`);
       // Compile the output grammar now so the first message is not a 10 s wait.
       postProgress({ text: "Compiling output grammar", progress: 0.99 });
       try {

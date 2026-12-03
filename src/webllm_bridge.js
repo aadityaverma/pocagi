@@ -100,7 +100,20 @@ export async function webllmSupported() {
 let lastConfigJson = null;
 let compiledProfile = "full";
 
+// `?engine=transformers` in the page URL forces the CPU engine, so the fallback
+// path can be checked on any machine (the worker otherwise picks by GPU limits).
+function withUrlOverrides(configJson) {
+  try {
+    const engine = new URLSearchParams(globalThis.location?.search ?? "").get("engine");
+    if (engine !== "transformers" && engine !== "webllm") return configJson;
+    return JSON.stringify({ ...JSON.parse(configJson), engine });
+  } catch {
+    return configJson;
+  }
+}
+
 export async function initModel(configJson, onProgress) {
+  configJson = withUrlOverrides(configJson);
   lastConfigJson = configJson;
   try {
     compiledProfile = JSON.parse(configJson).profile || "full";
