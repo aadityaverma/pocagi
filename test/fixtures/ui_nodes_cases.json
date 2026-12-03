@@ -1,0 +1,1719 @@
+[
+ {
+  "name": "valid_trip",
+  "input": "[{\"type\":\"text\",\"md\":\"Here is a **3-day Goa plan** 🏖️\"},{\"type\":\"checklist\",\"items\":[{\"label\":\"Book flights\",\"checked\":true},{\"label\":\"Pack sunscreen\",\"checked\":false}]},{\"type\":\"progress\",\"label\":\"Budget used\",\"value\":0.4}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Here is a **3-day Goa plan** 🏖️"
+   },
+   {
+    "type": "checklist",
+    "items": [
+     {
+      "label": "Book flights",
+      "checked": true
+     },
+     {
+      "label": "Pack sunscreen",
+      "checked": false
+     }
+    ]
+   },
+   {
+    "type": "progress",
+    "label": "Budget used",
+    "value": 0.4
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "fenced",
+  "input": "```json\n[{\"type\":\"text\",\"md\":\"Hi\"},{\"type\":\"button\",\"label\":\"Go\"}]\n```",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Hi"
+   },
+   {
+    "type": "button",
+    "label": "Go"
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "prose_around_array",
+  "input": "Sure! [{\"type\":\"text\",\"md\":\"Hi\"}] hope that helps",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Hi"
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "bare_object_wrapped",
+  "input": "{\"type\":\"text\",\"md\":\"Solo\"}",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Solo"
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "slider_min_gt_max",
+  "input": "[{\"type\":\"text\",\"md\":\"Volume\"},{\"type\":\"slider\",\"label\":\"Volume\",\"min\":10,\"max\":0,\"value\":5}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Volume"
+   },
+   {
+    "type": "slider",
+    "label": "Volume",
+    "min": 0,
+    "max": 10,
+    "value": 5
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "slider_min_eq_max",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"slider\",\"label\":\"Gain\",\"min\":5,\"max\":5,\"value\":5}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "slider",
+    "label": "Gain",
+    "min": 5,
+    "max": 6,
+    "value": 5
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "slider_value_out_of_range",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"slider\",\"label\":\"Brightness\",\"min\":0,\"max\":10,\"value\":50}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "slider",
+    "label": "Brightness",
+    "min": 0,
+    "max": 10,
+    "value": 10
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "progress_out_of_range",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"progress\",\"label\":\"Upload\",\"value\":1.7},{\"type\":\"progress\",\"label\":\"Download\",\"value\":-1}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "progress",
+    "label": "Upload",
+    "value": 1
+   },
+   {
+    "type": "progress",
+    "label": "Download",
+    "value": 0
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "combo_selected_missing",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"combo\",\"label\":\"Size\",\"options\":[\"S\",\"M\",\"L\"],\"selected\":\"XL\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "combo",
+    "label": "Size",
+    "options": [
+     "S",
+     "M",
+     "L"
+    ],
+    "selected": "S"
+   }
+  ],
+  "issues": [
+   "selected_fixed"
+  ]
+ },
+ {
+  "name": "combo_dedupe_and_cap",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"combo\",\"label\":\"Day\",\"options\":[\"Mon\",\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\",\"Sat\",\"Sun\"],\"selected\":\"Tue\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "combo",
+    "label": "Day",
+    "options": [
+     "Mon",
+     "Tue",
+     "Wed",
+     "Thu",
+     "Fri",
+     "Sat"
+    ],
+    "selected": "Tue"
+   }
+  ],
+  "issues": [
+   "truncated"
+  ]
+ },
+ {
+  "name": "placeholders_dropped",
+  "input": "[{\"type\":\"text\",\"md\":\"Settings\"},{\"type\":\"checkbox\",\"label\":\"string\",\"checked\":false},{\"type\":\"button\",\"label\":\"Item 1\"},{\"type\":\"checkbox\",\"label\":\"Dark mode\",\"checked\":true}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Settings"
+   },
+   {
+    "type": "checkbox",
+    "label": "Dark mode",
+    "checked": true
+   }
+  ],
+  "issues": [
+   "placeholder"
+  ]
+ },
+ {
+  "name": "placeholder_checklist_item_only",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"checklist\",\"items\":[{\"label\":\"Buy milk\",\"checked\":false},{\"label\":\"...\",\"checked\":false}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "checklist",
+    "items": [
+     {
+      "label": "Buy milk",
+      "checked": false
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "placeholder"
+  ]
+ },
+ {
+  "name": "empty_nodes_dropped",
+  "input": "[{\"type\":\"text\",\"md\":\"Hello\"},{\"type\":\"text\",\"md\":\"   \"},{\"type\":\"checklist\",\"items\":[]},{\"type\":\"button\",\"label\":\"\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Hello"
+   }
+  ],
+  "issues": [
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "too_many_nodes",
+  "input": "[{\"type\":\"text\",\"md\":\"1\"},{\"type\":\"button\",\"label\":\"A\"},{\"type\":\"button\",\"label\":\"B\"},{\"type\":\"button\",\"label\":\"C\"},{\"type\":\"button\",\"label\":\"D\"},{\"type\":\"button\",\"label\":\"E\"},{\"type\":\"button\",\"label\":\"F\"},{\"type\":\"button\",\"label\":\"G\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "1"
+   },
+   {
+    "type": "button",
+    "label": "A"
+   },
+   {
+    "type": "button",
+    "label": "B"
+   },
+   {
+    "type": "button",
+    "label": "C"
+   },
+   {
+    "type": "button",
+    "label": "D"
+   },
+   {
+    "type": "button",
+    "label": "E"
+   }
+  ],
+  "issues": [
+   "too_many_nodes"
+  ]
+ },
+ {
+  "name": "section_ok",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"section\",\"title\":\"Advanced\",\"open\":false,\"children\":[{\"type\":\"checkbox\",\"label\":\"Debug\",\"checked\":false},{\"type\":\"slider\",\"label\":\"Retries\",\"min\":0,\"max\":5,\"value\":3}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "section",
+    "title": "Advanced",
+    "open": false,
+    "children": [
+     {
+      "type": "checkbox",
+      "label": "Debug",
+      "checked": false
+     },
+     {
+      "type": "slider",
+      "label": "Retries",
+      "min": 0,
+      "max": 5,
+      "value": 3
+     }
+    ]
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "section_nested_and_capped",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"section\",\"title\":\"More\",\"open\":true,\"children\":[{\"type\":\"section\",\"title\":\"Inner\",\"open\":true,\"children\":[{\"type\":\"button\",\"label\":\"Z\"}]},{\"type\":\"button\",\"label\":\"A\"},{\"type\":\"button\",\"label\":\"B\"},{\"type\":\"button\",\"label\":\"C\"},{\"type\":\"button\",\"label\":\"D\"},{\"type\":\"button\",\"label\":\"E\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "section",
+    "title": "More",
+    "open": true,
+    "children": [
+     {
+      "type": "button",
+      "label": "A"
+     },
+     {
+      "type": "button",
+      "label": "B"
+     },
+     {
+      "type": "button",
+      "label": "C"
+     },
+     {
+      "type": "button",
+      "label": "D"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "nested_section",
+   "truncated"
+  ]
+ },
+ {
+  "name": "section_without_children_dropped",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"section\",\"title\":\"Empty\",\"open\":true,\"children\":[]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   }
+  ],
+  "issues": [
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "bad_url_dropped",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"link\",\"label\":\"Click\",\"url\":\"javascript:alert(1)\"},{\"type\":\"link\",\"label\":\"Docs\",\"url\":\"https://example.com/docs\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "link",
+    "label": "Docs",
+    "url": "https://example.com/docs"
+   }
+  ],
+  "issues": [
+   "bad_url"
+  ]
+ },
+ {
+  "name": "text_moved_first",
+  "input": "[{\"type\":\"slider\",\"label\":\"Volume\",\"min\":0,\"max\":10,\"value\":4},{\"type\":\"text\",\"md\":\"Adjust it\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Adjust it"
+   },
+   {
+    "type": "slider",
+    "label": "Volume",
+    "min": 0,
+    "max": 10,
+    "value": 4
+   }
+  ],
+  "issues": [
+   "reordered_text"
+  ]
+ },
+ {
+  "name": "unknown_type_dropped",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"video\",\"url\":\"https://e.com/v.mp4\"},42]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   }
+  ],
+  "issues": [
+   "unknown_type"
+  ]
+ },
+ {
+  "name": "checklist_capped",
+  "input": "[{\"type\":\"text\",\"md\":\"x\"},{\"type\":\"checklist\",\"items\":[{\"label\":\"a1\",\"checked\":false},{\"label\":\"b2\",\"checked\":false},{\"label\":\"c3\",\"checked\":false},{\"label\":\"d4\",\"checked\":false},{\"label\":\"e5\",\"checked\":false},{\"label\":\"f6\",\"checked\":false},{\"label\":\"g7\",\"checked\":false},{\"label\":\"h8\",\"checked\":false},{\"label\":\"i9\",\"checked\":false},{\"label\":\"j10\",\"checked\":false}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "checklist",
+    "items": [
+     {
+      "label": "a1",
+      "checked": false
+     },
+     {
+      "label": "b2",
+      "checked": false
+     },
+     {
+      "label": "c3",
+      "checked": false
+     },
+     {
+      "label": "d4",
+      "checked": false
+     },
+     {
+      "label": "e5",
+      "checked": false
+     },
+     {
+      "label": "f6",
+      "checked": false
+     },
+     {
+      "label": "g7",
+      "checked": false
+     },
+     {
+      "label": "h8",
+      "checked": false
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "truncated"
+  ]
+ },
+ {
+  "name": "truncated_json_is_salvaged",
+  "input": "[{\"type\":\"text\",\"md\":\"Hi\"},{\"type\":\"checkbox\",\"label\":\"Dar",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Hi"
+   }
+  ],
+  "issues": [
+   "salvaged"
+  ]
+ },
+ {
+  "name": "plain_prose_falls_back_to_text",
+  "input": "I cannot do that.",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "I cannot do that."
+   }
+  ],
+  "issues": [
+   "parse_failed"
+  ]
+ },
+ {
+  "name": "duplicates_dropped",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"heading\", \"md\": \"Details\"}, {\"type\": \"heading\", \"md\": \"Details\"}, {\"type\": \"button\", \"label\": \"Go\"}, {\"type\": \"section\", \"title\": \"S\", \"open\": true, \"children\": [{\"type\": \"button\", \"label\": \"A\"}, {\"type\": \"button\", \"label\": \"A\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "heading",
+    "md": "Details"
+   },
+   {
+    "type": "button",
+    "label": "Go"
+   },
+   {
+    "type": "section",
+    "title": "S",
+    "open": true,
+    "children": [
+     {
+      "type": "button",
+      "label": "A"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "duplicate"
+  ]
+ },
+ {
+  "name": "template_and_html_leaks_dropped",
+  "input": "[{\"type\": \"text\", \"md\": \"Settings\"}, {\"type\": \"checkbox\", \"label\": \"{{title}}\", \"checked\": false}, {\"type\": \"button\", \"label\": \"<b>Go</b>\"}, {\"type\": \"heading\", \"md\": \"<h3>Study Plan</h3>\"}, {\"type\": \"checkbox\", \"label\": \"Dark mode\", \"checked\": true}, {\"type\": \"checkbox\", \"label\": \"Use a < b\", \"checked\": false}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Settings"
+   },
+   {
+    "type": "checkbox",
+    "label": "Dark mode",
+    "checked": true
+   },
+   {
+    "type": "checkbox",
+    "label": "Use a < b",
+    "checked": false
+   }
+  ],
+  "issues": [
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v2_switch_and_radio",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"switch\", \"label\": \"Notifications\", \"checked\": true}, {\"type\": \"radio\", \"label\": \"Size\", \"options\": [\"S\", \"M\", \"L\"], \"selected\": \"XL\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "switch",
+    "label": "Notifications",
+    "checked": true
+   },
+   {
+    "type": "radio",
+    "label": "Size",
+    "options": [
+     "S",
+     "M",
+     "L"
+    ],
+    "selected": "S"
+   }
+  ],
+  "issues": [
+   "selected_fixed"
+  ]
+ },
+ {
+  "name": "v2_number_like_slider",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"number\", \"label\": \"Angle\", \"value\": 400, \"min\": 360, \"max\": 0, \"unit\": \"degrees-long\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "number",
+    "label": "Angle",
+    "value": 360,
+    "min": 0,
+    "max": 360,
+    "unit": "degrees-"
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "v2_input_kinds_and_placeholders",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"input\", \"label\": \"Email\", \"value\": \"string\", \"hint\": \"you@example.com\", \"kind\": \"email\"}, {\"type\": \"input\", \"label\": \"Pass\", \"value\": \"\", \"hint\": \"\", \"kind\": \"password\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "input",
+    "label": "Email",
+    "value": "",
+    "hint": "you@example.com",
+    "kind": "text"
+   },
+   {
+    "type": "input",
+    "label": "Pass",
+    "value": "",
+    "hint": "",
+    "kind": "password"
+   }
+  ],
+  "issues": [
+   "clamped",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v2_color_valid_and_invalid",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"color\", \"label\": \"Accent\", \"value\": \"#3366FF\"}, {\"type\": \"color\", \"label\": \"Bad\", \"value\": \"blue\"}, {\"type\": \"color\", \"label\": \"Short\", \"value\": \"#fff\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "color",
+    "label": "Accent",
+    "value": "#3366ff"
+   }
+  ],
+  "issues": [
+   "bad_value"
+  ]
+ },
+ {
+  "name": "v2_date_valid_and_invalid",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"date\", \"label\": \"Start\", \"value\": \"2024-02-29\"}, {\"type\": \"date\", \"label\": \"Leap\", \"value\": \"2023-02-29\"}, {\"type\": \"date\", \"label\": \"Word\", \"value\": \"next friday\"}, {\"type\": \"date\", \"label\": \"Old\", \"value\": \"1850-01-01\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "date",
+    "label": "Start",
+    "value": "2024-02-29"
+   }
+  ],
+  "issues": [
+   "bad_value"
+  ]
+ },
+ {
+  "name": "v2_rating_rounding",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"rating\", \"label\": \"Food\", \"value\": 3.6}, {\"type\": \"rating\", \"label\": \"Service\", \"value\": 9}, {\"type\": \"rating\", \"label\": \"Price\", \"value\": -2}, {\"type\": \"rating\", \"label\": \"Mid\", \"value\": 2.5}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "rating",
+    "label": "Food",
+    "value": 4
+   },
+   {
+    "type": "rating",
+    "label": "Service",
+    "value": 5
+   },
+   {
+    "type": "rating",
+    "label": "Price",
+    "value": 0
+   },
+   {
+    "type": "rating",
+    "label": "Mid",
+    "value": 3
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "v2_sortable_filters",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"sortable\", \"label\": \"Priorities\", \"items\": [\"Ship\", \"Test\", \"Test\", \"...\", \"Docs\"]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "sortable",
+    "label": "Priorities",
+    "items": [
+     "Ship",
+     "Test",
+     "Docs"
+    ]
+   }
+  ],
+  "issues": [
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v2_divider_spinner_callout",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"divider\"}, {\"type\": \"spinner\", \"label\": \"Syncing\"}, {\"type\": \"callout\", \"kind\": \"danger\", \"md\": \"Careful\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "divider"
+   },
+   {
+    "type": "spinner",
+    "label": "Syncing"
+   },
+   {
+    "type": "callout",
+    "kind": "info",
+    "md": "Careful"
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "v2_stat",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"stat\", \"label\": \"Users\", \"value\": \"1.2k\", \"delta\": \"+4% this week and more\", \"trend\": \"sideways\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "stat",
+    "label": "Users",
+    "value": "1.2k",
+    "delta": "+4% this wee",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "v2_kv_filters",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"kv\", \"items\": [{\"key\": \"Host\", \"value\": \"db-1\"}, {\"key\": \"label\", \"value\": \"x\"}, {\"key\": \"Port\", \"value\": \"...\"}, \"oops\"]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "kv",
+    "items": [
+     {
+      "key": "Host",
+      "value": "db-1"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "dropped_empty",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v2_table_pads_cuts_blanks",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"table\", \"columns\": [\"Name\", \"Qty\"], \"rows\": [[\"Tea\"], [\"Milk\", \"2\", \"extra\"], [\"\", \"\"], [\"Eggs\", \"string\"]]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "table",
+    "columns": [
+     "Name",
+     "Qty"
+    ],
+    "rows": [
+     [
+      "Tea",
+      ""
+     ],
+     [
+      "Milk",
+      "2"
+     ],
+     [
+      "Eggs",
+      ""
+     ]
+    ]
+   }
+  ],
+  "issues": [
+   "dropped_empty",
+   "placeholder",
+   "truncated"
+  ]
+ },
+ {
+  "name": "v2_table_bad_header_dropped",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"table\", \"columns\": [\"Name\", \"text\"], \"rows\": [[\"a\", \"b\"]]}, {\"type\": \"table\", \"columns\": [\"Only\"], \"rows\": [[\"a\"]]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   }
+  ],
+  "issues": [
+   "dropped_empty",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v2_tabs_dedupe_cap",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"tabs\", \"tabs\": [{\"title\": \"One\", \"md\": \"first\"}, {\"title\": \"One\", \"md\": \"again\"}, {\"title\": \"Two\", \"md\": \"second\"}, {\"title\": \"Three\", \"md\": \"third\"}, {\"title\": \"Four\", \"md\": \"fourth\"}, {\"title\": \"Five\", \"md\": \"fifth\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "tabs",
+    "tabs": [
+     {
+      "title": "One",
+      "md": "first"
+     },
+     {
+      "title": "Two",
+      "md": "second"
+     },
+     {
+      "title": "Three",
+      "md": "third"
+     },
+     {
+      "title": "Four",
+      "md": "fourth"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "truncated"
+  ]
+ },
+ {
+  "name": "v2_tree",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"tree\", \"title\": \"Files\", \"items\": [{\"label\": \"src\", \"children\": [\"main.rs\", \"lib.rs\", \"main.rs\"]}, {\"label\": \"docs\", \"children\": []}, {\"label\": \"Item 4\", \"children\": [\"a\"]}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "tree",
+    "title": "Files",
+    "items": [
+     {
+      "label": "src",
+      "children": [
+       "main.rs",
+       "lib.rs"
+      ]
+     },
+     {
+      "label": "docs",
+      "children": []
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v2_code_keeps_braces",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"code\", \"lang\": \"cobol\", \"code\": \"fn main() {\\n  println!(\\\"{{x}}\\\");\\n}  \\n\\n\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "code",
+    "lang": "text",
+    "code": "fn main() {\n  println!(\"{{x}}\");\n}"
+   }
+  ],
+  "issues": [
+   "clamped"
+  ]
+ },
+ {
+  "name": "v2_code_blank_dropped",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"code\", \"lang\": \"rust\", \"code\": \"   \\n \"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   }
+  ],
+  "issues": [
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "v2_inside_section",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"section\", \"title\": \"Form\", \"open\": true, \"children\": [{\"type\": \"switch\", \"label\": \"On\", \"checked\": false}, {\"type\": \"divider\"}, {\"type\": \"color\", \"label\": \"Bad\", \"value\": \"red\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "section",
+    "title": "Form",
+    "open": true,
+    "children": [
+     {
+      "type": "switch",
+      "label": "On",
+      "checked": false
+     },
+     {
+      "type": "divider"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "bad_value"
+  ]
+ },
+ {
+  "name": "v2_duplicate_dividers_collapse",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"divider\"}, {\"type\": \"button\", \"label\": \"Go\"}, {\"type\": \"divider\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "divider"
+   },
+   {
+    "type": "button",
+    "label": "Go"
+   }
+  ],
+  "issues": [
+   "duplicate"
+  ]
+ },
+ {
+  "name": "section_dedupes_before_cap",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"section\", \"title\": \"S\", \"open\": true, \"children\": [{\"type\": \"button\", \"label\": \"A\"}, {\"type\": \"button\", \"label\": \"A\"}, {\"type\": \"button\", \"label\": \"A\"}, {\"type\": \"button\", \"label\": \"A\"}, {\"type\": \"button\", \"label\": \"A\"}, {\"type\": \"button\", \"label\": \"A\"}, {\"type\": \"button\", \"label\": \"B\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "section",
+    "title": "S",
+    "open": true,
+    "children": [
+     {
+      "type": "button",
+      "label": "A"
+     },
+     {
+      "type": "button",
+      "label": "B"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "duplicate"
+  ]
+ },
+ {
+  "name": "v3_chart_repairs",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"chart\", \"title\": \"Load\", \"x_label\": \"t\", \"y_label\": \"string\", \"series\": [{\"name\": \"cpu\", \"style\": \"wiggly\", \"points\": [[1, 2], [2, \"x\"], [3, 4, 99], [4]]}, {\"name\": \"lonely\", \"style\": \"line\", \"points\": [[1, 1]]}, {\"name\": \"dots\", \"style\": \"scatter\", \"points\": [[1, 1]]}, {\"name\": \"label\", \"style\": \"line\", \"points\": [[1, 1], [2, 2]]}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "chart",
+    "title": "Load",
+    "x_label": "t",
+    "y_label": "",
+    "series": [
+     {
+      "name": "cpu",
+      "style": "line",
+      "points": [
+       [
+        1,
+        2
+       ],
+       [
+        3,
+        4
+       ]
+      ]
+     },
+     {
+      "name": "dots",
+      "style": "scatter",
+      "points": [
+       [
+        1,
+        1
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "clamped",
+   "dropped_empty",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v3_chart_all_series_bad",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"chart\", \"title\": \"Empty\", \"x_label\": \"\", \"y_label\": \"\", \"series\": [{\"name\": \"a\", \"style\": \"line\", \"points\": []}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   }
+  ],
+  "issues": [
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "v3_chart_caps",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"chart\", \"title\": \"Big\", \"x_label\": \"\", \"y_label\": \"\", \"series\": [{\"name\": \"s0\", \"style\": \"line\", \"points\": [[1, 0], [2, 0]]}, {\"name\": \"s1\", \"style\": \"line\", \"points\": [[1, 1], [2, 1]]}, {\"name\": \"s2\", \"style\": \"line\", \"points\": [[1, 2], [2, 2]]}, {\"name\": \"s3\", \"style\": \"line\", \"points\": [[1, 3], [2, 3]]}, {\"name\": \"s4\", \"style\": \"line\", \"points\": [[1, 4], [2, 4]]}, {\"name\": \"pts\", \"style\": \"line\", \"points\": [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7], [8, 8], [9, 9], [10, 10], [11, 11], [12, 12], [13, 13], [14, 14], [15, 15], [16, 16], [17, 17], [18, 18], [19, 19], [20, 20], [21, 21], [22, 22], [23, 23], [24, 24], [25, 25], [26, 26], [27, 27], [28, 28], [29, 29], [30, 30], [31, 31], [32, 32], [33, 33], [34, 34], [35, 35], [36, 36], [37, 37], [38, 38], [39, 39]]}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "chart",
+    "title": "Big",
+    "x_label": "",
+    "y_label": "",
+    "series": [
+     {
+      "name": "s0",
+      "style": "line",
+      "points": [
+       [
+        1,
+        0
+       ],
+       [
+        2,
+        0
+       ]
+      ]
+     },
+     {
+      "name": "s1",
+      "style": "line",
+      "points": [
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        1
+       ]
+      ]
+     },
+     {
+      "name": "s2",
+      "style": "line",
+      "points": [
+       [
+        1,
+        2
+       ],
+       [
+        2,
+        2
+       ]
+      ]
+     },
+     {
+      "name": "s3",
+      "style": "line",
+      "points": [
+       [
+        1,
+        3
+       ],
+       [
+        2,
+        3
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "truncated"
+  ]
+ },
+ {
+  "name": "v3_bars",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"bars\", \"title\": \"Sales\", \"y_label\": \"$\", \"bars\": [{\"label\": \"Jan\", \"value\": 10}, {\"label\": \"Feb\", \"value\": \"x\"}, {\"label\": \"string\", \"value\": 3}, {\"label\": \"Mar\", \"value\": -4}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "bars",
+    "title": "Sales",
+    "y_label": "$",
+    "bars": [
+     {
+      "label": "Jan",
+      "value": 10
+     },
+     {
+      "label": "Mar",
+      "value": -4
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "dropped_empty",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v3_boxplot_sorts_and_drops",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"boxplot\", \"title\": \"Dist\", \"y_label\": \"\", \"boxes\": [{\"label\": \"A\", \"min\": 5, \"q1\": 3, \"median\": 4, \"q3\": 9, \"max\": 1}, {\"label\": \"B\", \"min\": 1, \"q1\": 2, \"median\": \"x\", \"q3\": 4, \"max\": 5}, {\"label\": \"C\", \"min\": 1, \"q1\": 2, \"median\": 3, \"q3\": 4, \"max\": 5}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "boxplot",
+    "title": "Dist",
+    "y_label": "",
+    "boxes": [
+     {
+      "label": "A",
+      "min": 1,
+      "q1": 3,
+      "median": 4,
+      "q3": 5,
+      "max": 9
+     },
+     {
+      "label": "C",
+      "min": 1,
+      "q1": 2,
+      "median": 3,
+      "q3": 4,
+      "max": 5
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "clamped",
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "v3_band_abs_spread",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"band\", \"title\": \"Temp\", \"x_label\": \"h\", \"y_label\": \"C\", \"name\": \"Mean\", \"points\": [[1, 10, -2], [2, 11, 1], [3, \"x\", 1]]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "band",
+    "title": "Temp",
+    "x_label": "h",
+    "y_label": "C",
+    "name": "Mean",
+    "points": [
+     [
+      1,
+      10,
+      2
+     ],
+     [
+      2,
+      11,
+      1
+     ]
+    ]
+   }
+  ],
+  "issues": [
+   "clamped",
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "v3_band_too_short",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"band\", \"title\": \"Temp\", \"x_label\": \"\", \"y_label\": \"\", \"name\": \"Mean\", \"points\": [[1, 10, 2]]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   }
+  ],
+  "issues": [
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "v3_heatmap_pads_and_labels",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"heatmap\", \"title\": \"Corr\", \"x_labels\": [\"a\", \"b\", \"c\", \"d\"], \"y_labels\": [\"r1\"], \"values\": [[1, 2], [3, \"x\", 5], \"bad\", []]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "heatmap",
+    "title": "Corr",
+    "x_labels": [
+     "a",
+     "b",
+     "c"
+    ],
+    "y_labels": [
+     "r1",
+     ""
+    ],
+    "values": [
+     [
+      1,
+      2,
+      0
+     ],
+     [
+      3,
+      0,
+      5
+     ]
+    ]
+   }
+  ],
+  "issues": [
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "v3_heatmap_caps",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"heatmap\", \"title\": \"Big\", \"x_labels\": [], \"y_labels\": [], \"values\": [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "heatmap",
+    "title": "Big",
+    "x_labels": [
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    "y_labels": [
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    "values": [
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ]
+    ]
+   }
+  ],
+  "issues": [
+   "truncated"
+  ]
+ },
+ {
+  "name": "v3_timeline",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"timeline\", \"title\": \"States\", \"rows\": [{\"label\": \"Fan\", \"segments\": [{\"start\": 6, \"end\": 2, \"state\": \"on\"}, {\"start\": 3, \"end\": 3, \"state\": \"off\"}, {\"start\": 0, \"end\": 1, \"state\": \"...\"}, {\"start\": 1, \"end\": 2, \"state\": \"idle\"}]}, {\"label\": \"Dead\", \"segments\": []}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "timeline",
+    "title": "States",
+    "rows": [
+     {
+      "label": "Fan",
+      "segments": [
+       {
+        "start": 2,
+        "end": 6,
+        "state": "on"
+       },
+       {
+        "start": 1,
+        "end": 2,
+        "state": "idle"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "clamped",
+   "dropped_empty",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v3_graph_repairs",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"graph\", \"title\": \"Net\", \"directed\": \"yes\", \"layout\": \"spiral\", \"nodes\": [{\"id\": \"a\", \"label\": \"Alpha\"}, {\"id\": \"b\", \"label\": \"\"}, {\"id\": \"a\", \"label\": \"Again\"}, {\"id\": \"label\", \"label\": \"x\"}], \"edges\": [{\"from\": \"a\", \"to\": \"b\", \"label\": \"0.5\"}, {\"from\": \"a\", \"to\": \"b\", \"label\": \"dup\"}, {\"from\": \"b\", \"to\": \"b\", \"label\": \"\"}, {\"from\": \"a\", \"to\": \"zzz\", \"label\": \"\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "graph",
+    "title": "Net",
+    "directed": false,
+    "layout": "force",
+    "nodes": [
+     {
+      "id": "a",
+      "label": "Alpha"
+     },
+     {
+      "id": "b",
+      "label": "b"
+     }
+    ],
+    "edges": [
+     {
+      "from": "a",
+      "to": "b",
+      "label": "0.5"
+     },
+     {
+      "from": "b",
+      "to": "b",
+      "label": ""
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "clamped",
+   "dropped_empty",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v3_graph_needs_two_nodes",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"graph\", \"title\": \"One\", \"directed\": true, \"layout\": \"tree\", \"nodes\": [{\"id\": \"a\", \"label\": \"A\"}], \"edges\": []}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   }
+  ],
+  "issues": [
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "v3_cfg",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"cfg\", \"title\": \"f()\", \"blocks\": [{\"id\": \"entry\", \"code\": [\"x = {{1}}  \", \"   \", \"y = 2\"]}, {\"id\": \"entry\", \"code\": [\"dup\"]}, {\"id\": \"b2\", \"code\": []}, {\"id\": \"exit\", \"code\": [\"return\"]}], \"edges\": [{\"from\": \"entry\", \"to\": \"exit\", \"kind\": \"maybe\"}, {\"from\": \"entry\", \"to\": \"exit\", \"kind\": \"next\"}, {\"from\": \"entry\", \"to\": \"b2\", \"kind\": \"true\"}, {\"from\": \"exit\", \"to\": \"entry\", \"kind\": \"false\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "cfg",
+    "title": "f()",
+    "blocks": [
+     {
+      "id": "entry",
+      "code": [
+       "x = {{1}}",
+       "y = 2"
+      ]
+     },
+     {
+      "id": "exit",
+      "code": [
+       "return"
+      ]
+     }
+    ],
+    "edges": [
+     {
+      "from": "entry",
+      "to": "exit",
+      "kind": "next"
+     },
+     {
+      "from": "exit",
+      "to": "entry",
+      "kind": "false"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "clamped",
+   "dropped_empty"
+  ]
+ },
+ {
+  "name": "v3_bubbles",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"bubbles\", \"title\": \"Share\", \"items\": [{\"label\": \"Web\", \"value\": 55, \"group\": \"fe\"}, {\"label\": \"Web\", \"value\": 9, \"group\": \"x\"}, {\"label\": \"Zero\", \"value\": 0, \"group\": \"\"}, {\"label\": \"Neg\", \"value\": -3, \"group\": \"\"}, {\"label\": \"Api\", \"value\": \"x\", \"group\": \"\"}, {\"label\": \"Db\", \"value\": 20, \"group\": \"string\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "bubbles",
+    "title": "Share",
+    "items": [
+     {
+      "label": "Web",
+      "value": 55,
+      "group": "fe"
+     },
+     {
+      "label": "Db",
+      "value": 20,
+      "group": ""
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "dropped_empty",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v3_blank_title_drops_node",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"bars\", \"title\": \"  \", \"y_label\": \"\", \"bars\": [{\"label\": \"A\", \"value\": 1}]}, {\"type\": \"bubbles\", \"title\": \"string\", \"items\": [{\"label\": \"A\", \"value\": 1, \"group\": \"\"}, {\"label\": \"B\", \"value\": 2, \"group\": \"\"}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   }
+  ],
+  "issues": [
+   "dropped_empty",
+   "placeholder"
+  ]
+ },
+ {
+  "name": "v3_inside_section",
+  "input": "[{\"type\": \"text\", \"md\": \"x\"}, {\"type\": \"section\", \"title\": \"Charts\", \"open\": true, \"children\": [{\"type\": \"bars\", \"title\": \"B\", \"y_label\": \"\", \"bars\": [{\"label\": \"A\", \"value\": 1}]}, {\"type\": \"graph\", \"title\": \"G\", \"directed\": false, \"layout\": \"force\", \"nodes\": [{\"id\": \"a\", \"label\": \"a\"}], \"edges\": []}]}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "x"
+   },
+   {
+    "type": "section",
+    "title": "Charts",
+    "open": true,
+    "children": [
+     {
+      "type": "bars",
+      "title": "B",
+      "y_label": "",
+      "bars": [
+       {
+        "label": "A",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "issues": [
+   "dropped_empty"
+  ]
+ }
+]

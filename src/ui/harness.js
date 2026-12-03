@@ -1,0 +1,112 @@
+// The harness: one turn of "request in, validated nodes out", independent of
+// the model and the engine. Prompt engineering (prompt.js), constrained
+// decoding (catalog.js) and the deterministic layer (deterministic.js) are
+// composed here and nowhere else.
+
+import { replySchema, replyEbnf, typesFor } from "./catalog.js";
+import { buildMessages } from "./prompt.js";
+import { parseAndValidate } from "./deterministic.js";
+import { route, hintLine } from "./route.js";
+
+/**
+ * `constraint`: "schema" (json_object + schema), "ebnf" (grammar), "none".
+ * An engine that cannot constrain gets none regardless.
+ */
+export function buildResponseFormat(constraint, profile = "full", first) {
+  switch (constraint) {
+    case "schema":
+      return { type: "json_object", schema: JSON.stringify(replySchema({ profile, first })) };
+    case "ebnf":
+      return { type: "grammar", grammar: replyEbnf() };
+    default:
+      return undefined;
+  }
+}
+
+// Penalties measured on the constrained arm: against plain schema decoding they
+// took strict parse 80% -> 100%, replies with a widget 50% -> 90%, and removed
+// the max-token cutoffs, because they stop the model looping on a node or digit.
+// (An earlier finding that penalties hurt applied to the unconstrained 7-tag
+// DSL, which this path does not use.)
+export const DEFAULT_SAMPLING = { frequency_penalty: 0.4, presence_penalty: 0.4 };
+export const DEFAULTS = {
+  constraint: "schema",
+  temperature: 0.3,
+  maxTokens: 400,
+  sampling: DEFAULT_SAMPLING,
+  profile: "full",
+  // true | "hint": tell the model which node types fit (default). "narrow": also
+  // narrow the schema's first widget slot. EXPERIMENTAL: every distinct schema costs
+  // a ~10 s grammar compile and several in a row exhaust the WASM heap (Aborted()).
+  route: "hint",
+  // Dynamic few-shot: show only the examples for the routed types (see prompt.focusExamples).
+  focus: true,
+};
+
+/**
+ * Run one UI turn.
+ * @param engine an Engine (see engine.js)
+ * @param turns  user/assistant turns; the system prompt is added here
+ * @param opts   { constraint, temperature, maxTokens, seed, sampling }
+ * @param onToken streamed raw text deltas
+ * @returns {{ raw, nodes, issues, constrained, constraint, stats }}
+ */
+// An explicit `undefined` must not override a default (`{...a, k: undefined}`
+// would), or an arm that merely omits `sampling` silently loses the penalties.
+const defined = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
+
+export function prepareUiRequest(engine, turns, opts = {}) {
+  const o = { ...DEFAULTS, ...defined(opts) };
+  const constraint = engine.capabilities.constrained ? o.constraint : "none";
+  // Routing reads the LAST user turn. It narrows the schema's first widget slot
+  // (only meaningful when constrained) and tells the model in plain words.
+  const lastUser = [...turns].reverse().find((m) => m.role === "user")?.content ?? "";
+  const routed = o.route ? route(lastUser.split("\n\nCurrent UI state:")[0], { types: typesFor(o.profile) }) : null;
+  const withHint = routed
+    ? turns.map((m, i) => (i === turns.length - 1 && m.role === "user" ? { ...m, content: m.content + hintLine(routed) } : m))
+    : turns;
+  return {
+    constraint,
+    routed,
+    request: {
+      messages: buildMessages(withHint, { profile: o.profile, focus: o.focus && routed ? routed : undefined }),
+      temperature: o.temperature,
+      maxTokens: o.maxTokens,
+      seed: o.seed,
+      sampling: o.sampling,
+      responseFormat: buildResponseFormat(constraint, o.profile, o.route === "narrow" ? (routed ?? undefined) : undefined),
+    },
+  };
+}
+
+export async function runUiTurn(engine, turns, opts = {}, onToken) {
+  const { constraint, request, routed } = prepareUiRequest(engine, turns, opts);
+  const res = await engine.chat(request, onToken);
+  const { nodes, issues } = parseAndValidate(res.text);
+  return {
+    raw: res.text,
+    nodes,
+    issues,
+    constraint,
+    routed,
+    constrained: constraint !== "none",
+    stats: { elapsedMs: res.elapsedMs, tokens: res.tokens, finish: res.finish },
+  };
+}
+
+/**
+ * Compile the constant output grammar before the first real request. Without
+ * this the user's first message pays a ~10 s compile.
+ */
+export async function warmUp(engine, { profile = DEFAULTS.profile, constraint = DEFAULTS.constraint } = {}) {
+  if (!engine.capabilities.constrained || constraint === "none") return;
+  await engine.chat(
+    {
+      messages: buildMessages([{ role: "user", content: "hi" }], { profile }),
+      temperature: 0,
+      maxTokens: 1,
+      responseFormat: buildResponseFormat(constraint, profile),
+    },
+    () => {},
+  );
+}

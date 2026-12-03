@@ -1,0 +1,305 @@
+{
+	"nodes": [
+		{
+			"type": "group",
+			"id": "3884a37115998334",
+			"x": -200,
+			"y": 1160,
+			"width": 520,
+			"height": 760,
+			"label": "Dynamic reference nodes",
+			"nodeType": "group"
+		},
+		{
+			"type": "group",
+			"id": "1d4638cc848ce883",
+			"x": -160,
+			"y": 460,
+			"width": 460,
+			"height": 575,
+			"label": "Ensuring proper note names",
+			"nodeType": "group"
+		},
+		{
+			"type": "group",
+			"id": "190c7fe39136a4e6",
+			"x": -175,
+			"y": -400,
+			"width": 321,
+			"height": 575,
+			"label": "Note names as variables",
+			"nodeType": "group"
+		},
+		{
+			"type": "text",
+			"text": "What's this about:\n{{@note}}",
+			"id": "4e5095e59d3b1f75",
+			"x": -140,
+			"y": -100,
+			"width": 250,
+			"height": 58,
+			"color": "4",
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "#### <u>User</u>:\nWhat's this about:\nApple trees, scientifically known as *Malus domestica*, are not just providers of one of the world's most consumed fruits but are also a model of efficiency and adaptability. Originating in Central Asia, these trees have been cultivated for thousands of years and have adapted to a variety of climates, from temperate to sub-tropical. The tree's rootstock can often be grafted to optimize for disease resistance, soil compatibility, or fruit yield, a testament to its remarkable genetic flexibility.\n\nThe life cycle of an apple tree involves a series of well-coordinated biological events. After the cold dormancy of winter, apple trees enter a phase of bud break in the spring, followed by flowering and pollination. Apple trees are usually not self-pollinating and require cross-pollination from another apple tree of a different variety. This ensures genetic diversity, which is crucial for the tree's adaptability and long-term survival. Post-pollination, the tree focuses on fruit development, channeling nutrients and energy into the growing apples.\n\nApple trees also have a profound impact on ecosystems. They offer habitat and food sources for various species, including but not limited to, bees, birds, and small mammals. Their flowers provide nectar for bees, aiding in the process of pollination for not just apple trees but other plants in the ecosystem. Their leaves and bark offer shelter and their fallen fruits are a food source for multiple ground-dwelling organisms. \n\nHowever, it's worth considering the impact of monoculture and industrial farming practices on apple trees. While these methods might increase short-term yield, they can also make the trees more susceptible to diseases and pests by reducing genetic diversity. This opens up a discourse on the need for more sustainable and diversified farming practices. In a world that's increasingly facing the brunt of climate change and biodiversity loss, the apple tree stands as a symbol of both the possibilities and responsibilities that come with cultivation.\n\n#### <u>Assistant</u>:\nThis passage is about the **apple tree (*Malus domestica*)**, exploring its history, biology, ecological importance, and the challenges posed by modern farming practices. \n\nHere's a breakdown of the key points:\n\n* **Origin and Adaptability:** Apple trees originated in Central Asia and have been cultivated for thousands of years, demonstrating remarkable adaptability to various climates.\n* **Genetic Flexibility:**  The ability to graft apple tree rootstocks to improve disease resistance, soil compatibility, and fruit yield highlights their genetic flexibility.\n* **Life Cycle:** The passage details the stages of an apple tree's life cycle, including dormancy, bud break, flowering, pollination (requiring cross-pollination), and fruit development.\n* **Ecological Importance:** Apple trees play a vital role in ecosystems by providing habitat, food, and nectar for various wildlife.\n* **Impact of Modern Farming:**  The passage raises concerns about the negative impacts of monoculture and industrial farming, which can reduce genetic diversity and make apple trees more vulnerable to diseases and pests.\n* **Sustainability and Responsibility:**  It concludes by emphasizing the need for more sustainable and diversified farming practices in the face of climate change and biodiversity loss, positioning the apple tree as a symbol of both the potential and responsibilities of cultivation.\n\nIn essence, the passage is a thoughtful overview of the apple tree, examining its biological characteristics, ecological role, and the complex relationship between cultivation and environmental sustainability.\n#### Config\nbaseURL: http://127.0.0.1:11434\nmodel: gemma3n:e2b\ntemperature: 1\nprovider: ollama\nenableVision: true\n\n",
+			"id": "78a31a6b0db6e00a",
+			"x": -155,
+			"y": 40,
+			"width": 281,
+			"height": 115,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"type": "text",
+			"text": "An \"@\" symbol in front of a variable reference will have the node attempt to extract the content of the note with that name.",
+			"id": "8dc52a792fef349a",
+			"x": -460,
+			"y": -146,
+			"width": 275,
+			"height": 150,
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "Respond with the name of one of these notes without square brackets:\n[[Apple Trees]],\n[[Lemons for Cleaning]]",
+			"id": "71fc4d9bcf7e5cef",
+			"x": -140,
+			"y": -380,
+			"width": 250,
+			"height": 160,
+			"color": "4",
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "In addition to statically referencing notes, you can have the LLM generate note names that you expect to be valid, and reference them in prompts.",
+			"id": "aa35fa7b42662498",
+			"x": -220,
+			"y": -580,
+			"width": 387,
+			"height": 120,
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "Respond with the name of one of these notes:\n[[Apple Trees]],\n[[Lemons for Cleaning]]",
+			"id": "a563177e81b5c95e",
+			"x": -125,
+			"y": 480,
+			"width": 250,
+			"height": 140,
+			"color": "4",
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "The square bracket signifies that you'd like the LLM to respond with a note name, and Flow uses function calling to ensure that the response is only one of the note names present in the prompt.",
+			"id": "e2632c0409b0c31e",
+			"x": -500,
+			"y": 581,
+			"width": 335,
+			"height": 179,
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "#### <u>User</u>:\nWhat's this about:\nApple trees, scientifically known as *Malus domestica*, are not just providers of one of the world's most consumed fruits but are also a model of efficiency and adaptability. Originating in Central Asia, these trees have been cultivated for thousands of years and have adapted to a variety of climates, from temperate to sub-tropical. The tree's rootstock can often be grafted to optimize for disease resistance, soil compatibility, or fruit yield, a testament to its remarkable genetic flexibility.\n\nThe life cycle of an apple tree involves a series of well-coordinated biological events. After the cold dormancy of winter, apple trees enter a phase of bud break in the spring, followed by flowering and pollination. Apple trees are usually not self-pollinating and require cross-pollination from another apple tree of a different variety. This ensures genetic diversity, which is crucial for the tree's adaptability and long-term survival. Post-pollination, the tree focuses on fruit development, channeling nutrients and energy into the growing apples.\n\nApple trees also have a profound impact on ecosystems. They offer habitat and food sources for various species, including but not limited to, bees, birds, and small mammals. Their flowers provide nectar for bees, aiding in the process of pollination for not just apple trees but other plants in the ecosystem. Their leaves and bark offer shelter and their fallen fruits are a food source for multiple ground-dwelling organisms. \n\nHowever, it's worth considering the impact of monoculture and industrial farming practices on apple trees. While these methods might increase short-term yield, they can also make the trees more susceptible to diseases and pests by reducing genetic diversity. This opens up a discourse on the need for more sustainable and diversified farming practices. In a world that's increasingly facing the brunt of climate change and biodiversity loss, the apple tree stands as a symbol of both the possibilities and responsibilities that come with cultivation.\n\n#### <u>Assistant</u>:\nThis text is about the **apple tree (*Malus domestica*)**, exploring its history, biology, ecological importance, and the challenges associated with modern apple farming. \n\nHere's a breakdown of the key points:\n\n* **Adaptability and Cultivation:** Apple trees are highly adaptable, originating in Central Asia and cultivated for thousands of years. Their rootstock can be modified for disease resistance, soil compatibility, and higher fruit yields.\n* **Life Cycle:** The apple tree has a defined life cycle involving dormancy, bud break, flowering, pollination (requiring cross-pollination), and fruit development.\n* **Ecological Role:** Apple trees are vital to ecosystems, providing habitat and food for various animals like bees, birds, and mammals. Their flowers support pollination, and their fruits and foliage offer shelter and sustenance.\n* **Challenges of Modern Farming:**  The text raises concerns about the negative impacts of monoculture and industrial farming on apple trees. These practices can reduce genetic diversity, making trees more vulnerable to diseases and pests.\n* **Sustainability and Responsibility:**  The text concludes by highlighting the need for more sustainable and diversified farming practices, acknowledging the importance of the apple tree as a symbol of both the potential and responsibilities of cultivation in a changing world. \n\nIn essence, the passage paints a picture of the apple tree as a remarkable plant with a rich history and ecological significance, while also prompting reflection on the ethical and environmental implications of how we cultivate and manage it.\n#### Config\nbaseURL: http://127.0.0.1:11434\nmodel: gemma3n:e2b\ntemperature: 1\nprovider: ollama\nenableVision: true\n\n",
+			"id": "39b8926cc93a3400",
+			"x": -140,
+			"y": 860,
+			"width": 281,
+			"height": 155,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"type": "text",
+			"text": "You can use this to build Flows that interact with your documents in dynamic ways, navigating through it using links.",
+			"id": "8c08925cfa290c8a",
+			"x": -508,
+			"y": 818,
+			"width": 343,
+			"height": 127,
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "The same format can also be used for reference nodes.",
+			"id": "ff34fc6b7a9db4a4",
+			"x": -540,
+			"y": 1281,
+			"width": 335,
+			"height": 79,
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "In this example, the LLM chooses a note and writes to it.",
+			"id": "c185a020e676b84a",
+			"x": -548,
+			"y": 1500,
+			"width": 343,
+			"height": 82,
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "[[Apple Trees]]",
+			"id": "65d38a62ff03dbfe",
+			"x": 110,
+			"y": 671,
+			"width": 175,
+			"height": 60,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"type": "text",
+			"text": "Write an article with that title.",
+			"id": "d192686ddf19160b",
+			"x": 40,
+			"y": 1430,
+			"width": 250,
+			"height": 60,
+			"color": "4",
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "Respond with the name of one of these notes:\n[[Apple Trees]],\n[[Lemons for Cleaning]]",
+			"id": "6b6b4b634889aad8",
+			"x": -165,
+			"y": 1180,
+			"width": 250,
+			"height": 140,
+			"color": "4",
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "{{@note}}",
+			"id": "8a0e100e00bdcaea",
+			"x": -165,
+			"y": 1582,
+			"width": 250,
+			"height": 58,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"type": "text",
+			"text": "What's this about:\n{{@note}}",
+			"id": "0db897a7e991783c",
+			"x": -125,
+			"y": 760,
+			"width": 250,
+			"height": 58,
+			"color": "4",
+			"nodeType": "model"
+		},
+		{
+			"type": "text",
+			"text": "## Apple Trees: A Guide to Cultivation and Enjoyment\n\nApple trees are a timeless symbol of abundance, beauty, and deliciousness. More than just a source of fruit, they represent a connection to nature, a legacy of generations, and a rewarding gardening experience. This article delves into the world of apple trees, exploring their cultivation, care, and the joys of harvesting your own homegrown apples.\n\n**Choosing the Right Apple Tree:**\n\nThe first step is selecting the right variety for your climate and space. Consider these factors:\n\n* **Climate:** Apples thrive in temperate climates with distinct seasons. Research varieties that are well-suited to your region's chill hours (the number of hours below 45°F/7°C needed for proper fruit set).\n* **Space:** Apple trees can grow to be quite large. Dwarf or semi-dwarf varieties are ideal for smaller gardens or limited spaces, offering a good yield without overwhelming your landscape.\n* **Disease Resistance:** Look for varieties with resistance to common apple diseases like apple scab, cedar apple rust, and fire blight.\n* **Flavor Preference:**  Do you prefer tart, sweet, or a balance of both?  Explore a wide range of apple varieties, each with its unique flavor profile.  Some popular choices include:\n    * **Honeycrisp:** Known for its crisp texture and sweet-tart flavor.\n    * **Gala:** A widely popular, sweet apple with a mild flavor.\n    * **Fuji:**  A very sweet and crisp apple, excellent for eating fresh.\n    * **Granny Smith:**  A tart and firm apple, perfect for baking.\n    * **Golden Delicious:**  A sweet and mellow apple, good for eating fresh or cooking.\n\n**Planting and Care:**\n\n* **Timing:**  Plant apple trees in early spring or late fall, after the danger of frost has passed.\n* **Location:** Choose a location with full sun (at least 6-8 hours of direct sunlight per day).\n* **Soil:**  Apple trees prefer well-drained soil that is rich in organic matter. Amend heavy clay soil with compost or other organic matter to improve drainage.\n* **Spacing:**  Space apple trees 8-10 feet apart for dwarf varieties and 10-12 feet apart for semi-dwarf varieties.\n* **Watering:**  Regular watering is essential, especially during dry periods.  Water deeply and less frequently to encourage deep root growth.\n* **Pruning:**  Pruning is crucial for maintaining the health and productivity of apple trees.  Prune annually to remove dead, damaged, or diseased branches, and to shape the tree for optimal fruit production.  \n* **Fertilizing:**  Fertilize apple trees in early spring with a balanced fertilizer.  Avoid over-fertilizing, as this can lead to excessive growth at the expense of fruit production.\n* **Pest and Disease Control:**  Monitor your trees regularly for signs of pests or diseases.  Common pests include apple pests like codling moths and leafrollers.  Control diseases with appropriate treatments, such as fungicides.\n\n**Harvesting Your Apples:**\n\nThe best time to harvest apples depends on the variety.  Look for apples that are firm, slightly soft to the touch, and have a deep color.  \n\n* **Picking Technique:** Gently twist the apple from the branch.  \n* **Storage:**  Store apples in a cool, dark place to prolong their shelf life.\n\n**The Rewards of Growing Apple Trees:**\n\nGrowing your own apple trees is a rewarding experience.  You'll enjoy the satisfaction of harvesting your own fruit, knowing that it's grown with care and attention.  Apple trees also provide habitat for beneficial insects and birds, contributing to a healthy ecosystem.  \n\n**Enjoy the fruits of your labor!**  Savor the crispness, the sweetness, and the aroma of homegrown apples.  Share them with friends and family, and enjoy the simple pleasures of connecting with nature.\n\n\n\n",
+			"id": "1394a8cbb5db72d9",
+			"x": -165,
+			"y": 1720,
+			"width": 455,
+			"height": 180,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"type": "text",
+			"text": "Getting the LLM to properly name notes can be a challenge. You can ensure the response is a valid note name the LLM has seen by using a single square bracket prefix on an arrow label.",
+			"id": "8b52c0b7a2e3aa8a",
+			"x": -220,
+			"y": 240,
+			"width": 442,
+			"height": 141,
+			"nodeType": "model"
+		}
+	],
+	"edges": [
+		{
+			"id": "f0ecaa4ebe5d824b",
+			"fromNode": "71fc4d9bcf7e5cef",
+			"fromSide": "bottom",
+			"toNode": "4e5095e59d3b1f75",
+			"toSide": "top",
+			"label": "note",
+			"linkType": "plain"
+		},
+		{
+			"id": "303a7695b62bb265",
+			"fromNode": "4e5095e59d3b1f75",
+			"fromSide": "bottom",
+			"toNode": "78a31a6b0db6e00a",
+			"toSide": "top",
+			"color": "2",
+			"linkType": "config"
+		},
+		{
+			"id": "cb401d73afd6b5b0",
+			"fromNode": "a563177e81b5c95e",
+			"fromSide": "bottom",
+			"toNode": "0db897a7e991783c",
+			"toSide": "top",
+			"label": "[note",
+			"linkType": "plain"
+		},
+		{
+			"id": "87145bcd5b0ef58a",
+			"fromNode": "0db897a7e991783c",
+			"fromSide": "bottom",
+			"toNode": "39b8926cc93a3400",
+			"toSide": "top",
+			"color": "2",
+			"linkType": "config"
+		},
+		{
+			"id": "d7621f4a15b0b7fb",
+			"fromNode": "6b6b4b634889aad8",
+			"fromSide": "bottom",
+			"toNode": "8a0e100e00bdcaea",
+			"toSide": "top",
+			"label": "[note",
+			"linkType": "plain"
+		},
+		{
+			"id": "8748f38aca7e3e66",
+			"fromNode": "6b6b4b634889aad8",
+			"fromSide": "bottom",
+			"toNode": "d192686ddf19160b",
+			"toSide": "top",
+			"linkType": "plain"
+		},
+		{
+			"id": "6b0d63d0cc50d49a",
+			"fromNode": "d192686ddf19160b",
+			"fromSide": "bottom",
+			"toNode": "8a0e100e00bdcaea",
+			"toSide": "top",
+			"linkType": "plain"
+		},
+		{
+			"id": "b2e6acd4ac04fdb5",
+			"fromNode": "a563177e81b5c95e",
+			"fromSide": "right",
+			"toNode": "65d38a62ff03dbfe",
+			"toSide": "top",
+			"label": "[note",
+			"linkType": "plain"
+		},
+		{
+			"id": "3cbecc9da0226b67",
+			"fromNode": "8a0e100e00bdcaea",
+			"fromSide": "bottom",
+			"toNode": "1394a8cbb5db72d9",
+			"toSide": "top",
+			"linkType": "plain"
+		}
+	]
+}

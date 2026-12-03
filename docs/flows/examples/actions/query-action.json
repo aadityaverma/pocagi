@@ -1,0 +1,186 @@
+{
+	"nodes": [
+		{
+			"id": "acb78f98d8b00913",
+			"type": "group",
+			"x": -319,
+			"y": -932,
+			"width": 588,
+			"height": 691,
+			"label": "Standard use",
+			"nodeType": "group"
+		},
+		{
+			"id": "70a335690d6f3304",
+			"type": "group",
+			"x": -333,
+			"y": -178,
+			"width": 593,
+			"height": 575,
+			"label": "Template query",
+			"nodeType": "group"
+		},
+		{
+			"id": "903bca98ef7b01be",
+			"type": "text",
+			"text": "The built-in query action can be referenced by the name \"query\"\n\nArguments:\n- query (required)\n- limit (number of results)\n\t- 10 (default)\n\n- extract (include note content)\n\t- true (default)\n\t- false\n\n- includeName (include note name)\n\t- true (default)\n\t- false\n\n- includeProperties (include note properties)\n\t- true (default)\n\t- false\n\n- includeLink (include note link)\n\t- true (default)\n\t- false",
+			"x": -743,
+			"y": -926,
+			"width": 401,
+			"height": 550,
+			"nodeType": "model"
+		},
+		{
+			"id": "2b10baa2c609a70a",
+			"type": "text",
+			"text": "LIST",
+			"x": -163,
+			"y": -910,
+			"width": 250,
+			"height": 60,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "857d57b6ba48ce87",
+			"type": "text",
+			"text": "1",
+			"x": 130,
+			"y": -140,
+			"width": 65,
+			"height": 60,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "0430a809b1fd17b6",
+			"type": "text",
+			"text": "The template-able argument of the query action is the query",
+			"x": -605,
+			"y": -105,
+			"width": 255,
+			"height": 109,
+			"nodeType": "model"
+		},
+		{
+			"id": "4ab88afc5fa0b412",
+			"type": "text",
+			"text": "false",
+			"x": -87,
+			"y": -140,
+			"width": 90,
+			"height": 60,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "cb66f2c70f112232",
+			"type": "text",
+			"text": "query",
+			"x": -100,
+			"y": -729,
+			"width": 125,
+			"height": 60,
+			"color": "2",
+			"nodeType": "action"
+		},
+		{
+			"id": "304c8c5e68c78157",
+			"type": "text",
+			"text": "[\"# Apple Trees\\n[[examples/Apple Trees.md|Apple Trees]]\\n\\n---\\ntags:\\n  - flowArticle\\n---\\n## Apple Trees: A Guide to Cultivation and Enjoyment\\n\\nApple trees are a timeless symbol of abundance, beauty, and deliciousness. More than just a source of fruit, they represent a connection to nature, a legacy of generations, and a rewarding gardening experience. This article delves into the world of apple trees, exploring their cultivation, care, and the joys of harvesting your own homegrown apples.\\n\\n**Choosing the Right Apple Tree:**\\n\\nThe first step is selecting the right variety for your climate and space. Consider these factors:\\n\\n* **Climate:** Apples thrive in temperate climates with distinct seasons. Research varieties that are well-suited to your region's chill hours (the number of hours below 45°F/7°C needed for proper fruit set).\\n* **Space:** Apple trees can grow to be quite large. Dwarf or semi-dwarf varieties are ideal for smaller gardens or limited spaces, offering a good yield without overwhelming your landscape.\\n* **Disease Resistance:** Look for varieties with resistance to common apple diseases like apple scab, cedar apple rust, and fire blight.\\n* **Flavor Preference:**  Do you prefer tart, sweet, or a balance of both?  Explore a wide range of apple varieties, each with its unique flavor profile.  Some popular choices include:\\n    * **Honeycrisp:** Known for its crisp texture and sweet-tart flavor.\\n    * **Gala:** A widely popular, sweet apple with a mild flavor.\\n    * **Fuji:**  A very sweet and crisp apple, excellent for eating fresh.\\n    * **Granny Smith:**  A tart and firm apple, perfect for baking.\\n    * **Golden Delicious:**  A sweet and mellow apple, good for eating fresh or cooking.\\n\\n**Planting and Care:**\\n\\n* **Timing:**  Plant apple trees in early spring or late fall, after the danger of frost has passed.\\n* **Location:** Choose a location with full sun (at least 6-8 hours of direct sunlight per day).\\n* **Soil:**  Apple trees prefer well-drained soil that is rich in organic matter. Amend heavy clay soil with compost or other organic matter to improve drainage.\\n* **Spacing:**  Space apple trees 8-10 feet apart for dwarf varieties and 10-12 feet apart for semi-dwarf varieties.\\n* **Watering:**  Regular watering is essential, especially during dry periods.  Water deeply and less frequently to encourage deep root growth.\\n* **Pruning:**  Pruning is crucial for maintaining the health and productivity of apple trees.  Prune annually to remove dead, damaged, or diseased branches, and to shape the tree for optimal fruit production.  \\n* **Fertilizing:**  Fertilize apple trees in early spring with a balanced fertilizer.  Avoid over-fertilizing, as this can lead to excessive growth at the expense of fruit production.\\n* **Pest and Disease Control:**  Monitor your trees regularly for signs of pests or diseases.  Common pests include apple pests like codling moths and leafrollers.  Control diseases with appropriate treatments, such as fungicides.\\n\\n**Harvesting Your Apples:**\\n\\nThe best time to harvest apples depends on the variety.  Look for apples that are firm, slightly soft to the touch, and have a deep color.  \\n\\n* **Picking Technique:** Gently twist the apple from the branch.  \\n* **Storage:**  Store apples in a cool, dark place to prolong their shelf life.\\n\\n**The Rewards of Growing Apple Trees:**\\n\\nGrowing your own apple trees is a rewarding experience.  You'll enjoy the satisfaction of harvesting your own fruit, knowing that it's grown with care and attention.  Apple trees also provide habitat for beneficial insects and birds, contributing to a healthy ecosystem.  \\n\\n**Enjoy the fruits of your labor!**  Savor the crispness, the sweetness, and the aroma of homegrown apples.  Share them with friends and family, and enjoy the simple pleasures of connecting with nature.\\n\\n\\n\\n\",\"# Lemons for Cleaning\\n[[examples/Lemons for Cleaning.md|Lemons for Cleaning]]\\n\\n---\\ntags:\\n  - flowArticle\\n---\\nCleaning your home with lemons is not only effective but also environmentally friendly. Lemons, with their natural disinfecting properties and high citric acid content, can tackle a wide range of cleaning tasks. Here are some detailed tips to maximize the cleaning power of lemons:\\n\\n1. All-Purpose Cleaner: Create a potent all-purpose cleaner by mixing equal parts lemon juice and water. Lemons contain citric acid, which is effective in killing germs, bacteria, and odors. Squeeze the juice of fresh lemons into a spray bottle, adding an equal amount of water. Shake the bottle well to thoroughly blend the solution. This natural disinfectant is perfect for countertops, sinks, cutting boards, and food containers. To use, simply spray the solution onto the surface and let it sit for a few minutes to allow the citric acid to work its magic. Then, scrub with a sponge or cloth and rinse thoroughly with water.\\n\\n2. Streak-Free Glass Cleaner: Make your glass surfaces shine with a lemon-based glass cleaner. In a spray bottle, mix equal parts lemon juice and water. The acidity of lemons helps break down dirt and grime, while the natural oils leave a streak-free finish. For tougher stains or spots, add a small amount of vinegar. Shake the bottle well to ensure the ingredients are evenly mixed. To use the cleaner, spray the solution onto the glass surface and use a lint-free cloth or newspaper to wipe it clean. Begin wiping from the top to prevent streaks. Allow the solution to sit on stubborn spots for a few minutes before wiping them away.\\n\\n3. Eliminating Stains on Faucets and Fixtures: Bid farewell to stains on faucets and fixtures with the natural power of lemons. Cut a lemon in half and rub it directly onto the affected areas, focusing on the stains. The citric acid in lemons effectively breaks down stains while the natural oils give a polished look. After thoroughly rubbing the lemon onto the surface, rinse it with water to remove any residue. Finally, use a dry cloth to polish the faucets and fixtures for a gleaming finish.\\n\\n4. Rust and Hard Water Stain Remover: Lemons excel at tackling rust and hard water stains. To remove these stubborn stains, dip a cloth or sponge into fresh lemon juice and scrub the affected areas such as faucets, showerheads, or stainless steel appliances. The acidic properties of lemons help dissolve the stains effortlessly. For tougher stains, sprinkle a little salt on the lemon before scrubbing. The salt acts as an abrasive agent. After scrubbing, rinse well with water and dry the surface to prevent further rusting.\\n\\n5. Natural Air Freshener: Create an inviting and refreshing atmosphere in your home using lemon juice. In a spray bottle, mix lemon juice, water, and a few drops of your favorite essential oil. Lemons have a fresh, citrus scent that naturally eliminates unwanted odors, while the essential oil adds a pleasant fragrance of your choice. Shake the bottle well to ensure the ingredients are properly blended. Spritz this delightful blend around your living spaces to naturally freshen the air. The pleasant, lemony fragrance will replace unwanted odors and create a beautifully scented environment.\\n\\n6. Polishing and Shining: Lemons can also act as a natural polish for various surfaces. To restore the shine to hardwood furniture, brass, or copper items, cut a lemon in half and dip it into a small amount of salt. Gently rub the lemon onto the surface, allowing the salt and lemon juice to lift dirt and tarnish. The abrasive action of the salt combined with the citric acid helps restore the natural beauty and shine of the items. Rinse the item with water and buff with a soft cloth to reveal the brilliant shine.\\n\\nBy following these comprehensive tips, you can harness the full cleaning power of lemons to keep your home fresh, sparkling, and free from bacteria and stains. Say goodbye to harsh chemicals and embrace the natural brilliance of lemons. Happy cleaning!\",\"# Meeting Notes\\n[[examples/Meeting Notes.md|Meeting Notes]]\\n\\n---\\nDate: 2023-09-26T22:16:00\\ntags:\\n  - meeting\\n  - bob\\nweekday: Tuesday\\n---\\n## Attendees:\\n- Alice\\n- Bob\\n- Charlie\\n- Daisy\\n\\n## Agenda:\\n1. **Discuss New Coffee Machine**\\n2. **Vote on Office Plants**\\n3. **Brainstorm Team Outing Ideas**\\n\\n### Discuss New Coffee Machine:\\n- Alice likes lattes\\n- Bob prefers cold brew\\n- Charlie's a fan of tea\\n- Daisy enjoys espresso\\n\\n### Vote on Office Plants:\\n- Alice: Cactus\\n- Bob: Fern\\n- Charlie: Bamboo\\n- Daisy: Succulent\\n\\n### Brainstorm Team Outing Ideas:\\n- Bowling night\\n- Hiking trip\\n- Movie night\\n\\n## Action Items:\\n- [ ] Purchase coffee machine\\n- [ ] Buy office plants\\n- [ ] Plan team outing\\n\\n## Notes Prepared By:\\n- Bob\\n\",\"# Walking Poem\\n[[examples/Walking Poem.md|Walking Poem]]\\n\\n**Walking**\\n\\nThe pavement holds the morning's weight,\\nA rhythm starts beneath the feet—\\nA soft, familiar cadence, slow and light,\\nBefore the road has turned to street.\\n\\nEach step is small, yet something new:\\nThe shadow stretches, long and thin,\\nAcross the grass, the river's line,\\nThe way the sun begins to win.\\n\\nNo rush, no destination—just\\nThe heel that lifts, the ground that breaks,\\nThe world unfurling, block by block,\\nA quiet, endless, gentle maze.\\n\\nAnd if you walk long enough, you'll see\\nThe self is just the pace you keep—\\nThe distance, close, becomes the place\\nWhere silence is, and not the sleep.\\n\\nSo keep on walking. Let the path\\nDecide where morning ends and noon begins.\\nThe only thing you have to know\\nIs how the walk is worth the runs.\",\"# Untitled 1\\n[[Untitled 1.md|Untitled 1]]\\n\\n\",\"# Untitled 2\\n[[Untitled 2.md|Untitled 2]]\\n\\nSay something else after world dimensional unfortunately it goes against our traditions cultural traditions are religious traditions and challenges the belief of a lot of people\",\"# Untitled\\n[[Untitled.md|Untitled]]\\n\\n\",\"# atm\\n[[atm.md|atm]]\\n\\n> \\t\\t-\\n\\n\\n> first browser idea make elemnts resiasable later have ai , people custom , interaction prompt configs nodes sequence actions mic bg grad hue etx widget shape creation #idea \\n> \\t\\t> the famour 3js scene thing , mod outer layer \\n\\n> \\t\\tfirst ocr qr payment () first allow people logged in to stay and the other prompt to close first session first , promote growth behav to everyone to get their own.\\n> \\t\\t\\t\\twho login behav first same qr diff ip browser coccke instance, even tab ? \",\"# egui subp\\n[[egui subp.md|egui subp]]\\n\\n---\\n\\n  1. For the Core UI & Integration Agent (./launch-matchbox-app.sh)\\n\\n  Single Comprehensive Prompt:\\n\\n  Your mission is to build the complete user interface and application shell for a P2P chat application using eframe. You will implement the main application struct, render the UI using a\\n  safe, non-blocking state update pattern, and manage the project's dependencies.\\n\\n  Project Requirements:\\n\\n   2. Dependency Setup: Create a Cargo.toml file with the correct dependencies for eframe, matchbox_socket, tokio, and all necessary WASM-specific crates like wasm-bindgen-futures and\\n      tracing-wasm.\\n   3. Application Entry Point: In src/main.rs, create a main function that sets up and runs the eframe application.\\n   4. State Management: Define the NetworkedEguiApp, SharedNetworkState, and NetworkMessage structs/enums.\\n   5. Application Constructor: Implement a new function for NetworkedEguiApp that spawns the background networking task (which you will assume exists in src/networking.rs) and stores the\\n      communication channel sender.\\n   6. UI Implementation: Implement the eframe::App::update method.\\n       * Crucially, you must use a safe, non-blocking lock to read the shared state. Use if let Ok(state) = self.shared_state.try_lock() to prevent the UI from freezing if the network thread\\n         holds the lock.\\n       * The UI must display connection status, peer count, a message input field with a \\\"Send\\\" button, a \\\"Disconnect\\\" button, and a egui::ScrollArea for received messages.\\n       * Ensure the UI continuously repaints with ctx.request_repaint().\\n\\n  Use the following content for your files:\\n\\n  `Cargo.toml`:\\n\\n    1 [package]\\n    2 name = \\\"egui_matchbox_app\\\"\\n    3 version = \\\"0.1.0\\\"\\n    4 edition = \\\"2021\\\"\\n    5 \\n    6 [dependencies]\\n    7 eframe = \\\"0.27.2\\\"\\n    8 matchbox_socket = \\\"0.7.0\\\"\\n    9 tokio = { version = \\\"1\\\", features = [\\\"rt\\\", \\\"sync\\\", \\\"macros\\\", \\\"time\\\"] }\\n   10 futures = \\\"0.3\\\"\\n   11 \\n   12 [target.'cfg(target_arch = \\\"wasm32\\\")'.dependencies]\\n   13 console_error_panic_hook = \\\"0.1\\\"\\n   14 wasm-bindgen-futures = \\\"0.4\\\"\\n   15 tracing-wasm = \\\"0.2\\\"\\n   16 web-sys = \\\"0.3\\\"\\n\\n  `src/main.rs`:\\n\\n   ... first 5 lines hidden ...\\n     6 mod networking;\\n     7 use networking::network_task;\\n     8 \\n     9 #[derive(Default)]\\n    10 struct NetworkedEguiApp {\\n    11     message_text: String,\\n    12     network_sender: Option<mpsc::UnboundedSender<NetworkMessage>>,\\n    13     shared_state: Arc<Mutex<SharedNetworkState>>,\\n    14 }\\n    15 \\n    16 #[derive(Default, Clone)]\\n    17 pub struct SharedNetworkState {\\n    18     pub peers: Vec<String>,\\n    19     pub messages: Vec<(String, String)>, // (peer_id, message)\\n    20     pub connection_status: String,\\n    21 }\\n    22 \\n    23 pub enum NetworkMessage {\\n    24     SendMessage(String),\\n    25     Disconnect,\\n    26 }\\n    27 \\n    28 fn main() -> eframe::Result<()> {\\n    29     let options = eframe::NativeOptions::default();\\n    30     eframe::run_native(\\n    31         \\\"Matchbox + egui P2P Demo\\\",\\n    32         options,\\n    33         Box::new(|_cc| Box::new(NetworkedEguiApp::new())),\\n    34     )\\n    35 }\\n    36 \\n    37 impl NetworkedEguiApp {\\n    38     fn new() -> Self {\\n    39         let shared_state = Arc::new(Mutex::new(SharedNetworkState::default()));\\n    40         let network_sender = {\\n    41             let state_clone = shared_state.clone();\\n    42             let (tx, rx) = mpsc::unbounded_channel();\\n    43 \\n    44             #[cfg(target_arch = \\\"wasm32\\\")]\\n    45             wasm_bindgen_futures::spawn_local(network_task(state_clone, rx));\\n    46 \\n    47             #[cfg(not(target_arch = \\\"wasm32\\\"))]\\n    48             {\\n    49                 let rt = tokio::runtime::Runtime::new().unwrap();\\n    50                 rt.spawn(network_task(state_clone, rx));\\n    51             }\\n    52             Some(tx)\\n    53         };\\n    54 \\n    55         Self { shared_state, network_sender, ..Default::default() }\\n    56     }\\n    57 }\\n    58 \\n    59 impl eframe::App for NetworkedEguiApp {\\n    60     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {\\n    61         let current_state = if let Ok(state) = self.shared_state.try_lock() {\\n    62             state.clone()\\n    63         } else {\\n    64             // If the lock is held, we use a default state for this frame.\\n    65             // This prevents the UI from freezing.\\n    66             SharedNetworkState::default()\\n    67         };\\n    68 \\n    69         let received_messages: Vec<String> = current_state.messages\\n    70             .iter()\\n    71             .map(|(peer, msg)| format!(\\\"{}: {}\\\", peer, msg))\\n    72             .collect();\\n    73 \\n    74         egui::CentralPanel::default().show(ctx, |ui| {\\n    75             ui.heading(\\\"P2P Chat with Matchbox + egui\\\");\\n    76             ui.separator();\\n    77             ui.label(format!(\\\"Status: {}\\\", current_state.connection_status));\\n    78             ui.label(format!(\\\"Connected peers: {}\\\", current_state.peers.len()));\\n    79             ui.separator();\\n    80 \\n    81             ui.horizontal(|ui| {\\n    82                 ui.text_edit_singleline(&mut self.message_text);\\n    83                 if ui.button(\\\"Send\\\").clicked() && !self.message_text.is_empty() {\\n    84                     if let Some(sender) = &self.network_sender {\\n    85                         sender.send(NetworkMessage::SendMessage(self.message_text.clone())).ok();\\n    86                         self.message_text.clear();\\n    87                     }\\n    88                 }\\n    89             });\\n    90 \\n    91             ui.separator();\\n    92             ui.label(\\\"Received Messages:\\\");\\n    93             egui::ScrollArea::vertical().show(ui, |ui| {\\n    94                 for message in &received_messages {\\n    95                     ui.label(message);\\n    96                 }\\n    97             });\\n    98 \\n    99             if ui.button(\\\"Disconnect\\\").clicked() {\\n   100                 if let Some(sender) = &self.network_sender {\\n   101                     sender.send(NetworkMessage::Disconnect).ok();\\n   102                 }\\n   103             }\\n   104         });\\n   105 \\n   106         ctx.request_repaint();\\n   107     }\\n   108 }\\n\\n  ---\\n\\n  7. For the Networking Logic Agent (./launch-matchbox-net.sh)\\n\\n  Single Comprehensive Prompt:\\n\\n  Your sole responsibility is to implement the asynchronous networking backend. You will create a network_task that manages the WebRtcSocket connection using the idiomatic channel-based\\n  API, handles all P2P communication, and updates the shared state.\\n\\n  Project Requirements:\\n\\n   8. File Creation: Create a new file at src/networking.rs.\\n   9. Connection Setup:\\n       * In network_task, connect a new reliable WebRtcSocket to the signaling server at the correct default port: ws://localhost:3536/example_room.\\n       * Spawn the socket's message_loop as a separate Tokio task.\\n   10. Main Event Loop: Create a loop that uses tokio::select! to handle events:\\n       * UI Messages: On NetworkMessage::SendMessage, send the payload to all peers using the correct channel API: socket.channel_mut(0).send_to_all(packet).\\n       * Network Tick: Use a tokio::time::interval to periodically:\\n           * Call socket.update_peers() to manage connections and update the shared state.\\n           * Process incoming packets using the channel API: socket.channel_mut(0).receive(). Decode the packets and add them to the shared state.\\n       * Disconnection: Monitor the message_loop_handle and break the loop if the connection is lost.\\n\\n  Use the following code as your complete guide for `src/networking.rs`:\\n\\n    1 use crate::{SharedNetworkState, NetworkMessage};\\n    2 use matchbox_socket::{WebRtcSocket, PeerState};\\n    3 use std::sync::{Arc, Mutex};\\n    4 use tokio::sync::mpsc;\\n    5 \\n    6 pub async fn network_task(\\n    7     shared_state: Arc<Mutex<SharedNetworkState>>,\\n    8     mut message_rx: mpsc::UnboundedReceiver<NetworkMessage>,\\n    9 ) {\\n   10     shared_state.lock().unwrap().connection_status = \\\"Connecting...\\\".to_string();\\n   11 \\n   12     let room_url = \\\"ws://localhost:3536/example_room\\\";\\n   13     let (mut socket, message_loop) = WebRtcSocket::new_reliable(room_url);\\n   14 \\n   15     let message_loop_handle = tokio::spawn(message_loop);\\n   16 \\n   17     shared_state.lock().unwrap().connection_status = \\\"Connected to signaling server\\\".to_string();\\n   18 \\n   19     let mut interval = tokio::time::interval(tokio::time::Duration::from_millis(16));\\n   20 \\n   21     loop {\\n   22         tokio::select! {\\n   23             Some(ui_message) = message_rx.recv() => {\\n   24                 match ui_message {\\n   25                     NetworkMessage::SendMessage(text) => {\\n   26                         let packet = text.as_bytes().to_vec().into_boxed_slice();\\n   27                         socket.channel_mut(0).send_to_all(packet);\\n   28                     }\\n   29                     NetworkMessage::Disconnect => break,\\n   30                 }\\n   31             }\\n   32 \\n   33             _ = interval.tick() => {\\n   34                 for (peer_id, state) in socket.update_peers() {\\n   35                     let mut shared = shared_state.lock().unwrap();\\n   36                     match state {\\n   37                         PeerState::Connected => shared.peers.push(peer_id.to_string()),\\n   38                         PeerState::Disconnected => shared.peers.retain(|p| p != &peer_id.to_string()),\\n   39                     }\\n   40                     shared.connection_status = format!(\\\"Connected to {} peers\\\", shared.peers.len());\\n   41                 }\\n   42 \\n   43                 for (peer_id, packet) in socket.channel_mut(0).receive() {\\n   44                     if let Ok(message) = String::from_utf8(packet.to_vec()) {\\n   45                         shared_state.lock().unwrap().messages.push((peer_id.to_string(), message));\\n   46                     }\\n   47                 }\\n   48             }\\n   49 \\n   50             _ = &mut message_loop_handle => {\\n   51                 shared_state.lock().unwrap().connection_status = \\\"Disconnected\\\".to_string();\\n   52                 break;\\n   53             }\\n   54         }\\n   55     }\\n   56 }\\n\\n  ---\\n\\n  11. For the Signaling Server Agent (./launch-matchbox-server.sh)\\n\\n  Single Comprehensive Prompt:\\n\\n  Your task is to provide the necessary infrastructure for the Matchbox signaling server. This involves creating a script to run the server locally and a Dockerfile for containerized\\n  deployment.\\n\\n  Project Requirements:\\n\\n   12. Local Run Script: Create a shell script named run_server.sh that installs matchbox_server via cargo and then executes it.\\n   13. Docker Deployment File: Create a Dockerfile that uses a multi-stage build to create a slim, production-ready container for the signaling server.\\n\\n  Use the following content for your files:\\n\\n  `run_server.sh`:\\n\\n   1 #!/bin/bash\\n   2 # This script installs and runs the Matchbox signaling server.\\n   3 echo \\\"Installing matchbox_server...\\\"\\n   4 cargo install matchbox_server\\n   5 echo \\\"Starting matchbox_server on default port 3536...\\\"\\n   6 matchbox_server\\n\\n  `Dockerfile`:\\n\\n   1 # Stage 1: Build the server in a Rust environment\\n   2 FROM rust:1.70 AS builder\\n   3 RUN cargo install matchbox_server\\n   4 \\n   5 # Stage 2: Create the final, slim image with the compiled binary\\n   6 FROM debian:bullseye-slim\\n   7 COPY --from=builder /usr/local/cargo/bin/matchbox_server /usr/local/bin/\\n   8 EXPOSE 3536\\n   9 CMD [\\\"matchbox_server\\\"]\\n\\n  ---\\n\\n  14. For the Web Deployment Agent (./launch-matchbox-wasm.sh)\\n\\n  Single Comprehensive Prompt:\\n\\n  Your objective is to configure the project for a robust WebAssembly (WASM) deployment using trunk. You will create the necessary configuration and an enhanced HTML file to build and\\n  serve the application.\\n\\n  Project Requirements:\\n\\n   15. Trunk Configuration: Create a Trunk.toml file configured to build index.html and serve it on 127.0.0.1:8080.\\n   16. Enhanced HTML: Create an index.html file that includes:\\n       * A <canvas> element for the egui application.\\n       * The data-trunk link to the Rust WASM module.\\n       * Essential meta tags for mobile viewport scaling and a PWA description.\\n   17. Build Instructions: Create a README.md file explaining the trunk serve and trunk build commands and noting the requirement for WASM-specific dependencies in Cargo.toml.\\n\\n  Use the following content for your files:\\n\\n  `Trunk.toml`:\\n\\n   1 [build]\\n   2 target = \\\"index.html\\\"\\n   3 dist = \\\"dist\\\"\\n   4 \\n   5 [serve]\\n   6 address = \\\"127.0.0.1\\\"\\n   7 port = 8080\\n\\n  `index.html`:\\n\\n    1 <!DOCTYPE html>\\n    2 <html>\\n    3 <head>\\n    4     <meta charset=\\\"utf-8\\\">\\n    5     <meta name=\\\"viewport\\\" content=\\\"width=device-width, initial-scale=1.0\\\">\\n    6     <meta name=\\\"description\\\" content=\\\"Matchbox + egui P2P Demo\\\">\\n    7     <title>Matchbox + egui P2P Demo</title>\\n    8     <style>\\n    9         html, body { height: 100%; margin: 0; }\\n   10         canvas { display: block; width: 100%; height: 100%; }\\n   11     </style>\\n   12 </head>\\n   13 <body>\\n   14     <canvas id=\\\"egui_canvas\\\"></canvas>\\n   15     <link data-trunk rel=\\\"rust\\\" data-wasm-opt=\\\"2\\\"/>\\n   16 </body>\\n   17 </html>\\n\\n  `README.md`:\\n\\n    1 # WASM Deployment with Trunk\\n    2 \\n    3 This project is configured to be built as a WebAssembly application using Trunk.\\n    4 \\n    5 **Note:** Ensure your `Cargo.toml` contains the necessary WASM dependencies (`wasm-bindgen-futures`, `tracing-wasm`, etc.) under the `[target.'cfg(target_arch =\\n      \\\"wasm32\\\")'.dependencies]` section.\\n    6 \\n    7 ## Development\\n    8 Run the development server with live reloading:\\n    9 `trunk serve`\\n   10 \\n   11 ## Production\\n   12 Build the optimized application for production:\\n   13 `trunk build --release`\\n\\n  ---\\n\\n  18. For the Documentation & Examples Agent (./launch-matchbox-docs.sh)\\n\\n  Single Comprehensive Prompt:\\n\\n  Your task is to create a comprehensive README.md file that serves as the primary documentation. You will explain advanced concepts and production considerations, and importantly, you \\n  will link to official `egui` resources to provide further context for developers.\\n\\n  Project Requirements:\\n\\n   19. File Creation: Create a single, detailed README.md file.\\n   20. Structure: The document must have the following sections:\\n       * Introduction: A brief overview of the project.\\n       * Advanced Channel Configuration: Explain how to use WebRtcSocketBuilder for multi-channel setups.\\n       * Error Handling and Reliability: Discuss connection state management.\\n       * Performance Optimization: Describe the message batching strategy.\\n       * Production Deployment: Detail signaling server hosting and STUN/TURN configuration.\\n       * Official Resources: Add a new section that links to the official eframe_template repository and the live egui web demo, explaining that they are the best source for up-to-date\\n         patterns and examples.\\n\\n  Use the following as a template for your `README.md`:\\n\\n   1 # Egui + Matchbox P2P Application Guide\\n   2 \\n   3 This document covers advanced topics for building and deploying this application.\\n   4 \\n   5 ## Advanced Channel Configuration\\n   6 Matchbox supports multiple data channels with different reliability guarantees using `WebRtcSocketBuilder`. This is ideal for games where you might want an unreliable channel\\n     for game state and a reliable one for chat.\\n  // Example:\\n  // let (mut socket, message_loop) = WebRtcSocketBuilder::new(\\\"ws://...\\\")\\n  //     .add_unreliable_channel() // Channel 0\\n  //     .add_reliable_channel()   // Channel 1\\n  //     .build();\\n\\n   1 \\n   2 ## Error Handling and Reliability\\n   3 For robust applications, manage the network state explicitly. This allows the UI to react to disconnections and errors gracefully.\\n  // #[derive(Debug, Clone)]\\n  // enum NetworkState {\\n  //     Disconnected,\\n  //     Connecting,\\n  //     Connected(Vec<String>),\\n  //     Error(String),\\n  // }\\n\\n    1 \\n    2 ## Performance Optimization\\n    3 To reduce network overhead, batch small, frequent messages together before sending them.\\n    4 \\n    5 ## Production Deployment\\n    6 \\n    7 ### Signaling Server Hosting\\n    8 For production, the `matchbox_server` must be hosted on a publicly accessible server. A `Dockerfile` is provided for easy deployment.\\n    9 \\n   10 ### STUN/TURN Configuration\\n   11 To ensure peers can connect across different networks (NAT traversal), you must configure STUN and TURN servers.\\n  // let (socket, message_loop) = WebRtcSocketBuilder::new(\\\"wss://your-domain.com/signaling\\\")\\n  //     .ice_server(\\\"stun:stun.l.google.com:19302\\\")\\n  //     .build();\\n\\n   1 \\n   2 ## Official Egui Resources\\n   3 For the most current and idiomatic `egui` and `eframe` patterns, please refer to the official resources:\\n   4 \\n   5 - **[eframe_template](https://github.com/emilk/eframe_template):** The official template for starting a new `egui`/`eframe` project. It's the best reference for project \\n     structure and build configurations.\\n   6 - **[Official Egui Web Demo](https://www.egui.rs/#demo):** A live demonstration of `egui`'s capabilities and widgets, compiled to WASM.\",\"# index\\n[[index.md|index]]\\n\\n\"]",
+			"x": -283,
+			"y": -606,
+			"width": 491,
+			"height": 333,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "100e3d66407985a5",
+			"type": "text",
+			"text": "[query]\nLIST\nFROM \"{{folder}}\"",
+			"x": -57,
+			"y": 80,
+			"width": 283,
+			"height": 164,
+			"color": "2",
+			"nodeType": "action"
+		},
+		{
+			"id": "0915de73d2a47fc4",
+			"type": "text",
+			"text": "Flow College",
+			"x": -317,
+			"y": -14,
+			"width": 175,
+			"height": 124,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "f77904f417984d33",
+			"type": "text",
+			"text": "[\"[[examples/Apple Trees.md|Apple Trees]]\",\"[[examples/Lemons for Cleaning.md|Lemons for Cleaning]]\",\"[[examples/Meeting Notes.md|Meeting Notes]]\",\"[[examples/Walking Poem.md|Walking Poem]]\"]",
+			"x": -33,
+			"y": 297,
+			"width": 234,
+			"height": 76,
+			"color": "6",
+			"nodeType": "content"
+		}
+	],
+	"edges": [
+		{
+			"id": "50b6daa0957a1bd3",
+			"fromNode": "100e3d66407985a5",
+			"fromSide": "bottom",
+			"toNode": "f77904f417984d33",
+			"toSide": "top",
+			"linkType": "plain"
+		},
+		{
+			"id": "b4cf20d89df45ecf",
+			"fromNode": "857d57b6ba48ce87",
+			"fromSide": "bottom",
+			"toNode": "100e3d66407985a5",
+			"toSide": "top",
+			"label": "limit",
+			"linkType": "plain"
+		},
+		{
+			"id": "20d6e49a7368b908",
+			"fromNode": "4ab88afc5fa0b412",
+			"fromSide": "bottom",
+			"toNode": "100e3d66407985a5",
+			"toSide": "top",
+			"label": "extract",
+			"linkType": "plain"
+		},
+		{
+			"id": "a8a5608da79cbd7c",
+			"fromNode": "cb66f2c70f112232",
+			"fromSide": "bottom",
+			"toNode": "304c8c5e68c78157",
+			"toSide": "top",
+			"linkType": "plain"
+		},
+		{
+			"id": "b5af2401aa1d2e2e",
+			"fromNode": "2b10baa2c609a70a",
+			"fromSide": "bottom",
+			"toNode": "cb66f2c70f112232",
+			"toSide": "top",
+			"label": "query",
+			"linkType": "plain"
+		},
+		{
+			"id": "ca796e31dd6ef529",
+			"fromNode": "0915de73d2a47fc4",
+			"fromSide": "bottom",
+			"toNode": "100e3d66407985a5",
+			"toSide": "left",
+			"label": "folder",
+			"linkType": "plain"
+		}
+	]
+}

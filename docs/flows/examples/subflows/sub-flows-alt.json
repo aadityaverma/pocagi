@@ -1,0 +1,186 @@
+{
+	"nodes": [
+		{
+			"id": "c0a71176b04a13c6",
+			"type": "group",
+			"x": -289,
+			"y": -325,
+			"width": 1049,
+			"height": 1011,
+			"label": "Sub-flows",
+			"nodeType": "group"
+		},
+		{
+			"id": "2dcf15ce79b828d8",
+			"type": "file",
+			"file": "Flow College/6. Sub-flows/1. Input and output nodes.canvas",
+			"x": -139,
+			"y": -108,
+			"width": 779,
+			"height": 400,
+			"color": "2",
+			"nodeType": "action"
+		},
+		{
+			"id": "c18fc5b1f7bb37e5",
+			"type": "text",
+			"text": "frog",
+			"x": -215,
+			"y": -301,
+			"width": 250,
+			"height": 60,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "992c754b9fbeb13a",
+			"type": "text",
+			"text": "A sub-flow is an orange file node which references another canvas in your documents.\n\nYou can create a file node by dragging a file from the file list onto the graph, or right clicking on the graph and selecting \"add note from documents\"",
+			"x": -701,
+			"y": -292,
+			"width": 383,
+			"height": 331,
+			"nodeType": "model"
+		},
+		{
+			"id": "dcd181bb6d0417ae",
+			"type": "text",
+			"text": "The arrows pointing to a sub-flow must be named based on the input nodes in that flow.\n\nIn this example these are \"anInput\" and \"anotherInput\".\n\nInputs are not required for sub-flows. If no input is given, the flow will run as normal. This could be useful when the sub-flow gets its context from a note in your documents or an action node.",
+			"x": -741,
+			"y": 39,
+			"width": 426,
+			"height": 395,
+			"nodeType": "model"
+		},
+		{
+			"id": "33853a4dc679c6f2",
+			"type": "text",
+			"text": "Sub-flows are flows which can be included within other flows as nodes.\n\nThey can be useful for reusing common prompt patterns without cluttering up your canvas.",
+			"x": -238,
+			"y": -534,
+			"width": 602,
+			"height": 158,
+			"nodeType": "model"
+		},
+		{
+			"id": "30426566f403a181",
+			"type": "text",
+			"text": "Sub-flows can be nested.\n\nErrors that occur in a sub-flow will bubble up to the top level.",
+			"x": 881,
+			"y": -367,
+			"width": 343,
+			"height": 122,
+			"nodeType": "model"
+		},
+		{
+			"id": "6c52ad5b31b27f43",
+			"type": "text",
+			"text": "rubiks cube",
+			"x": 364,
+			"y": -305,
+			"width": 250,
+			"height": 60,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "5264695914078a98",
+			"type": "text",
+			"text": "{\n  \"anOutput\": \"The little frog sat on the riverbank, patiently watching a human solve a Rubik's Cube.\"\n}",
+			"x": -269,
+			"y": 385,
+			"width": 306,
+			"height": 281,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "eacd89f861e65d30",
+			"type": "text",
+			"text": "Outgoing arrows from sub-flows can reference specific output nodes of the flow. If they do not, all of the output nodes results will be given as a JSON object.",
+			"x": -697,
+			"y": 434,
+			"width": 391,
+			"height": 326,
+			"nodeType": "model"
+		},
+		{
+			"id": "dc25151c0c905405",
+			"type": "text",
+			"text": "Currently, when a sub-flow is run, it will not make changes to the graph it references.\n\nFor this reason, it's best to test the sub-flow on its own canvas for debugging purposes. Another strategy would be to add output nodes that contain useful debug information where needed.",
+			"x": 560,
+			"y": -960,
+			"width": 435,
+			"height": 320,
+			"nodeType": "model"
+		},
+		{
+			"id": "0c96fa7eee85ae17",
+			"type": "text",
+			"text": "The little frog sat on the riverbank, patiently watching a human solve a Rubik's Cube.",
+			"x": 458,
+			"y": 385,
+			"width": 312,
+			"height": 281,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "c89e941537f8b3d8",
+			"x": 114,
+			"y": 1120,
+			"width": 250,
+			"height": 60,
+			"type": "text",
+			"text": "",
+			"nodeType": "model"
+		}
+	],
+	"edges": [
+		{
+			"id": "0bd5ed15122bff0a",
+			"fromNode": "c18fc5b1f7bb37e5",
+			"fromSide": "bottom",
+			"toNode": "2dcf15ce79b828d8",
+			"toSide": "top",
+			"label": "anInput",
+			"linkType": "plain"
+		},
+		{
+			"id": "710ae77b6549b368",
+			"fromNode": "6c52ad5b31b27f43",
+			"fromSide": "bottom",
+			"toNode": "2dcf15ce79b828d8",
+			"toSide": "top",
+			"toEnd": "none",
+			"label": "anotherInput",
+			"linkType": "plain"
+		},
+		{
+			"id": "7704e3a36e0d076c",
+			"fromNode": "2dcf15ce79b828d8",
+			"fromSide": "bottom",
+			"toNode": "5264695914078a98",
+			"toSide": "top",
+			"linkType": "plain"
+		},
+		{
+			"id": "36d3df7134384f1c",
+			"fromNode": "2dcf15ce79b828d8",
+			"fromSide": "bottom",
+			"toNode": "0c96fa7eee85ae17",
+			"toSide": "top",
+			"label": "anOutput",
+			"linkType": "plain"
+		},
+		{
+			"id": "f8c44db89ed24c85",
+			"fromNode": "2dcf15ce79b828d8",
+			"fromSide": "bottom",
+			"toNode": "c89e941537f8b3d8",
+			"toSide": "bottom",
+			"label": "ad",
+			"linkType": "plain"
+		}
+	]
+}

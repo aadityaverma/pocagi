@@ -1,0 +1,146 @@
+{
+	"nodes": [
+		{
+			"id": "6bee83c618f78ec5",
+			"type": "group",
+			"x": -150,
+			"y": -306,
+			"width": 409,
+			"height": 986,
+			"label": "Input and output nodes",
+			"nodeType": "group"
+		},
+		{
+			"id": "bea337af9eb8b5fc",
+			"type": "text",
+			"text": "",
+			"x": 96,
+			"y": -207,
+			"width": 250,
+			"height": 60,
+			"nodeType": "model"
+		},
+		{
+			"id": "6bb11822c098ccb1",
+			"type": "text",
+			"text": "Write a sentence using these two words:\n{{a}}\n{{b}}",
+			"x": -80,
+			"y": -96,
+			"width": 250,
+			"height": 151,
+			"color": "4",
+			"nodeType": "model"
+		},
+		{
+			"id": "f067631823623c56",
+			"type": "text",
+			"text": "[anotherInput]\nIcosahedron",
+			"x": 60,
+			"y": -286,
+			"width": 179,
+			"height": 79,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "a8a224d1d5f64c1a",
+			"type": "text",
+			"text": "[anInput]\nPajamas",
+			"x": -130,
+			"y": -283,
+			"width": 161,
+			"height": 92,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "8ba395f1998b606d",
+			"type": "text",
+			"text": "[anOutput]\nAfter a long day of exploring the cosmos, she drifted off to sleep in her comfy **pajamas**, dreaming of navigating a vast, shimmering **icosahedron** of stars. \n",
+			"x": -80,
+			"y": 105,
+			"width": 250,
+			"height": 415,
+			"color": "6",
+			"nodeType": "content"
+		},
+		{
+			"id": "2b8d9df0da25a55c",
+			"type": "text",
+			"text": "Input nodes are named content nodes with no incoming arrows\n\nOutput nodes are named content nodes with no outgoing arrows",
+			"x": 274,
+			"y": 82,
+			"width": 383,
+			"height": 198,
+			"nodeType": "model"
+		},
+		{
+			"id": "b31e6235e7f3d953",
+			"type": "text",
+			"text": "Input and output nodes are used to define inputs and outputs for baked flows and sub-flows.",
+			"x": -468,
+			"y": -225,
+			"width": 303,
+			"height": 145,
+			"nodeType": "model"
+		},
+		{
+			"id": "5951d7529cd75816",
+			"type": "text",
+			"text": "Input/output nodes are simply named content nodes. They are named the same way floating nodes are named, using single square brackets on the first line.",
+			"x": -526,
+			"y": -16,
+			"width": 365,
+			"height": 142,
+			"nodeType": "model"
+		},
+		{
+			"id": "96a04622c1426d0c",
+			"type": "text",
+			"text": "Input and output nodes allow you to explicitly define inputs an outputs of a flow. \n\nThis enables a flow to be used with arguments as a sub-flow or baked to code (using the \"Bake\" or \"Bake to remote runner\" commands) with explicitly defined parameters and returns.",
+			"x": -261,
+			"y": -542,
+			"width": 628,
+			"height": 236,
+			"nodeType": "model"
+		},
+		{
+			"id": "83e5ea326aa3a1f9",
+			"type": "text",
+			"text": "Because these names can be used as variables when baking a flow to code, they must be valid javascript variable names:\n\nVariable names must start with a letter, underscore, or dollar sign, and can only contain letters, numbers, underscores, or dollar signs.",
+			"x": 275,
+			"y": -295,
+			"width": 489,
+			"height": 295,
+			"nodeType": "model"
+		}
+	],
+	"edges": [
+		{
+			"id": "c9de0bf84a78600f",
+			"fromNode": "a8a224d1d5f64c1a",
+			"fromSide": "bottom",
+			"toNode": "6bb11822c098ccb1",
+			"toSide": "top",
+			"label": "a",
+			"linkType": "plain"
+		},
+		{
+			"id": "ca384210d5b575f9",
+			"fromNode": "f067631823623c56",
+			"fromSide": "bottom",
+			"toNode": "6bb11822c098ccb1",
+			"toSide": "top",
+			"label": "b",
+			"linkType": "plain"
+		},
+		{
+			"id": "efeeacc5c3428321",
+			"fromNode": "6bb11822c098ccb1",
+			"fromSide": "bottom",
+			"toNode": "8ba395f1998b606d",
+			"toSide": "top",
+			"linkType": "plain"
+		}
+	]
+}

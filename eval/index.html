@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>UI harness eval</title>
+<body style="font:14px system-ui;margin:2rem">
+<h1>UI harness eval</h1>
+<p>Drive from the console: <code>uiEval.start({arms:[{name:"on",constraint:"schema",profile:"full"},{name:"off",constraint:"none"}], set:"base"|"rich"})</code>, then read <code>uiEval.state</code>.</p>
+<pre id="s">idle</pre>
+<script src="../web_demo/ui_eval.js"></script>
+<script>setInterval(()=>{const s=uiEval.state;document.getElementById('s').textContent=`${s.status} ${s.done}/${s.total}\n${s.load}\n${s.error??''}`},500)</script>

@@ -1,0 +1,151 @@
+# Pocagi Changelog
+
+## [Unreleased] - 2026-12-04 (charts, graphs and diagrams)
+### Added
+- **9 visualisation elements** (37 total): `chart bars boxplot band heatmap timeline graph cfg bubbles`, built on **egui_plot 0.36**, **egui_graphs 0.31**, a port of **egui-cfg** (MIT, vendored as `cfg_view.rs`) and deterministic circle packing, chosen from Rerun's `plots` and `graphs` examples (`docs/viz-element-map.md`). Verified in the browser: line/area/step/scatter plots, bars, box plot, uncertainty band, heatmap, timeline, force/tree/circle/grid graphs, a control-flow graph with true/false edges and self-loops, and bubbles.
+- **Four profiles** (core 11, full 28, viz 20, all 37) behind an **Elements** selector; a profile change starts a fresh worker (several grammar compiles in one WASM instance abort it).
+- **Dynamic few-shot**: one example per visualisation, and only the routed types' examples go into the prompt. On 20 viz prompts the right visualisation appeared in 13/20 replies instead of 8/20, with 100% strict parse (was 85%), 0% cut-offs (was 15%) and half the latency.
+- Router rules for visualisation keywords; hints are now filtered to the active profile's types.
+- `VIZ_PROMPTS` (20) and a visualisation-rate metric; the eval runs each profile in its own worker.
+- 16 new golden fixtures (60 total) and three new gallery pages.
+
+### Fixed
+- **Graphs scrolled into view were blank** and partly-visible graphs were fitted against a clipped area; both found only in the real browser. Graphs skip work while off-screen and have a "Fit view" button.
+- The release wasm build failed once the new crates enabled egui's `serde` (`egui_extras` date-picker state needs it); `cargo check` did not catch it. `egui_extras/serde` is now enabled.
+
+### Notes
+- Workspace `[patch.crates-io]` points the egui crates at this checkout so third-party widgets share one egui; `pocagi/build.sh` sets the `getrandom` wasm backend.
+- The model still picks `chart` for bar-chart and timeline requests (0/2 each), and the numbers it fills in are its own (browser-share bubbles summed to 310).
+
+## [Unreleased] - 2026-12-03 (28 UI elements)
+### Added
+- **17 more generative-UI elements** (28 total): `switch radio number input color date rating sortable divider spinner callout stat kv table tabs tree code`, mapped from every egui widget, container and demo window (`docs/egui-element-map.md`). Rust renderer, JS validator and 44 golden fixtures cover all of them; `date` uses egui_extras' `DatePickerButton`, `sortable` is drag-and-drop (verified in the browser), `code` is syntax-highlighted.
+- **Node gallery (no model needed)** in the LLM Chat tab: all 28 elements from `test/fixtures/gallery.json`, page by page.
+- **"All elements" toggle** (core 11 vs full 28). Measured: core passes validation 97% vs 87% and is ~1 s faster on simple prompts; full gives more variety.
+- **Intent router** (`src/ui/route.js`): keyword rules pick fitting element types and hint them to the model. On 20 form/data/code prompts it raised validation pass 85% -> 95%, and 11 of 20 replies used the routed element (the model otherwise never produced `input`, `date`, `table`, `sortable` or `tree`).
+- **Grammar warm-up** at model load, so the first message does not pay a ~10 s compile.
+- A second frozen eval set (`RICH_PROMPTS`, 20), an interactive-node metric, per-arm `profile` / `route` options, and the eval engine moved into a worker so a slow compile cannot freeze the page.
+
+### Fixed
+- **Bare `Name`, `Title` and `Value` were treated as placeholders** and dropped. They are normal labels and table headers; only numbered forms (`Name 2`) count now.
+- Section children were capped before de-duplication, so repeats could crowd out real children; the contract order (de-duplicate, then cap) is now followed on both sides.
+- **The 28-type schema aborted the WASM grammar compiler.** Nodes are now defined once in `$defs` (28.7 KB -> 9.9 KB).
+
+### Notes
+- Narrowing the schema per request is implemented (`route: "narrow"`) but off: each distinct schema costs a 10-15 s compile and several in a row abort the runtime. Routing only hints.
+- 9 of 20 rich prompts still ignore the hint (e.g. "book a dentist appointment" returned checkboxes and a combo, no `date`).
+
+## [Unreleased] - 2026-12-03 (structured UI from a 360M model)
+### Added
+- **Generative UI from structured output.** SmolLM2-360M, run through WebLLM with a JSON-schema `response_format`, returns a node list (text, heading, badge, checklist, checkbox, slider, combo, button, progress, link, section) that renders as live egui widgets in the LLM Chat tab. Prose streams while the reply generates; widgets render after validation; an unparseable reply falls back to plain text. See `docs/ui-harness.md` and `docs/ui-node-contract.md`.
+- **Model-agnostic harness** (`src/ui/`): catalog -> schema, prompt, `Engine` interface (WebLLM and transformers.js adapters), deterministic validator. Rust `ui_nodes` mirrors the validator and passes the same 25 golden fixtures.
+- **Eval harness** (`src/ui/eval/`, `eval/index.html`): 30 fixed prompts, parse / validation / placeholder / node-count metrics, arms for grammar on vs off. Measured on the real model: strict parse 0% -> 100%, replies with a widget 7% -> 100%, validation pass 37% -> 87%.
+
+### Changed
+- **The worker now runs `@mlc-ai/web-llm` 0.2.89 (WebGPU)**; it was transformers.js, which has no constrained decoding. transformers.js stays as `engine: "transformers"`.
+- In the eval harness (WebGPU, main thread) replies average ~2 s, against 8-30 s on the old wasm path. In-app latency was not separately measured: the first in-app generation took roughly 15 s by eye, which may include warm-up.
+
+### Removed
+- Stale duplicate `pocagi/pocagi/src/webllm_bridge.js` (older copy; nothing referenced it).
+
+## [Unreleased] - 2026-09-21 (transport C)
+### Added
+- **Transport C: WebRTC data channels, verified.** Two browsers negotiate peer-to-peer and gossip with **no server in the data path**. Status reads `C · webrtc [webrtc-mesh]` with peers discovered over the channel.
+- **Independent signalling** (`pocagi/signal/server.ts`), run on the Mac and exposed at `wss://<mac>.<tailnet>.ts.net:8443/signal` via `tailscale serve`. It is deliberately **not** on the VPS that serves the page: WebRTC cannot negotiate without signalling, so co-locating them would mean C could never survive the failure it exists for. The server relays opaque JSON, never inspecting an offer, answer or candidate, and **stamps `from` server-side** so a peer cannot forge its identity (verified: a forged `from: "IMPERSONATED"` was rewritten to the real sender).
+- Glare avoidance without a round trip: the lexicographically lower peer id offers, the higher answers, so two peers never both offer.
+
+### Fixed
+- **ICE candidates were rejected, so no channel ever opened.** Offers and answers exchanged correctly and candidates flowed both ways, but only the candidate *string* was being sent. `addIceCandidate` rejects a candidate carrying neither `sdpMid` nor `sdpMLineIndex`, so every one was discarded and negotiation stalled at "connecting" with nothing in the console. Both fields now survive the trip.
+
+### Notes
+- STUN only, no TURN. A TURN relay would put a server back in the data path, which is precisely what this transport exists to avoid; peers that cannot traverse simply never open a channel and the chain reports it rather than silently degrading.
+- Signalling lives on the Mac, so transport C is only available while the Mac is up. The HP laptop would be a better long-term host; it needs this key authorized first:
+  `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID95j2fM8q4ls6FzRtaihX1BXjufCCbwgzENa5755qXB`
+
+## [Unreleased] - 2026-09-21 (later)
+### Added
+- **Cross-peer generation verified end to end.** Over the tailnet, a peer with **no model loaded at all** sent `@peer#e948 …`; the addressed peer generated on its local Qwen and the answer came back. Loading the model on only one peer both avoids the two-ORT-in-one-browser abort and makes the test stricter — the originator provably could not have produced the text itself.
+- **Transport A is real and verified.** `pocagi/relay` is a libp2p node (floodsub over WebSocket) built on the Mac and shipped as a static 4.8 MB musl binary to oracle, under systemd with `MemoryMax=180M`, fronted by `tailscale serve --https=8443`. Two browsers pinned to the libp2p rung discover each other through it and hold the connection; the relay idles at 4.8 MB.
+- **Transport picker** in the toolbar, and `Chain::start_at`, so a rung the chain would never reach (because B works) can be demoed directly. Escalation from a pinned rung still follows the normal order.
+- The status line now shows **why earlier rungs failed**, not just the current one; escalating used to discard the only explanation.
+
+### Fixed
+- **The app died at boot once libp2p was added.** `instant` (pulled by libp2p) emits a bare `env.now` import on wasm unless its `wasm-bindgen` feature is on. That unresolved import makes wasm-bindgen emit `require("env")`, which throws immediately in a browser — the page never got past "Loading pocagi…".
+- **`std::time::Instant` panicked on wasm** ("time not implemented on this platform") once connections lived long enough to reach libp2p's idle timer. `futures-timer` also needs its `wasm-bindgen` feature; pinned to `=3.0.2` because 3.0.4's version of that feature requires a `gloo-timers` that was never published.
+- **Browsers hung up on the relay after ~10 s.** libp2p's default idle-connection timeout, and floodsub holds no long-lived substream. The browser swarm now sets `with_idle_connection_timeout(600s)` to match the relay.
+- **The relay multiaddr was unusable.** `libp2p-websocket-websys` matches only `Protocol::Ws`/`Protocol::Wss`, so `/tls/ws` silently fails to dial; it must be `/wss`.
+- **A worker's own task tree stayed empty** — it recorded only tasks it published, not ones it accepted, so the peer doing all the work appeared idle.
+- **Typed input was scrambled** by the `@`-completion row appearing and disappearing mid-keystroke and reflowing the window under the caret. The row is now always present and merely empty.
+
+### Known gaps
+- **Transport C (WebRTC) is still not built.** You chose "upgrade + independent signalling", which needs a signalling host that is not oracle. There is no SSH key on the HP laptop and no Cloudflare tooling installed; the one usable independent host is this Mac, over the tailnet.
+- libp2p 0.53's `websocket` feature does not compile without `dns` also enabled — unrelated to wasm, but it blocks the relay build.
+
+## [Unreleased] - 2026-09-21
+### Added
+- **Cross-browser LLM swarm** (`Anchor::Swarm`, `/#swarm`). Browsers gossip capability, accept each other's tasks, may recursively delegate, and return results under a quorum. Design: `docs/superpowers/specs/2026-09-21-swarm-chat-design.md`.
+  - `swarm/proto.rs` — the protocol, deliberately pure: no I/O, no `wasm32`, no clock (every function takes `now_ms`). The autonomy bounds are therefore *proved on the host*, not hoped for in a browser: `max_hops=3`, `path`-based cycle refusal, `max_fanout=3`, `root_budget=12`, and absolute deadlines that delegation cannot extend. Worst case is bounded at 12 tasks, asserted by a test.
+  - `swarm/agent.rs` — answer-or-split routing with inference injected behind a trait, so decisions are tested against a scripted model. Unparseable routing JSON means *answer locally*; the failure mode is never "spin".
+  - `swarm/transport.rs` / `swarm/fallback.rs` — `SwarmTransport` plus a B→A→C chain that escalates on failure. A transport reports `Up` only after traffic round-trips; an open socket is not evidence of a working path.
+  - `swarm_demo.rs` — draggable, resizable, selectable session windows, peer panel, live task tree, `@peer` completion.
+  - **49 host unit tests**, runnable with plain `cargo test`.
+- **`/swarm` WebSocket hub** in `server/app.ts`. A dumb rebroadcaster that never parses an envelope, so swapping transports changes no protocol code. Excludes the sender (gossip must not echo) and caps frames at 256 KB.
+
+### Fixed
+- **`cargo test` could not compile this crate at all.** `browser_llm.rs` was compiled unconditionally but depends on wasm-only `js_sys`, so no host test in `egui_demo_app` could ever run. Now gated behind `#[cfg(target_arch = "wasm32")]`.
+- **Peers vanished exactly when busiest.** Gossip is driven by the UI frame loop, and a browser downloading ~500 MB stalls that loop well past the 15 s TTL — so every peer disappeared mid-demo and the swarm looked broken. Silent peers are now kept and shown as `quiet` until a 180 s forget window.
+- **Two tabs were the same peer.** Identity lived in `localStorage`, which is per-origin, so two tabs claimed one `PeerId` and each saw the other as itself. Moved to `sessionStorage`: per-tab, and still survives a reload, which is what `@peer` needs.
+- **A peer with no model announced itself as usable.** The swarm never called `init_model`, so `model_ready` was permanently false and unaddressed work was always declined. Added an explicit model load with progress.
+- **ONNX Runtime aborts were unreadable.** ORT throws a bare number, for which `.message` is undefined and `.toString()` gives e.g. `1043688272`. The worker now reports the thrown type and the phase it failed in.
+
+### Known gaps
+- Transports **A (libp2p relay)** and **C (WebRTC/matchbox)** are declared rungs of the chain but not built. They report `Down { "not implemented yet" }` and the chain escalates into and past them — deliberately visible rather than silently inert. Transport A remains new infrastructure: nothing has ever listened on `:9090`.
+- Full LLM-backed delegation between two peers is **not yet verified end to end**. Two threaded ORT instances in one browser contend, and one aborted with the numeric code above. Gossip, discovery, hub relay and the task pipeline are verified; the cross-peer generation itself needs two separate machines.
+
+## [Unreleased] - 2026-09-20
+### Added
+- **Tailnet demo endpoint**: `https://<vps>.<tailnet>.ts.net/` serves the chat to the tailnet with no Cloudflare in the path, via `tailscale serve --bg --https=443 http://127.0.0.1:80`. HTTPS is mandatory rather than cosmetic — `SharedArrayBuffer` requires a secure context, so plain `http://<tailnet-ip>/` renders the page but leaves `crossOriginIsolated === false` and the threaded ONNX runtime dead. This is `serve`, not `funnel`: tailnet only, not public.
+- **`server/app.ts` routes by a `POCAGI_HOSTS` list** instead of a single hardcoded `host.includes("pocagi.com")`. The tailnet name does not contain "pocagi.com", so the demo previously fell through to the "Oracle Mumbai Server Active" catch-all. `pocagi.com` still matches `pocagi.com.localhost` for local testing, and the other vhosts (`bhole.dev` et al.) are unaffected.
+
+### Fixed
+- **Progress-event flood made the page look hung for the whole cold load.** `transformers.js` fires `progress_callback` per chunk per file; a cold load of this model emitted **14,177** `progress` messages. Each one crossed the worker boundary, invoked a wasm-bindgen `Closure` and called `request_repaint()`, so the main thread spent the entire ~100 s download servicing repaints. The worker now coalesces progress and only posts when the visible text actually changes: **14,177 → 117 messages**, a 121× reduction, with no loss of displayed detail.
+- **Dangling callback references into dropped Rust closures.** `webllm_bridge.js` kept `onProgressCallback`/`onTokenCallback` in module globals and never cleared them, but the Rust side drops its `Closure` as soon as the matching future settles. Late `progress` events therefore called freed closures, producing floods of `closure invoked recursively or after being dropped` (186 observed in one cold run). The bridge now releases each callback when its promise settles, and routes every invocation through `safeCall` so a stale closure can never kill the message pump.
+- **`Worker error:` messages were unusable.** The handler read only `event.message`, which was once seen carrying the bare number `1682407232` and is empty for cross-origin/compile failures. It now includes `filename`/`lineno` so the failing module is identifiable.
+
+### Verified
+- Cold start (cleared `transformers-cache` + `localStorage`) → init → ready → generate → streamed tokens → finished, with **0 console errors**, confirmed through the real UI on both production and a local `server/app.ts` instance at `pocagi.com.localhost:8787` (`crossOriginIsolated === true`).
+
+## [Unreleased] - 2026-09-19
+### Fixed
+- **Client-side inference was completely broken end-to-end.** Two independent root causes, both now fixed at source:
+  - `webllm_worker.js` set `env.onnx.wasm.wasmPaths`, a **transformers.js v2** API. The project ships v3.8.1, where `env.onnx` is `undefined` and the ONNX runtime env lives at `env.backends.onnx`. The assignment threw at *module scope*, so the worker never reached `self.onmessage`. Every `postMessage` was silently dropped and the UI hung on "Initializing..." forever with no error.
+  - Only the ONNX Runtime `.wasm` files had been copied into `web_demo/`; their paired `.mjs` glue modules were missing, producing `no available backend found. ERR: [wasm] Failed to fetch dynamically imported module: ort-wasm-simd-threaded.jsep.mjs`. `build.sh` now copies all four ORT artifacts from `node_modules/onnxruntime-web/dist` and fails loudly if they are absent, so the set cannot drift again.
+- **Silent-hang class of bug.** `webllm_bridge.js` never observed worker-level failures, so a module-scope throw left callers awaiting a promise that could never settle. The bridge now handles `onerror`/`onmessageerror`, rejects anything pending, and clears settled handlers so a late error cannot re-reject a resolved promise.
+- **Chat UI restored blank.** `State` is serde-persisted, so the running app gets `ChatApp::default()` and never `ChatApp::new()` — every field came back empty (no prompt, no status text). `ChatApp` now has a real `Default`; runtime fields are `#[serde(skip)]` and only the prompt persists.
+- **Stop button did nothing.** The worker's `interrupt` branch was a no-op. It now drives an `InterruptableStoppingCriteria`, reset before each run.
+- **Heading claimed the wrong model** ("LFM2.5-350M") while the code loaded `Xenova/Qwen1.5-0.5B-Chat`. Both now derive from one `MODEL_ID`/`MODEL_LABEL` constant.
+- **`webserver.service` was in a permanent crash loop** (34,501 restarts): a manually started `nohup bun` held port 80, so systemd's copy died on `EADDRINUSE` every 3 seconds. The stray process was stopped and the unit now owns the port; `NRestarts` is back to 0 and the server survives reboot.
+
+### Infrastructure
+- **Tailscale connected** on `oracle-mumbai` (2026-09-19): `<tailnet-ip>`,
+  MagicDNS `<vps>.<tailnet>.ts.net`, `tailscaled` enabled so it survives reboot.
+  The origin is now reachable over the tailnet (`curl -H 'Host: pocagi.com' http://<tailnet-ip>/`),
+  which isolates Cloudflare issues from Bun server issues when debugging.
+  Reachable as the `oracle-tailnet` SSH alias alongside the existing `oracle-mumbai`;
+  both present host key `SHA256:vknj1OGkQYVwVJK0KrpumA3/qGnXSCxtLPkTa5tWXHw`.
+
+### Changed
+- **pocagi.com now lands on the LLM chat** instead of the egui demo gallery (`Anchor::LlmChat` is `#[default]`). Deep links such as `/#demo` still work.
+- **Page shell rebranded**: real title, description, favicon link, theme-color and Open Graph tags; loading and failure copy now say "pocagi" instead of "egui".
+- **Server caching reworked.** Everything was `no-store`, so ~41 MB of wasm re-downloaded on every visit. Static runtime assets now use `no-cache` + `ETag`/`Last-Modified` and answer `304` with an empty body; `index.html` stays `no-store` so deploys land immediately.
+- **Server hardened**: path-traversal guard on the static handler (there was none), `X-Content-Type-Options: nosniff`, and explicit content types for `.mjs`.
+- **`app.ts` is now version-controlled** at `server/app.ts` and deployed from the repo. Editing it in place on the VPS will be overwritten by the next deploy.
+- **`deploy.sh` now syncs the server, restarts the unit, and verifies the origin returns 200**, failing the deploy if it does not.
+
+## [Unreleased] - 2026-09-18
+### Added
+- **WebGPU LLM Client-Side Inference**: Integrated local LLM inference in the egui WASM application using Web Workers and Transformers.js / WebLLM.
+- **Oracle Mumbai VPS Hosting**: Deployed Bun HTTP server on `oracle-mumbai` (`/home/ubuntu/egui_demo/web_demo/`) to serve compiled WASM, JS bridge, worker, and static assets.
+- **Cloudflare Proxy & Domain Configuration**: Configured `pocagi.com` routing through Cloudflare to secure and serve the egui web demo live.
+- **Automated Build & Deploy Pipeline**: Established `build.sh` (Rust WASM compilation, wasm-bindgen, asset copying) and `deploy.sh` (rsync to Oracle Mumbai VPS).
+- **Architecture Planning**: Created comprehensive implementation plan in `pocagi/PLAN.md`.

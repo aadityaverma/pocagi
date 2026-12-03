@@ -1,0 +1,39 @@
+[package]
+name = "pocagi-relay"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Transport A's server half: a libp2p node that browsers dial over WebSocket and
+# whose floodsub forwards swarm envelopes between them.
+#
+# Built on the Mac and shipped as a binary -- the VPS has 956 MB of RAM and no
+# Rust toolchain, and compiling libp2p there would OOM exactly like the WASM
+# build does.
+
+[dependencies]
+anyhow = "1"
+env_logger = "0.11"
+futures = "0.3"
+libp2p = { version = "0.53", default-features = false, features = [
+  "dns",   # libp2p 0.53 websocket does not build without it
+  "ed25519",
+  "floodsub",
+  "identify",
+  "macros",
+  "noise",
+  "ping",
+  "tcp",
+  "tokio",
+  "websocket",
+  "yamux",
+] }
+log = "0.4"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
+
+[profile.release]
+# The binary is copied to a small VPS; keep it lean.
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,209 @@
+{
+ "name": "Aditya Verma",
+ "headline": "AI/ML Engineer | LLM Systems · Multimodal RAG · Rust/WebAssembly · Web3",
+ "contact": {
+  "email": "hello@adityav.dev",
+  "site": "adityav.dev",
+  "linkedin": "linkedin.com/in/vermaaaditya",
+  "github": "github.com/aadityaverma"
+ },
+ "summary": "AI/ML engineer with a Master's in Artificial Intelligence and ~3 years building production and research-grade AI systems: multimodal retrieval, LLM platforms, forecasting, and the infrastructure that ships them. On the AI team at Futurecraft I lead engineering and releases for the GYCO knowledge platform, own the CAD-RAG research track end to end, and built BAL, a chain-agnostic tokenisation backend with zero-knowledge proofs. In my own time I build in-browser LLM systems in Rust and WebGPU (pocagi.com). Known for rigorous evaluation, licence-clean choices and shipping on near-zero compute budgets.",
+ "experience": [
+  {
+   "org": "Futurecraft Technologies",
+   "role": "AI/ML Engineer, AI Team",
+   "dates": "Nov 2025 – Present",
+   "tagline": "ML research, platform engineering and applied AI products for enterprise clients",
+   "bullets": [
+    {
+     "lead": "GYCO knowledge platform (engineering lead after go-live)",
+     "text": "became the platform's primary engineer (186 commits): CI/CD with OIDC and SHA-pinned images, GitOps with Helm and an ArgoCD ApplicationSet fleet on AWS EKS, and multi-source query decomposition across three enterprise systems. Its 30-query, five-source UAT passed 145 of 150 checks (96.7%), and a 30-question multi-source evaluation passed all 150 source checks."
+    },
+    {
+     "lead": "CAD-RAG (owner)",
+     "text": "designed and built a multimodal retrieval kit for engineering CAD vaults — B-Rep (UV-Net), point-cloud (Uni3D), multi-view (SigLIP-2) and text (bge-m3 dense + sparse) encoders fused in Qdrant, with the LLM strictly post-retrieval — and scaled it to the full 59,665-part MFCAD++ corpus on free Colab T4s with a resumable, S3-checkpointed queue, for $0 in compute."
+    },
+    {
+     "lead": "Retrieval quality",
+     "text": "trained cross-modal alignment heads (ridge and CLIP-style InfoNCE); a held-out sweep lifted text→B-Rep top-10 retrieval by ~9% relative and three-modality fusion beat the text-only baseline on Recall@10 and MRR. Raised LLM explanation groundedness from 68% to 96%, clearing the 95% ship gate."
+    },
+    {
+     "lead": "CAD search in production",
+     "text": "brought CAD retrieval into the platform: B-Rep feature recognition (holes, counterbores, fillets, chamfers, slots, pockets), a CAD feature graph in Neo4j, multi-dataset ingest over 94K parts, a STEP→GLB Three.js viewer and reciprocal-rank-fusion ranking, through UAT."
+    },
+    {
+     "lead": "BAL — Blockchain Abstraction Layer",
+     "text": "designed and built a chain-agnostic backend for ERC-3643 permissioned security tokens, with adapters for Tokeny T-REX, Securitize DS, Redbelly and Hedera, a nine-module compliance engine, a guarded eight-step issuance workflow and SIWE/EIP-1559 wallet flows. Added a federated-learning trust layer with zero-knowledge proofs (circom, Groth16 on BN254), secure aggregation and differential privacy; batched proof verification cut on-chain gas by 35%. 31 Solidity contracts, 659 tests."
+    },
+    {
+     "lead": "AI data-integration platform",
+     "text": "contributed LLM-compiled selector induction with Playwright escalation, a Google Sheets/Drive connector, cost-aware model routing (LiteLLM → OpenRouter) with prompt caching, and private AWS networking between platforms."
+    },
+    {
+     "lead": "Forecasting",
+     "text": "authored a forecasting benchmark for a multi-tenant prediction platform: 10 demand datasets across classical models, LightGBM with conformal intervals (CQR, EnbPI) and Chronos zero-shot on point-in-time-strict splits, scored by error, CRPS and coverage to guide per-dataset model selection."
+    },
+    {
+     "lead": "Catastrophe-risk engine",
+     "text": "built a Rust engine with an egui app (native and WebAssembly) that estimates expected annual loss from earthquake, flood and cyclone; it reproduces the reference models to within 0.022% across eight benchmarks and scores 19,312 PIN codes."
+    },
+    {
+     "lead": "Decision memos for leadership",
+     "text": "storage strategy (S3 vs Cloudflare R2, ~12× egress saving), GPU budget, six-milestone infrastructure plan, licence-defensible datasets."
+    }
+   ]
+  },
+  {
+   "org": "UPilot",
+   "role": "Engineering Program Manager, AI/ML (Remote)",
+   "dates": "Apr 2024 – Oct 2025",
+   "tagline": "",
+   "bullets": [
+    {
+     "lead": "",
+     "text": "Led development of a cross-platform meeting automation and summarisation engine integrated with Zoom, Teams and Google Meet for CRM engagement tracking."
+    },
+    {
+     "lead": "",
+     "text": "Built LLM-powered contextual summarisation and email automation; implemented hybrid semantic search with dense vector retrieval."
+    },
+    {
+     "lead": "",
+     "text": "Delivered biometric speaker identification and OCR-based business-card digitisation across mobile and CRM platforms; drove containerised microservices, CI/CD and data infrastructure."
+    }
+   ]
+  },
+  {
+   "org": "Munich Re",
+   "role": "Data Analyst Intern, Non-Life Digital",
+   "dates": "Jul 2023 – Aug 2023",
+   "tagline": "",
+   "bullets": [
+    {
+     "lead": "",
+     "text": "Analysed insurance portfolio data for risk-exposure reduction and automated data-source centralisation for KPI dashboards."
+    }
+   ]
+  },
+  {
+   "org": "Mahindra & Mahindra, Group Technology Office",
+   "role": "Data Science Intern",
+   "dates": "Nov 2022 – Feb 2023",
+   "tagline": "",
+   "bullets": [
+    {
+     "lead": "",
+     "text": "Built call-centre speech analytics (diarisation, speaker fingerprinting, multilingual transcription, sentiment, NER) with custom HuBERT/CNN models to surface cross-selling opportunities."
+    }
+   ]
+  },
+  {
+   "org": "Freelance",
+   "role": "ML Engineer",
+   "dates": "2021 – 2023",
+   "tagline": "",
+   "bullets": [
+    {
+     "lead": "",
+     "text": "Delivered LLM conversational bots, TTS/voice pipelines and computer-vision projects for small-business clients."
+    }
+   ]
+  }
+ ],
+ "projects": [
+  {
+   "name": "pocagi — in-browser LLM with generative UI",
+   "links": [
+    "pocagi.com",
+    "github.com/aadityaverma/pocagi"
+   ],
+   "bullets": [
+    {
+     "lead": "",
+     "text": "A small LLM that runs entirely in the browser on WebGPU (WebLLM) inside a Rust/egui WebAssembly app; its schema-constrained replies render as 37 live widget types — forms, tables, plots (egui_plot), node-link graphs (egui_graphs) and control-flow diagrams (a port of egui-cfg)."
+    },
+    {
+     "lead": "",
+     "text": "Built the evaluation harness: grammar-constrained decoding took strict JSON validity from 0% to 100% and replies with interactive UI from 7% to 100%; deterministic intent routing and dynamic few-shot raised correct chart choice from 8 to 13 of 20 while halving latency."
+    },
+    {
+     "lead": "",
+     "text": "Peer-to-peer mode over WebSockets, libp2p and WebRTC; self-hosted behind Cloudflare."
+    }
+   ]
+  }
+ ],
+ "research": [
+  {
+   "lead": "Master's research",
+   "text": "a triplex decision-based approach for benchmarking federated-learning intrusion detection systems for IoMT applications, supervised by Dr. A. A. Zaidan."
+  },
+  {
+   "lead": "Crop-yield prediction",
+   "text": "LSTM/CNN with a Gaussian Process on 36-band MODIS satellite imagery; ~17% MAPE improvement over USDA survey estimates."
+  },
+  {
+   "lead": "Credit-risk modelling",
+   "text": "PD, LGD and EAD models with tuned ensembles and DNNs; fraud anomaly detection with ARIMA and t-SNE."
+  },
+  {
+   "lead": "Fashion recommender",
+   "text": "two-tower model for real-time collaborative and item-based filtering with image support."
+  }
+ ],
+ "education": [
+  {
+   "school": "S P Jain School of Global Management (Dubai / Australia)",
+   "degree": "Master of Artificial Intelligence — Minor in Digital Logistics",
+   "dates": "Oct 2021 – Oct 2023"
+  },
+  {
+   "school": "Virginia Tech, USA",
+   "degree": "Computational Modeling and Data Analytics (coursework)",
+   "dates": "Aug 2017 – Dec 2018"
+  },
+  {
+   "school": "AICTE-approved institution, Rajasthan",
+   "degree": "Bachelor of Computer Applications",
+   "dates": "Aug 2014 – May 2017"
+  }
+ ],
+ "skills": [
+  {
+   "label": "LLM systems",
+   "items": "WebLLM/WebGPU, constrained decoding (JSON schema, EBNF), LangGraph, LiteLLM/OpenRouter, evaluation harnesses, DeepEval, Ragas"
+  },
+  {
+   "label": "ML & retrieval",
+   "items": "PyTorch, Transformers, HuggingFace, LoRA, contrastive learning (InfoNCE), RAG (hybrid dense + sparse), Qdrant, pgvector, Neo4j, ChromaDB"
+  },
+  {
+   "label": "Modalities",
+   "items": "3D/CAD (UV-Net, Uni3D, OpenCascade, PyTorch3D), vision (SigLIP-2, diffusion, YOLO), speech (Whisper, HuBERT, diarisation), NLP (bge-m3, ColBERT, T5)"
+  },
+  {
+   "label": "Forecasting",
+   "items": "LightGBM, Chronos, conformal prediction (CQR, EnbPI), CRPS, point-in-time backtesting"
+  },
+  {
+   "label": "Web3 & cryptography",
+   "items": "Solidity, Foundry, ERC-3643, ONCHAINID, web3.py, SIWE/EIP-1559, circom/Groth16, secure aggregation, differential privacy"
+  },
+  {
+   "label": "Platform & MLOps",
+   "items": "Docker, Kubernetes, Helm, Kustomize, ArgoCD, GitLab CI, Terraform, MLflow, AWS (EKS, ECR, S3, SageMaker), GCP, Azure ML, Cloudflare"
+  },
+  {
+   "label": "Languages",
+   "items": "Python, Rust, TypeScript, C/C++, CUDA, Solidity, SQL, Java"
+  },
+  {
+   "label": "Apps & data",
+   "items": "egui/WebAssembly, FastAPI, gRPC, Next.js, Bun, Three.js, Playwright, Snowflake, PostgreSQL, MongoDB, Redis, Power BI, Tableau"
+  }
+ ],
+ "certifications": [
+  "DRDO-affiliated DIAT Certified Artificial Intelligence Professional (2020)",
+  "Volunteer, Self Employed Women's Association (SEWA) — collaborative projects with PhD researchers from the University of Washington and UBC"
+ ]
+}

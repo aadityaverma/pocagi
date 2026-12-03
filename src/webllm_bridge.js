@@ -1,0 +1,163 @@
+import { buildSystemPrompt } from "./ui/prompt.js";
+
+let worker = null;
+let resolveInit = null;
+let rejectInit = null;
+let resolveGenerate = null;
+let rejectGenerate = null;
+let onProgressCallback = null;
+let onTokenCallback = null;
+
+function failPending(reason) {
+  // A worker-level failure must not leave callers awaiting forever.
+  const init = rejectInit;
+  const gen = rejectGenerate;
+  resolveInit = rejectInit = resolveGenerate = rejectGenerate = null;
+  // The Rust side owns these closures and drops them once its future settles,
+  // so they must not outlive the call they belong to.
+  onProgressCallback = onTokenCallback = null;
+  if (init) init(reason);
+  if (gen) gen(reason);
+}
+
+// A callback whose Rust Closure has already been dropped throws
+// "closure invoked recursively or after being dropped". That must never take
+// down the message pump or spam the console.
+function safeCall(fn, ...args) {
+  if (!fn) {
+    return;
+  }
+  try {
+    fn(...args);
+  } catch (error) {
+    console.warn("webllm: dropping callback after owner released it", error);
+  }
+}
+
+function ensureWorker() {
+  if (!worker) {
+    worker = new Worker("./webllm_worker.js", { type: "module" });
+
+    // A throw at worker module scope (bad import, bad API) fires onerror and
+    // leaves onmessage unregistered, so every postMessage is silently dropped.
+    // Without this the UI hangs on "Initializing..." with no diagnostic.
+    worker.onerror = (event) => {
+      // event.message is empty for cross-origin/compile failures and has been
+      // seen carrying a bare number, which alone tells you nothing. Keep the
+      // location too so the failing module is identifiable.
+      const parts = [];
+      if (event?.message) parts.push(String(event.message));
+      if (event?.filename) parts.push(`at ${event.filename}:${event.lineno ?? "?"}`);
+      worker = null;
+      failPending(`Worker error: ${parts.join(" ") || "worker failed to start"}`);
+    };
+    worker.onmessageerror = () => failPending("Worker message could not be deserialized");
+
+    worker.onmessage = (event) => {
+      const { type, data } = event.data;
+      switch (type) {
+        case "progress":
+          safeCall(onProgressCallback, data.text, data.progress);
+          break;
+        case "ready": {
+          const r = resolveInit;
+          resolveInit = rejectInit = null;
+          // Progress events can still be in flight behind "ready"; release the
+          // closure now so a late one cannot reach a dropped Rust Closure.
+          onProgressCallback = null;
+          if (r) r();
+          break;
+        }
+        case "token":
+          safeCall(onTokenCallback, data);
+          break;
+        case "finished": {
+          const r = resolveGenerate;
+          resolveGenerate = rejectGenerate = null;
+          onTokenCallback = null;
+          // data carries { elapsedMs, tokens } for the tok/s figure.
+          if (r) r(data ?? {});
+          break;
+        }
+        case "error":
+          failPending(data);
+          break;
+        case "unloaded":
+          break;
+      }
+    };
+  }
+  return worker;
+}
+
+export async function webllmSupported() {
+  return "gpu" in navigator;
+}
+
+// The grammar the worker compiled at init. A different profile means a different
+// schema, and several distinct compiles in one WASM instance abort it (measured:
+// `Aborted()` after the second), so a profile switch starts a FRESH worker.
+let lastConfigJson = null;
+let compiledProfile = "full";
+
+export async function initModel(configJson, onProgress) {
+  lastConfigJson = configJson;
+  try {
+    compiledProfile = JSON.parse(configJson).profile || "full";
+  } catch {
+    compiledProfile = "full";
+  }
+  onProgressCallback = onProgress;
+  const w = ensureWorker();
+  return new Promise((resolve, reject) => {
+    resolveInit = resolve;
+    rejectInit = reject;
+    w.postMessage({ type: "init", data: { config: configJson } });
+  });
+}
+
+async function recycleForProfile(profile) {
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+  const cfg = { ...JSON.parse(lastConfigJson || "{}"), profile };
+  await initModel(JSON.stringify(cfg), null);
+}
+
+// optionsJson is optional. With {"ui":"json", ...} the harness in the worker
+// prepends the system prompt and applies the grammar; without it this behaves
+// exactly as before (plain chat / the 7-tag DSL).
+export async function generate(messagesJson, onToken, optionsJson) {
+  const messages = JSON.parse(messagesJson);
+  const options = optionsJson ? JSON.parse(optionsJson) : {};
+  if (options.ui === "json" && options.constrain !== false && options.profile && options.profile !== compiledProfile && lastConfigJson) {
+    await recycleForProfile(options.profile);
+  }
+  onTokenCallback = onToken;
+  const w = ensureWorker();
+  return new Promise((resolve, reject) => {
+    resolveGenerate = resolve;
+    rejectGenerate = reject;
+    w.postMessage({ type: "generate", data: { messages, options } });
+  });
+}
+
+// The system prompt the harness uses, for read-only display in the UI.
+export function uiSystemPrompt(profile) {
+  return buildSystemPrompt({ profile: profile || undefined });
+}
+
+export function interruptGeneration() {
+  if (worker) {
+    worker.postMessage({ type: "interrupt" });
+  }
+}
+
+export async function unloadModel() {
+  if (worker) {
+    worker.postMessage({ type: "unload" });
+    worker.terminate();
+    worker = null;
+  }
+}

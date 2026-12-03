@@ -1,0 +1,1059 @@
+{
+ "pages": [
+  {
+   "title": "Text and status",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "**Bold**, *italic*, ==highlight==, `code`, ~~strike~~ and emoji 🎉"
+    },
+    {
+     "type": "heading",
+     "md": "A heading"
+    },
+    {
+     "type": "badge",
+     "label": "On track",
+     "color": "green"
+    },
+    {
+     "type": "callout",
+     "kind": "warning",
+     "md": "A **warning** callout with markdown."
+    },
+    {
+     "type": "spinner",
+     "label": "Syncing files"
+    },
+    {
+     "type": "divider"
+    }
+   ]
+  },
+  {
+   "title": "Choices",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "Pick things: every control here keeps its own state."
+    },
+    {
+     "type": "checkbox",
+     "label": "Dark mode",
+     "checked": true
+    },
+    {
+     "type": "switch",
+     "label": "Notifications",
+     "checked": false
+    },
+    {
+     "type": "radio",
+     "label": "Size",
+     "options": [
+      "Small",
+      "Medium",
+      "Large"
+     ],
+     "selected": "Medium"
+    },
+    {
+     "type": "combo",
+     "label": "Theme",
+     "options": [
+      "Light",
+      "Dark",
+      "Auto"
+     ],
+     "selected": "Auto"
+    },
+    {
+     "type": "checklist",
+     "items": [
+      {
+       "label": "Write tests",
+       "checked": true
+      },
+      {
+       "label": "Ship it",
+       "checked": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Numbers",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "Numeric inputs and progress."
+    },
+    {
+     "type": "slider",
+     "label": "Volume",
+     "min": 0,
+     "max": 100,
+     "value": 65
+    },
+    {
+     "type": "number",
+     "label": "Angle",
+     "value": 45,
+     "min": 0,
+     "max": 360,
+     "unit": "°"
+    },
+    {
+     "type": "rating",
+     "label": "Quality",
+     "value": 4
+    },
+    {
+     "type": "progress",
+     "label": "Upload",
+     "value": 0.6
+    },
+    {
+     "type": "stat",
+     "label": "Revenue",
+     "value": "$12.4k",
+     "delta": "+8%",
+     "trend": "up"
+    }
+   ]
+  },
+  {
+   "title": "Forms",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "A form with typed inputs."
+    },
+    {
+     "type": "input",
+     "label": "Full name",
+     "value": "",
+     "hint": "As on your ID",
+     "kind": "text"
+    },
+    {
+     "type": "input",
+     "label": "Password",
+     "value": "",
+     "hint": "8+ characters",
+     "kind": "password"
+    },
+    {
+     "type": "input",
+     "label": "Notes",
+     "value": "",
+     "hint": "Anything else",
+     "kind": "multiline"
+    },
+    {
+     "type": "date",
+     "label": "Start date",
+     "value": "2026-03-14"
+    },
+    {
+     "type": "color",
+     "label": "Accent",
+     "value": "#3366ff"
+    }
+   ]
+  },
+  {
+   "title": "Data",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "Structured data."
+    },
+    {
+     "type": "kv",
+     "items": [
+      {
+       "key": "Host",
+       "value": "db-1.internal"
+      },
+      {
+       "key": "Port",
+       "value": "5432"
+      },
+      {
+       "key": "Region",
+       "value": "eu-west"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "columns": [
+      "Drink",
+      "Sold",
+      "Price"
+     ],
+     "rows": [
+      [
+       "Flat white",
+       "410",
+       "$4.20"
+      ],
+      [
+       "Latte",
+       "355",
+       "$4.50"
+      ],
+      [
+       "Mocha",
+       "190",
+       "$4.80"
+      ]
+     ]
+    },
+    {
+     "type": "tree",
+     "title": "Branches",
+     "items": [
+      {
+       "label": "main",
+       "children": [
+        "fix-login",
+        "add-search"
+       ]
+      },
+      {
+       "label": "release",
+       "children": []
+      }
+     ]
+    },
+    {
+     "type": "sortable",
+     "label": "Order the steps",
+     "items": [
+      "Stage files",
+      "Commit",
+      "Push"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Containers and actions",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "Tabs, code, sections, links and buttons."
+    },
+    {
+     "type": "tabs",
+     "tabs": [
+      {
+       "title": "Save",
+       "md": "`git add` then `git commit`."
+      },
+      {
+       "title": "Share",
+       "md": "`git push` sends commits."
+      }
+     ]
+    },
+    {
+     "type": "code",
+     "lang": "rust",
+     "code": "fn main() {\n    println!(\"hello\");\n}"
+    },
+    {
+     "type": "section",
+     "title": "More options",
+     "open": true,
+     "children": [
+      {
+       "type": "link",
+       "label": "Docs",
+       "url": "https://docs.rs/egui/"
+      },
+      {
+       "type": "switch",
+       "label": "Verbose",
+       "checked": false
+      }
+     ]
+    },
+    {
+     "type": "button",
+     "label": "Run"
+    }
+   ]
+  },
+  {
+   "title": "Charts (egui_plot)",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "Lines, steps, areas and scatter on one plot, then bars."
+    },
+    {
+     "type": "chart",
+     "title": "Trig functions",
+     "x_label": "t",
+     "y_label": "value",
+     "series": [
+      {
+       "name": "sin",
+       "style": "line",
+       "points": [
+        [
+         0.0,
+         0.0
+        ],
+        [
+         0.5,
+         0.479
+        ],
+        [
+         1.0,
+         0.841
+        ],
+        [
+         1.5,
+         0.997
+        ],
+        [
+         2.0,
+         0.909
+        ],
+        [
+         2.5,
+         0.598
+        ],
+        [
+         3.0,
+         0.141
+        ],
+        [
+         3.5,
+         -0.351
+        ],
+        [
+         4.0,
+         -0.757
+        ],
+        [
+         4.5,
+         -0.978
+        ],
+        [
+         5.0,
+         -0.959
+        ],
+        [
+         5.5,
+         -0.706
+        ],
+        [
+         6.0,
+         -0.279
+        ]
+       ]
+      },
+      {
+       "name": "cos",
+       "style": "area",
+       "points": [
+        [
+         0.0,
+         1.0
+        ],
+        [
+         0.5,
+         0.878
+        ],
+        [
+         1.0,
+         0.54
+        ],
+        [
+         1.5,
+         0.071
+        ],
+        [
+         2.0,
+         -0.416
+        ],
+        [
+         2.5,
+         -0.801
+        ],
+        [
+         3.0,
+         -0.99
+        ],
+        [
+         3.5,
+         -0.936
+        ],
+        [
+         4.0,
+         -0.654
+        ],
+        [
+         4.5,
+         -0.211
+        ],
+        [
+         5.0,
+         0.284
+        ],
+        [
+         5.5,
+         0.709
+        ],
+        [
+         6.0,
+         0.96
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "type": "chart",
+     "title": "Classification",
+     "x_label": "x",
+     "y_label": "y",
+     "series": [
+      {
+       "name": "class A",
+       "style": "scatter",
+       "points": [
+        [
+         1,
+         1.2
+        ],
+        [
+         1.5,
+         1.8
+        ],
+        [
+         2,
+         1.4
+        ],
+        [
+         2.4,
+         2.1
+        ],
+        [
+         1.1,
+         2.2
+        ]
+       ]
+      },
+      {
+       "name": "class B",
+       "style": "scatter",
+       "points": [
+        [
+         3,
+         3.1
+        ],
+        [
+         3.4,
+         2.6
+        ],
+        [
+         4,
+         3.8
+        ],
+        [
+         3.7,
+         3.3
+        ],
+        [
+         4.2,
+         2.9
+        ]
+       ]
+      },
+      {
+       "name": "boundary",
+       "style": "line",
+       "points": [
+        [
+         1,
+         4
+        ],
+        [
+         4.5,
+         0.5
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "type": "chart",
+     "title": "Spiral",
+     "x_label": "x",
+     "y_label": "y",
+     "series": [
+      {
+       "name": "r = 0.1t",
+       "style": "line",
+       "points": [
+        [
+         0.0,
+         0.0
+        ],
+        [
+         0.11,
+         0.17
+        ],
+        [
+         -0.17,
+         0.36
+        ],
+        [
+         -0.59,
+         0.08
+        ],
+        [
+         -0.52,
+         -0.61
+        ],
+        [
+         0.28,
+         -0.96
+        ],
+        [
+         1.15,
+         -0.34
+        ],
+        [
+         1.06,
+         0.92
+        ],
+        [
+         -0.23,
+         1.58
+        ],
+        [
+         -1.64,
+         0.74
+        ],
+        [
+         -1.68,
+         -1.09
+        ],
+        [
+         0.01,
+         -2.2
+        ],
+        [
+         2.03,
+         -1.29
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "type": "chart",
+     "title": "Weekly goal",
+     "x_label": "Day",
+     "y_label": "Visits",
+     "series": [
+      {
+       "name": "Goal",
+       "style": "step",
+       "points": [
+        [
+         1,
+         150
+        ],
+        [
+         4,
+         180
+        ],
+        [
+         7,
+         220
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "type": "bars",
+     "title": "Visits by source",
+     "y_label": "Visits",
+     "bars": [
+      {
+       "label": "Search",
+       "value": 540
+      },
+      {
+       "label": "Social",
+       "value": 310
+      },
+      {
+       "label": "Direct",
+       "value": 280
+      },
+      {
+       "label": "Email",
+       "value": 120
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Distributions and time",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "Spread, uncertainty, correlation and states."
+    },
+    {
+     "type": "boxplot",
+     "title": "Page load time",
+     "y_label": "ms",
+     "boxes": [
+      {
+       "label": "Home",
+       "min": 80,
+       "q1": 110,
+       "median": 140,
+       "q3": 190,
+       "max": 260
+      },
+      {
+       "label": "Search",
+       "min": 120,
+       "q1": 180,
+       "median": 230,
+       "q3": 300,
+       "max": 410
+      },
+      {
+       "label": "Checkout",
+       "min": 150,
+       "q1": 210,
+       "median": 260,
+       "q3": 340,
+       "max": 480
+      }
+     ]
+    },
+    {
+     "type": "band",
+     "title": "Temperature",
+     "x_label": "Hour",
+     "y_label": "°C",
+     "name": "Mean",
+     "points": [
+      [
+       6,
+       18,
+       1.2
+      ],
+      [
+       9,
+       21,
+       1.5
+      ],
+      [
+       12,
+       26,
+       2.1
+      ],
+      [
+       15,
+       25,
+       1.8
+      ],
+      [
+       18,
+       21,
+       1.1
+      ]
+     ]
+    },
+    {
+     "type": "heatmap",
+     "title": "Sensor correlation",
+     "x_labels": [
+      "Temp",
+      "Humidity",
+      "Light",
+      "Wind"
+     ],
+     "y_labels": [
+      "Temp",
+      "Humidity",
+      "Light",
+      "Wind"
+     ],
+     "values": [
+      [
+       1,
+       -0.6,
+       0.8,
+       0.1
+      ],
+      [
+       -0.6,
+       1,
+       -0.4,
+       0.2
+      ],
+      [
+       0.8,
+       -0.4,
+       1,
+       -0.3
+      ],
+      [
+       0.1,
+       0.2,
+       -0.3,
+       1
+      ]
+     ]
+    },
+    {
+     "type": "timeline",
+     "title": "Machine states",
+     "rows": [
+      {
+       "label": "Fan",
+       "segments": [
+        {
+         "start": 0,
+         "end": 6,
+         "state": "off"
+        },
+        {
+         "start": 6,
+         "end": 18,
+         "state": "on"
+        }
+       ]
+      },
+      {
+       "label": "Pump",
+       "segments": [
+        {
+         "start": 0,
+         "end": 8,
+         "state": "idle"
+        },
+        {
+         "start": 8,
+         "end": 10,
+         "state": "running"
+        },
+        {
+         "start": 10,
+         "end": 18,
+         "state": "idle"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Graphs (egui_graphs, egui-cfg)",
+   "nodes": [
+    {
+     "type": "text",
+     "md": "Node-link graphs, a control-flow graph and bubbles."
+    },
+    {
+     "type": "graph",
+     "title": "Services (tree layout)",
+     "directed": true,
+     "layout": "tree",
+     "nodes": [
+      {
+       "id": "web",
+       "label": "Web"
+      },
+      {
+       "id": "cart",
+       "label": "Cart"
+      },
+      {
+       "id": "pay",
+       "label": "Payments"
+      },
+      {
+       "id": "db",
+       "label": "Database"
+      }
+     ],
+     "edges": [
+      {
+       "from": "web",
+       "to": "cart",
+       "label": ""
+      },
+      {
+       "from": "web",
+       "to": "pay",
+       "label": ""
+      },
+      {
+       "from": "cart",
+       "to": "db",
+       "label": "read"
+      },
+      {
+       "from": "pay",
+       "to": "db",
+       "label": "write"
+      }
+     ]
+    },
+    {
+     "type": "graph",
+     "title": "Weather (markov chain)",
+     "directed": true,
+     "layout": "circle",
+     "nodes": [
+      {
+       "id": "sun",
+       "label": "Sunny"
+      },
+      {
+       "id": "cloud",
+       "label": "Cloudy"
+      },
+      {
+       "id": "rain",
+       "label": "Rainy"
+      }
+     ],
+     "edges": [
+      {
+       "from": "sun",
+       "to": "sun",
+       "label": "0.7"
+      },
+      {
+       "from": "sun",
+       "to": "cloud",
+       "label": "0.3"
+      },
+      {
+       "from": "cloud",
+       "to": "rain",
+       "label": "0.4"
+      },
+      {
+       "from": "cloud",
+       "to": "sun",
+       "label": "0.3"
+      },
+      {
+       "from": "rain",
+       "to": "cloud",
+       "label": "0.5"
+      }
+     ]
+    },
+    {
+     "type": "graph",
+     "title": "Lattice",
+     "directed": false,
+     "layout": "grid",
+     "nodes": [
+      {
+       "id": "n0",
+       "label": "0"
+      },
+      {
+       "id": "n1",
+       "label": "1"
+      },
+      {
+       "id": "n2",
+       "label": "2"
+      },
+      {
+       "id": "n3",
+       "label": "3"
+      },
+      {
+       "id": "n4",
+       "label": "4"
+      },
+      {
+       "id": "n5",
+       "label": "5"
+      },
+      {
+       "id": "n6",
+       "label": "6"
+      },
+      {
+       "id": "n7",
+       "label": "7"
+      },
+      {
+       "id": "n8",
+       "label": "8"
+      }
+     ],
+     "edges": [
+      {
+       "from": "n0",
+       "to": "n1",
+       "label": ""
+      },
+      {
+       "from": "n1",
+       "to": "n2",
+       "label": ""
+      },
+      {
+       "from": "n3",
+       "to": "n4",
+       "label": ""
+      },
+      {
+       "from": "n4",
+       "to": "n5",
+       "label": ""
+      },
+      {
+       "from": "n6",
+       "to": "n7",
+       "label": ""
+      },
+      {
+       "from": "n7",
+       "to": "n8",
+       "label": ""
+      },
+      {
+       "from": "n0",
+       "to": "n3",
+       "label": ""
+      },
+      {
+       "from": "n1",
+       "to": "n4",
+       "label": ""
+      },
+      {
+       "from": "n2",
+       "to": "n5",
+       "label": ""
+      },
+      {
+       "from": "n3",
+       "to": "n6",
+       "label": ""
+      },
+      {
+       "from": "n4",
+       "to": "n7",
+       "label": ""
+      },
+      {
+       "from": "n5",
+       "to": "n8",
+       "label": ""
+      }
+     ]
+    },
+    {
+     "type": "cfg",
+     "title": "validate_cart()",
+     "blocks": [
+      {
+       "id": "entry",
+       "code": [
+        "items = load(cart)",
+        "if not items:"
+       ]
+      },
+      {
+       "id": "empty",
+       "code": [
+        "return error"
+       ]
+      },
+      {
+       "id": "loop",
+       "code": [
+        "for item in items:",
+        "    total += item.price"
+       ]
+      },
+      {
+       "id": "done",
+       "code": [
+        "return total"
+       ]
+      }
+     ],
+     "edges": [
+      {
+       "from": "entry",
+       "to": "empty",
+       "kind": "true"
+      },
+      {
+       "from": "entry",
+       "to": "loop",
+       "kind": "false"
+      },
+      {
+       "from": "loop",
+       "to": "loop",
+       "kind": "next"
+      },
+      {
+       "from": "loop",
+       "to": "done",
+       "kind": "next"
+      }
+     ]
+    },
+    {
+     "type": "bubbles",
+     "title": "Traffic share",
+     "items": [
+      {
+       "label": "Web",
+       "value": 55,
+       "group": "frontend"
+      },
+      {
+       "label": "Cart",
+       "value": 25,
+       "group": "backend"
+      },
+      {
+       "label": "Payments",
+       "value": 20,
+       "group": "backend"
+      },
+      {
+       "label": "Search",
+       "value": 12,
+       "group": "backend"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

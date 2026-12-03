@@ -1,0 +1,21 @@
+{
+  "name": "pocagi",
+  "version": "1.0.0",
+  "description": "WebLLM (WebGPU) bridge + model-agnostic UI harness for egui",
+  "main": "index.js",
+  "scripts": {
+    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval",
+    "test": "node --test \"test/**/*.test.js\"",
+    "build:eval": "esbuild src/ui/eval/browser.js --bundle --format=iife --outfile=web_demo/ui_eval.js && esbuild src/ui/eval/worker.js --bundle --format=esm --outfile=web_demo/ui_eval_worker.js"
+  },
+  "author": "",
+  "type": "module",
+  "devDependencies": {
+    "docx": "^9.16.2",
+    "esbuild": "^0.25.0"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.3.3",
+    "@mlc-ai/web-llm": "^0.2.89"
+  }
+}
