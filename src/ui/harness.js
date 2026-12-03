@@ -7,6 +7,7 @@ import { replySchema, replyEbnf, typesFor } from "./catalog.js";
 import { buildMessages } from "./prompt.js";
 import { parseAndValidate } from "./deterministic.js";
 import { route, hintLine } from "./route.js";
+import { trimToBudget } from "./context.js";
 
 /**
  * `constraint`: "schema" (json_object + schema), "ebnf" (grammar), "none".
@@ -75,11 +76,15 @@ export function prepareUiRequest(engine, turns, opts = {}) {
   const withHint = routed
     ? turns.map((m, i) => (i === turns.length - 1 && m.role === "user" ? { ...m, content: m.content + hintLine(routed) } : m))
     : turns;
+  const built = buildMessages(withHint, { profile: o.profile, focus: o.focus && routed ? routed : undefined });
+  // Device-aware budget (from the worker's contextPlan); without one, send as built.
+  const trimmed = o.contextBudget ? trimToBudget(built, o.contextBudget) : null;
   return {
     constraint,
     routed,
+    context: trimmed ? { used: trimmed.used, budget: trimmed.budget, dropped: trimmed.dropped, shortened: trimmed.shortened } : null,
     request: {
-      messages: buildMessages(withHint, { profile: o.profile, focus: o.focus && routed ? routed : undefined }),
+      messages: trimmed ? trimmed.messages : built.map(({ pinned, ...m }) => m),
       temperature: o.temperature,
       maxTokens: o.maxTokens,
       seed: o.seed,

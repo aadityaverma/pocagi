@@ -42,7 +42,12 @@ export async function probeWebGPU() {
     if (!adapter) return { hasWebGPU: false };
     const limits = {};
     for (const k of Object.keys(WEBLLM_REQUIRED_LIMITS)) limits[k] = adapter.limits[k];
-    return { hasWebGPU: true, limits };
+    return {
+      hasWebGPU: true,
+      limits,
+      f16: adapter.features.has("shader-f16"),
+      maxBufferSize: adapter.limits.maxBufferSize,
+    };
   } catch {
     return { hasWebGPU: false };
   }

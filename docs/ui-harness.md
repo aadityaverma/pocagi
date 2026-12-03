@@ -277,3 +277,40 @@ are not on disk (numbers are as read from the page).
 - rust-sugiyama writes ~45 INFO lines to the browser console per cfg layout (once per data
   change).
 - 37 types = 16 KB schema in the `all` profile; its first compile is about 10-15 s.
+
+## Conversations, models and context (2026-12-04)
+
+### Continuous conversation
+Every reply stays interactive. Widget changes since the last send are captured
+(`ui_nodes/changes.rs`) and appended to the next user turn after the marker
+`My changes to your UI:`; routing reads only the typed text. Multi-turn eval
+(`src/ui/eval/conversation.js`, 8 two-turn conversations whose follow-ups carry
+changes simulated from the model's own first reply): all 8 second turns validated
+with zero issues on SmolLM2-360M; the prose sometimes parrots the change lines.
+
+### Model picker
+The worker builds a catalogue from WebLLM's prebuilt list (167 chat models) plus five
+transformers.js CPU models, and judges each against the probed device (WebGPU,
+`shader-f16`, storage-buffer limit, max buffer size, context ≥ 2048 for generative
+UI). Records: `docs/eval/2026-12-04-model-compare-records.json`.
+
+| (30 base prompts, full + hint) | SmolLM2-360M | Llama-3.2-1B |
+|---|---|---|
+| strict parse | 97% | 100% |
+| validation pass | 87% | 87% |
+| avg nodes / reply | 2.7 | 3.9 |
+| avg distinct types / reply | 2.6 | 3.7 |
+| replies with an interactive node | 90% | 67% |
+| avg latency | 2.7 s | 4.3 s |
+
+The 1B model builds richer UIs (21 element types used) but leans on display nodes
+(progress, stat) and still hallucinates content.
+
+### Device-aware context (`src/ui/context.js`)
+Browsers expose no VRAM figure. The worker uses the model's context window,
+`navigator.deviceMemory` (Chromium only, capped at 8 GB) and the engine:
+WebLLM loads with a smaller window on small devices (≤4 GB → 2048, <8 GB → 4096),
+the CPU engine caps prompts at 1.5–3k tokens for speed, and the budget reserves
+400 tokens for the reply. History is trimmed oldest-first, never dropping the system
+prompt, pinned messages or the newest turn; a pinned file larger than the budget is
+shortened in the middle. Token counts are estimates (~3.2 chars/token).

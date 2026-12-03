@@ -10,9 +10,12 @@ export function createWebLLMEngine() {
 
     async load(cfg, onProgress) {
       const modelId = resolveMlcModelId(cfg);
-      engine = await webllm.CreateMLCEngine(modelId, {
-        initProgressCallback: (r) => onProgress?.({ text: r.text, progress: r.progress }),
-      });
+      engine = await webllm.CreateMLCEngine(
+        modelId,
+        { initProgressCallback: (r) => onProgress?.({ text: r.text, progress: r.progress }) },
+        // A smaller window means a smaller KV cache: the worker sizes it to the device.
+        cfg.contextWindow ? { context_window_size: cfg.contextWindow } : undefined,
+      );
       return modelId;
     },
 

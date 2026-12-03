@@ -5,9 +5,15 @@ import { createWebLLMEngine } from "./ui/engines/webllm.js";
 import { prepareUiRequest, warmUp } from "./ui/harness.js";
 import { assertEngine } from "./ui/engine.js";
 import { chooseEngine, isGpuCapabilityError, probeWebGPU } from "./ui/engines/select.js";
+import { buildCatalog, cpuEquivalent, CPU_MODELS } from "./ui/catalog_models.js";
+import { contextPlan, trimToBudget } from "./ui/context.js";
+import { resolveMlcModelId } from "./ui/models.js";
+import { prebuiltAppConfig } from "@mlc-ai/web-llm";
 
 let engine = null;
 let currentConfig = {};
+// Context plan for the loaded model on this device (see ui/context.js).
+let plan = null;
 let lastProgressText = null;
 
 // A cold load emits thousands of progress events; each one crossing the worker
@@ -47,7 +53,20 @@ self.onmessage = async (event) => {
         postProgress({ text: `Using the compatible CPU engine (${choice.reason})`, progress: 0 });
       }
       engine = await createEngine(choice.engine);
-      console.log(`Initializing ${engine.name} engine: ${cfg.modelId} (${cfg.dtype ?? "q4f16"})`);
+      if (engine.name === "transformers" && /-MLC/.test(cfg.mlcModelId ?? cfg.modelId ?? "")) {
+        cfg.modelId = cpuEquivalent(cfg.mlcModelId ?? cfg.modelId);
+        delete cfg.mlcModelId;
+      }
+      const deviceMemoryGB = typeof self.navigator?.deviceMemory === "number" ? self.navigator.deviceMemory : undefined;
+      const modelCtxFor = (engName, c) => {
+        if (engName === "transformers") return CPU_MODELS.find((m) => m.id === c.modelId)?.ctx ?? 4096;
+        const id = resolveMlcModelId(c);
+        return prebuiltAppConfig.model_list.find((m) => m.model_id === id)?.overrides?.context_window_size ?? 4096;
+      };
+      plan = contextPlan({ modelCtx: modelCtxFor(engine.name, cfg), engine: engine.name, deviceMemoryGB });
+      if (engine.name === "webllm") cfg.contextWindow = plan.loadCtx;
+      console.log(`Context plan: load ${plan.loadCtx}, budget ${plan.budget} tokens (${plan.why})`);
+      console.log(`Initializing ${engine.name} engine: ${cfg.mlcModelId ?? cfg.modelId} (${cfg.dtype ?? "q4f16"})`);
       let loaded;
       try {
         loaded = await engine.load(cfg, postProgress);
@@ -62,7 +81,9 @@ self.onmessage = async (event) => {
           /* engine never finished starting */
         }
         engine = await createEngine("transformers");
-        loaded = await engine.load(cfg, postProgress);
+        const cpuCfg = { ...cfg, modelId: cpuEquivalent(cfg.mlcModelId ?? cfg.modelId) };
+        plan = contextPlan({ modelCtx: modelCtxFor("transformers", cpuCfg), engine: "transformers", deviceMemoryGB });
+        loaded = await engine.load(cpuCfg, postProgress);
       }
       console.log(`Model initialized: ${loaded} on ${engine.name}`);
       // Compile the output grammar now so the first message is not a 10 s wait.
@@ -72,15 +93,22 @@ self.onmessage = async (event) => {
       } catch (e) {
         console.warn("Grammar warm-up failed; the first request will compile instead.", e);
       }
-      self.postMessage({ type: "ready" });
+      self.postMessage({ type: "ready", data: { engine: engine.name, model: loaded, plan, deviceMemoryGB: deviceMemoryGB ?? null } });
+    } else if (type === "catalog") {
+      // The picker's data: every model either engine can run, judged against this device.
+      const p = await probeWebGPU();
+      const device = { webgpu: p.hasWebGPU, f16: !!p.f16, maxBufferSize: p.maxBufferSize ?? null, ...(p.limits ?? {}) };
+      self.postMessage({ type: "catalog", data: buildCatalog(prebuiltAppConfig.model_list, device) });
     } else if (type === "generate") {
       if (!engine) throw new Error("Generator not initialized");
       const { messages, options = {} } = data;
 
       let request;
+      let context = null;
       if (options.ui === "json") {
         // Prompt + constraint come from the harness; messages are user/assistant only.
-        ({ request } = prepareUiRequest(engine, messages, {
+        ({ request, context } = prepareUiRequest(engine, messages, {
+          contextBudget: plan?.budget,
           constraint: options.constrain === false ? "none" : "schema",
           temperature: options.temperature,
           maxTokens: options.maxTokens,
@@ -92,8 +120,10 @@ self.onmessage = async (event) => {
         }));
       } else {
         // Plain chat and the 7-tag DSL: greedy, messages untouched.
+        const trimmed = plan ? trimToBudget(messages, plan.budget) : { messages };
+        context = plan ? { used: trimmed.used, budget: trimmed.budget, dropped: trimmed.dropped, shortened: trimmed.shortened } : null;
         request = {
-          messages,
+          messages: trimmed.messages,
           temperature: options.temperature ?? 0,
           maxTokens: options.maxTokens ?? currentConfig.maxNewTokens ?? 110,
         };
@@ -107,7 +137,7 @@ self.onmessage = async (event) => {
       // elapsedMs and tokens let the runtime derive a tokens/second figure.
       self.postMessage({
         type: "finished",
-        data: { elapsedMs: res.elapsedMs, tokens: res.tokens ?? tokenCount },
+        data: { elapsedMs: res.elapsedMs, tokens: res.tokens ?? tokenCount, context },
       });
     } else if (type === "interrupt") {
       // Ends the running generation, which then reports "finished" normally.

@@ -41,7 +41,10 @@ export RUSTFLAGS="-C link-arg=--initial-memory=67108864 -C link-arg=--max-memory
 
 # Build from the egui workspace
 pushd "$EGUI_DIR" > /dev/null
-cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features glow
+# `persistence` saves the app state (conversation, pins, chosen model) to localStorage.
+# Without it nothing survives a reload -- the unit tests run with default features,
+# so they cannot catch this; the browser check did.
+cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features glow,persistence
 popd > /dev/null
 
 echo "=== Copying index.html (stamping the build version) ==="

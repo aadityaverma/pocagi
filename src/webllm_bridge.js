@@ -7,6 +7,9 @@ let resolveGenerate = null;
 let rejectGenerate = null;
 let onProgressCallback = null;
 let onTokenCallback = null;
+let resolveCatalog = null;
+let loadedInfo = null;
+let lastContext = null;
 
 function failPending(reason) {
   // A worker-level failure must not leave callers awaiting forever.
@@ -75,7 +78,14 @@ function ensureWorker() {
           // Progress events can still be in flight behind "ready"; release the
           // closure now so a late one cannot reach a dropped Rust Closure.
           onProgressCallback = null;
+          loadedInfo = data ?? null;
           if (r) r();
+          break;
+        }
+        case "catalog": {
+          const r = resolveCatalog;
+          resolveCatalog = null;
+          if (r) r(JSON.stringify(data));
           break;
         }
         case "token":
@@ -85,7 +95,8 @@ function ensureWorker() {
           const r = resolveGenerate;
           resolveGenerate = rejectGenerate = null;
           onTokenCallback = null;
-          // data carries { elapsedMs, tokens } for the tok/s figure.
+          lastContext = data?.context ?? null;
+          // data carries { elapsedMs, tokens, context } for the tok/s figure.
           if (r) r(data ?? {});
           break;
         }
@@ -131,6 +142,13 @@ export async function initModel(configJson, onProgress) {
     compiledProfile = "full";
   }
   onProgressCallback = onProgress;
+  // Switching models: start from a fresh worker. Each model compiles its own
+  // output grammar, and several compiles in one WASM instance abort it.
+  if (loadedInfo && worker) {
+    worker.terminate();
+    worker = null;
+    loadedInfo = null;
+  }
   const w = ensureWorker();
   return new Promise((resolve, reject) => {
     resolveInit = resolve;
@@ -183,4 +201,25 @@ export async function unloadModel() {
     worker.terminate();
     worker = null;
   }
+}
+
+// The model picker's data, as JSON: {device, models:[{id, engine, family, label,
+// params, quant, sizeMB, lowResource, ctx, slow, compatible, why, uiCapable}]}.
+export async function listModels() {
+  const w = ensureWorker();
+  return new Promise((resolve) => {
+    resolveCatalog = resolve;
+    w.postMessage({ type: "catalog" });
+  });
+}
+
+// What actually loaded (the worker may fall back): JSON {engine, model} or "".
+export function loadedModel() {
+  return loadedInfo ? JSON.stringify(loadedInfo) : "";
+}
+
+// What the last request actually sent: JSON {used, budget, dropped, shortened}
+// (tokens are estimates), or "" before the first request.
+export function lastContextInfo() {
+  return lastContext ? JSON.stringify(lastContext) : "";
 }

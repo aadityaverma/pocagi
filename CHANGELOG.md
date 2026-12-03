@@ -1,5 +1,16 @@
 # Pocagi Changelog
 
+## [Unreleased] - 2026-12-04 (models, memory, context)
+### Added
+- **Model picker** ("Choose a model"): WebLLM's 167 chat models plus 5 CPU (transformers.js) models, grouped by family with search, a "compatible with this device" filter (WebGPU, shader-f16, storage-buffer limit, max buffer size) and a context check for generative UI. Switching models starts a fresh worker. Measured on 30 prompts: Llama-3.2-1B builds richer UIs than SmolLM2-360M (3.9 vs 2.7 nodes per reply, 21 element types) at 4.3 s vs 2.7 s per reply.
+- **Conversations survive a reload**: turns, widget values, pins and attachments are saved to localStorage (last 60 turns; files over 64 KB keep only name and size). Verified in the browser.
+- **Pins** on any message or reply: pinned items are never dropped from the model's context.
+- **Text-file drop**: drop UTF-8 files (≤256 KB) to attach them to your next message, which is pinned by default.
+- **Device-aware context** (`src/ui/context.js`): the model is loaded with a context window sized to the device (`navigator.deviceMemory`), the CPU engine gets a shorter prompt budget, and history is trimmed oldest-first except pinned messages; oversized pinned files are shortened in the middle. A context line shows tokens used, the budget and how many older messages were left out.
+
+### Fixed
+- **Nothing was ever saved in the browser**: `build.sh` compiled with `--no-default-features`, which turned off the `persistence` feature. Host tests run with default features, so only the browser check caught it.
+
 ## [Unreleased] - 2026-12-04 (conversations)
 ### Added
 - **The generative-UI chat is a conversation.** Every reply stays on screen and interactive; changes you make to any reply's widgets (checkbox, switch, slider, number, radio, combo, input, colour, date, rating, sortable order, checklist items, tabs, graph/cfg selection, section children) are captured against what was last sent and go to the model with your next message as `My changes to your UI:` lines. A note shows how many changes are pending (with discard); a generated button sends immediately. Verified in the browser: a two-turn lighting conversation, with the second reply responding to the user's slider change.

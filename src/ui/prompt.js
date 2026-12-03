@@ -109,7 +109,8 @@ export function buildSystemPrompt({ profile = "full", examples, focus } = {}) {
  * @param {{role:string, content:string}[]} turns user/assistant turns only
  * @param {{maxTurns?:number, profile?:string, focus?:string[]}} opts
  */
-export function buildMessages(turns, { maxTurns = 6, profile = "full", system, focus } = {}) {
+export function buildMessages(turns, { maxTurns = 40, profile = "full", system, focus } = {}) {
+  // `pinned` survives so the context trimmer can protect those messages.
   const kept = turns.filter((m) => m.role === "user" || m.role === "assistant").slice(-maxTurns);
   return [{ role: "system", content: system ?? buildSystemPrompt({ profile, focus }) }, ...kept];
 }
