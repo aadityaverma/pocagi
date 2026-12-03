@@ -44,8 +44,13 @@ pushd "$EGUI_DIR" > /dev/null
 cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features glow
 popd > /dev/null
 
-echo "=== Copying index.html ==="
-cp "$EGUI_DIR/web_demo/index.html" "$OUT_DIR/"
+echo "=== Copying index.html (stamping the build version) ==="
+# Cloudflare overrides our no-cache with a 4-hour browser cache on JS, so every
+# script/wasm URL carries a per-build version; index.html itself is no-store.
+BUILD_ID="$(date +%Y%m%d%H%M%S)"
+sed "s/__BUILD__/$BUILD_ID/g" "$EGUI_DIR/web_demo/index.html" > "$OUT_DIR/index.html"
+grep -q "__BUILD__" "$OUT_DIR/index.html" && { echo "ERROR: unstamped __BUILD__ left in index.html" >&2; exit 1; }
+echo "build $BUILD_ID"
 
 echo "=== Generating JS bindings ==="
 wasm-bindgen "$EGUI_DIR/target/wasm32-unknown-unknown/release/egui_demo_app.wasm" \

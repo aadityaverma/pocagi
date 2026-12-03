@@ -34,9 +34,19 @@ function safeCall(fn, ...args) {
   }
 }
 
+// The bridge is loaded as webllm_bridge.js?v=<build>; give the worker the same
+// version so a deploy is never paired with a stale, browser-cached worker.
+const BUILD_QUERY = (() => {
+  try {
+    return new URL(document.currentScript.src).search;
+  } catch {
+    return "";
+  }
+})();
+
 function ensureWorker() {
   if (!worker) {
-    worker = new Worker("./webllm_worker.js", { type: "module" });
+    worker = new Worker(`./webllm_worker.js${BUILD_QUERY}`, { type: "module" });
 
     // A throw at worker module scope (bad import, bad API) fires onerror and
     // leaves onmessage unregistered, so every postMessage is silently dropped.
