@@ -15,6 +15,10 @@ let currentConfig = {};
 // Context plan for the loaded model on this device (see ui/context.js).
 let plan = null;
 let lastProgressText = null;
+let activeReq = null;
+// The worker is a single thread with one engine: serialize generation handling
+// even if a caller bypasses the bridge, and key every event to its request.
+let pump = Promise.resolve();
 
 // A cold load emits thousands of progress events; each one crossing the worker
 // boundary invokes a wasm-bindgen closure and requests a repaint. Forward only
@@ -35,7 +39,7 @@ async function createEngine(name) {
 
 console.log("Worker started.");
 
-self.onmessage = async (event) => {
+async function handleMessage(event) {
   const { type, data } = event.data;
 
   try {
@@ -102,6 +106,7 @@ self.onmessage = async (event) => {
     } else if (type === "generate") {
       if (!engine) throw new Error("Generator not initialized");
       const { messages, options = {} } = data;
+      activeReq = data.req ?? null;
 
       let request;
       let context = null;
@@ -132,19 +137,23 @@ self.onmessage = async (event) => {
       let tokenCount = 0;
       const res = await engine.chat(request, (token) => {
         tokenCount += 1;
-        self.postMessage({ type: "token", data: token });
+        self.postMessage({ type: "token", req: data.req ?? null, data: token });
       });
       // elapsedMs and tokens let the runtime derive a tokens/second figure.
       self.postMessage({
         type: "finished",
+        req: data.req ?? null,
         data: { elapsedMs: res.elapsedMs, tokens: res.tokens ?? tokenCount, context },
       });
+      activeReq = null;
     } else if (type === "interrupt") {
       // Ends the running generation, which then reports "finished" normally.
-      engine?.interrupt();
+      // A stale interrupt for a previous request must not kill the new one.
+      if (data.req == null || data.req === activeReq) engine?.interrupt();
     } else if (type === "unload") {
       if (engine) await engine.unload();
       engine = null;
+      activeReq = null;
       self.postMessage({ type: "unloaded" });
     }
   } catch (error) {
@@ -161,6 +170,22 @@ self.onmessage = async (event) => {
     } else {
       errorMsg = `${typeof error}: ${String(error)}`;
     }
-    self.postMessage({ type: "error", data: errorMsg });
+    self.postMessage({ type: "error", req: data?.req ?? null, data: errorMsg });
   }
+}
+
+// Serialize all work: one engine, one WASM instance, one generation at a time.
+// The bridge is the normal admission point, but this pump also makes direct
+// workers (tests, future callers) safe.
+self.onmessage = (event) => {
+  pump = pump
+    .then(() => handleMessage(event))
+    .catch((error) => {
+      console.error("Worker pump error:", error);
+      self.postMessage({
+        type: "error",
+        req: event.data?.req ?? null,
+        data: String(error?.message ?? error),
+      });
+    });
 };

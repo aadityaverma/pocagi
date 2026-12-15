@@ -1,26 +1,53 @@
 import { buildSystemPrompt } from "./ui/prompt.js";
 
+// Single admission point for every generation in this page: the chat UI, the
+// swarm, and anything else share this queue. The engine (and its WASM instance)
+// can run one generation at a time, so the bridge -- not each caller -- owns
+// ordering and attribution. Every request carries a key; tokens, completions
+// and errors echo it, so concurrent callers can never cross-wire.
+const QUEUE_CAP = 4;
+
 let worker = null;
 let resolveInit = null;
 let rejectInit = null;
-let resolveGenerate = null;
-let rejectGenerate = null;
 let onProgressCallback = null;
-let onTokenCallback = null;
 let resolveCatalog = null;
 let loadedInfo = null;
 let lastContext = null;
+let lastConfigJson = null;
+let compiledProfile = "full";
 
-function failPending(reason) {
-  // A worker-level failure must not leave callers awaiting forever.
-  const init = rejectInit;
-  const gen = rejectGenerate;
-  resolveInit = rejectInit = resolveGenerate = rejectGenerate = null;
-  // The Rust side owns these closures and drops them once its future settles,
-  // so they must not outlive the call they belong to.
-  onProgressCallback = onTokenCallback = null;
-  if (init) init(reason);
-  if (gen) gen(reason);
+/** Waiting requests: {id, messages, options, onToken, resolve, reject}. */
+let queue = [];
+/** The request currently in the worker, or null. */
+let running = null;
+let nextRequestId = 1;
+
+function rejectJob(job, reason) {
+  const i = queue.indexOf(job);
+  if (i >= 0) queue.splice(i, 1);
+  job.reject(new Error(reason));
+}
+
+function failAll(reason) {
+  const pending = queue;
+  queue = [];
+  const current = running;
+  running = null;
+  for (const job of pending) job.reject(new Error(reason));
+  if (current) current.reject(new Error(reason));
+}
+
+function startNext() {
+  if (running || queue.length === 0) return;
+  const job = queue.shift();
+  running = job;
+  // ensureWorker() also installs the message pump on first use.
+  ensureWorker().postMessage({
+    type: "generate",
+    req: job.id,
+    data: { messages: job.messages, options: job.options },
+  });
 }
 
 // A callback whose Rust Closure has already been dropped throws
@@ -62,12 +89,12 @@ function ensureWorker() {
       if (event?.message) parts.push(String(event.message));
       if (event?.filename) parts.push(`at ${event.filename}:${event.lineno ?? "?"}`);
       worker = null;
-      failPending(`Worker error: ${parts.join(" ") || "worker failed to start"}`);
+      failAll(`Worker error: ${parts.join(" ") || "worker failed to start"}`);
     };
-    worker.onmessageerror = () => failPending("Worker message could not be deserialized");
+    worker.onmessageerror = () => failAll("Worker message could not be deserialized");
 
     worker.onmessage = (event) => {
-      const { type, data } = event.data;
+      const { type, data, req } = event.data;
       switch (type) {
         case "progress":
           safeCall(onProgressCallback, data.text, data.progress);
@@ -88,21 +115,37 @@ function ensureWorker() {
           if (r) r(JSON.stringify(data));
           break;
         }
-        case "token":
-          safeCall(onTokenCallback, data);
-          break;
-        case "finished": {
-          const r = resolveGenerate;
-          resolveGenerate = rejectGenerate = null;
-          onTokenCallback = null;
-          lastContext = data?.context ?? null;
-          // data carries { elapsedMs, tokens, context } for the tok/s figure.
-          if (r) r(data ?? {});
+        case "token": {
+          // A late token for a retired request must not reach a new caller.
+          if (running && req === running.id) safeCall(running.onToken, data);
           break;
         }
-        case "error":
-          failPending(data);
+        case "finished": {
+          const job = running;
+          running = null;
+          lastContext = data?.context ?? null;
+          // data carries { elapsedMs, tokens, context } for the tok/s figure.
+          if (job) job.resolve(data ?? {});
+          startNext();
           break;
+        }
+        case "error": {
+          if (req != null && running && req === running.id) {
+            const job = running;
+            running = null;
+            job.reject(new Error(String(data)));
+            startNext();
+          } else if (req != null) {
+            const job = queue.find((j) => j.id === req);
+            if (job) {
+              rejectJob(job, String(data));
+              if (!running) startNext();
+            }
+          } else {
+            failAll(String(data));
+          }
+          break;
+        }
         case "unloaded":
           break;
       }
@@ -114,12 +157,6 @@ function ensureWorker() {
 export async function webllmSupported() {
   return "gpu" in navigator;
 }
-
-// The grammar the worker compiled at init. A different profile means a different
-// schema, and several distinct compiles in one WASM instance abort it (measured:
-// `Aborted()` after the second), so a profile switch starts a FRESH worker.
-let lastConfigJson = null;
-let compiledProfile = "full";
 
 // `?engine=transformers` in the page URL forces the CPU engine, so the fallback
 // path can be checked on any machine (the worker otherwise picks by GPU limits).
@@ -142,6 +179,9 @@ export async function initModel(configJson, onProgress) {
     compiledProfile = "full";
   }
   onProgressCallback = onProgress;
+  // Reloading the model invalidates anything in flight or queued; fail them
+  // explicitly instead of leaving callers pending against a terminated worker.
+  if (queue.length > 0 || running) failAll("Model reload cancels queued generations");
   // Switching models: start from a fresh worker. Each model compiles its own
   // output grammar, and several compiles in one WASM instance abort it.
   if (loadedInfo && worker) {
@@ -158,6 +198,7 @@ export async function initModel(configJson, onProgress) {
 }
 
 async function recycleForProfile(profile) {
+  failAll("Profile switch cancels queued generations");
   if (worker) {
     worker.terminate();
     worker = null;
@@ -169,18 +210,25 @@ async function recycleForProfile(profile) {
 // optionsJson is optional. With {"ui":"json", ...} the harness in the worker
 // prepends the system prompt and applies the grammar; without it this behaves
 // exactly as before (plain chat / the 7-tag DSL).
-export async function generate(messagesJson, onToken, optionsJson) {
+//
+// reqId is optional: callers that need concurrency (the swarm) pass a stable
+// key so the worker can echo it on every token and completion. Without it the
+// bridge generates one internally, which still keeps attribution correct.
+export async function generate(messagesJson, onToken, optionsJson, reqId) {
   const messages = JSON.parse(messagesJson);
   const options = optionsJson ? JSON.parse(optionsJson) : {};
   if (options.ui === "json" && options.constrain !== false && options.profile && options.profile !== compiledProfile && lastConfigJson) {
+    // A different profile needs a fresh worker (grammar compile), which cannot
+    // coexist with queued requests; fail them rather than silently drop.
     await recycleForProfile(options.profile);
   }
-  onTokenCallback = onToken;
-  const w = ensureWorker();
+  const id = reqId ?? `r${nextRequestId++}`;
+  if (queue.some((j) => j.id === id)) return Promise.reject(new Error(`duplicate request id: ${id}`));
+  const inFlight = (running ? 1 : 0) + queue.length;
+  if (inFlight >= QUEUE_CAP) return Promise.reject(new Error("generation queue full"));
   return new Promise((resolve, reject) => {
-    resolveGenerate = resolve;
-    rejectGenerate = reject;
-    w.postMessage({ type: "generate", data: { messages, options } });
+    queue.push({ id, messages, options, onToken, resolve, reject });
+    startNext();
   });
 }
 
@@ -190,12 +238,11 @@ export function uiSystemPrompt(profile) {
 }
 
 export function interruptGeneration() {
-  if (worker) {
-    worker.postMessage({ type: "interrupt" });
-  }
+  if (running && worker) worker.postMessage({ type: "interrupt", req: running.id });
 }
 
 export async function unloadModel() {
+  if (queue.length > 0 || running) failAll("Model unload cancels queued generations");
   if (worker) {
     worker.postMessage({ type: "unload" });
     worker.terminate();
@@ -222,4 +269,20 @@ export function loadedModel() {
 // (tokens are estimates), or "" before the first request.
 export function lastContextInfo() {
   return lastContext ? JSON.stringify(lastContext) : "";
+}
+
+// Stage 0 observability: the queue is the single source of load for every
+// caller. Expose depth and a normalized load so the swarm can gossip one
+// definition instead of counting in-flight tasks per surface.
+export function queueInfo() {
+  return {
+    running: running ? running.id : null,
+    waiting: queue.length,
+    capacity: QUEUE_CAP,
+    inFlight: (running ? 1 : 0) + queue.length,
+  };
+}
+
+export function queueLoad() {
+  return Math.min(((running ? 1 : 0) + queue.length) / QUEUE_CAP, 1);
 }

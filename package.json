@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval",
-    "test": "node --test \"test/**/*.test.js\"",
+    "test": "node --test test/",
     "build:eval": "esbuild src/ui/eval/browser.js --bundle --format=iife --outfile=web_demo/ui_eval.js && esbuild src/ui/eval/worker.js --bundle --format=esm --outfile=web_demo/ui_eval_worker.js"
   },
   "author": "",
