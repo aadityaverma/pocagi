@@ -66,6 +66,13 @@ wasm-bindgen "$EGUI_DIR/target/wasm32-unknown-unknown/release/egui_demo_app.wasm
   --no-typescript
 
 echo "=== Optimizing WASM binary ==="
-wasm-opt "$OUT_DIR/egui_demo_app_bg.wasm" -O2 --fast-math -o "$OUT_DIR/egui_demo_app_bg.wasm"
+if command -v wasm-opt >/dev/null 2>&1; then
+  wasm-opt "$OUT_DIR/egui_demo_app_bg.wasm" -O2 --fast-math -o "$OUT_DIR/egui_demo_app_bg.wasm"
+else
+  # Binaryen is not a Rust toolchain component; skipping optimization keeps the
+  # build reproducible on machines that only have cargo/rustup. The unoptimized
+  # wasm is larger but functionally identical.
+  echo "NOTE: wasm-opt not found; skipping WASM optimization (larger output)."
+fi
 
 echo "=== Build complete! Artifacts are in $OUT_DIR/ ==="
