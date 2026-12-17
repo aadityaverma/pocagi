@@ -23,7 +23,14 @@ const POCAGI_HOSTS = [
   "<vps>.<tailnet>.ts.net",
 ];
 
+// Local smoke tests run the hub on 127.0.0.1 with an ordinary page origin; the
+// allowlist would otherwise reject the socket. Opt-in, never on by default.
+const ALLOW_LOCAL = process.env.POCAGI_ALLOW_LOCALHOST === "1";
+
 function isPocagiHost(host: string): boolean {
+  if (ALLOW_LOCAL && (host === "127.0.0.1" || host === "localhost" || host.startsWith("127.0.0.1:"))) {
+    return true;
+  }
   return POCAGI_HOSTS.some((candidate) => host.includes(candidate));
 }
 
