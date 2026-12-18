@@ -74,8 +74,8 @@ function indexTable(file, sheet, t, grid) {
   return info;
 }
 
-export function buildIndex(parsedIn) {
-  const { parsed, graph, filled } = prepareWorkbook(parsedIn);
+export function buildIndex(parsedIn, givenGraph = null) {
+  const { parsed, graph, filled } = prepareWorkbook(parsedIn, givenGraph);
   const wb = parsed.workbook;
   const grids = sheetGrids(wb);
   const tables = [];
@@ -127,13 +127,13 @@ export function clearCache() { CACHE.clear(); }
 export function cacheSize() { return CACHE.size; }
 
 /** The prepared index for a parsed file (workbooks get the formula graph; documents get an empty index). */
-export function getIndex(parsed) {
+export function getIndex(parsed, givenGraph = null) {
   const key = parsed.id + ":" + (parsed.parsedAt ?? 0);
   const hit = CACHE.get(key);
   if (hit) { CACHE.delete(key); CACHE.set(key, hit); cacheStats.hits++; return hit; }
   cacheStats.builds++;
   const idx = parsed.workbook
-    ? buildIndex(parsed)
+    ? buildIndex(parsed, givenGraph)
     : { file: parsed, id: parsed.id, name: parsed.name, graph: null, filled: 0, grids: new Map(), tables: [], labels: [], names: [], sheetByLower: new Map(), kind: parsed.kind };
   CACHE.set(key, idx);
   while (CACHE.size > CAP) CACHE.delete(CACHE.keys().next().value);

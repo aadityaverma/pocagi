@@ -164,7 +164,7 @@ export function runTableQuery(tbl, q) {
     for (const f of filters) { if (!f.test(row.v)) { ok = false; break; } }
     if (ok) matched.push(row);
   }
-  for (const f of filters) for (const row of tbl.rows) touch(info.columns[f.ci].idx - 0, row.r);
+  for (const f of filters) for (const row of tbl.rows) if (wantsTotal || !info.totalRows.has(row.r)) touch(info.columns[f.ci].idx, row.r);
   if (skippedTotal) notes.push(`Left out ${skippedTotal === 1 ? "the total row" : skippedTotal + " total rows"} so it is not counted twice.`);
   const stats = { matched: matched.length, scanned: tbl.rows.length };
 
@@ -262,7 +262,7 @@ export function runTableQuery(tbl, q) {
   ];
   let table = [];
   for (const g of groups.values()) {
-    table.push({ cells: [...g.keyVals.map((k, i) => outVal(k, groupBy[i].type)), ...specs.map((s) => round(evalAgg(s, g.rows)))], rows: g.rows, keyVals: g.keyVals });
+    table.push({ cells: [...g.keyVals.map((k, i) => outVal(k, groupBy[i].type)), ...specs.map((s) => outVal(round(evalAgg(s, g.rows)), s.type))], rows: g.rows, keyVals: g.keyVals });
   }
   if (!q.sort && groupBy.length) {
     // chronological / alphabetical group order when the key is a date or a period

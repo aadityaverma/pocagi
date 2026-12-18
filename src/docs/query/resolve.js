@@ -192,6 +192,7 @@ function tableCandidates(A, idx, info, files) {
       if (!fc) {
         const bc = bestColumn(info, avail(A, used), numericAccept) ?? null;
         let col = bc && bc.score >= 0.5 ? bc.col : null;
+        if (!col) { const cur = info.columns.filter((c) => c.type === "currency" && !c.month); if (cur.length === 1) col = cur[0]; }
         if (!col && A.moneyWord) col = info.columns.find((c) => c.type === "currency" && !/unit|price|rate|list/i.test(c.name)) ?? null;
         if (!col && A.moneyWord) col = info.columns.find((c) => c.type === "currency") ?? null;
         if (col) { fc = { name: col.name }; if (!measure && !intentCount) { measure = { name: col.name, type: col.type, unit: col.unit }; measureScore = 0.6; } }

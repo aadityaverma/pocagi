@@ -44,7 +44,7 @@ const GROUPS = [
   ["qty", "quantity", "unit", "piece", "pcs", "volume", "ship", "shipped"],
   ["cost", "expense", "spend", "spent", "expenditure", "outlay", "spending", "cheap", "cheapest", "expensive", "costly", "priciest", "costliest", "pricey"],
   ["variance", "overspend", "exceed", "blew", "overrun", "overshoot", "blow", "difference", "gap", "deviation"],
-  ["price", "rate"],
+  ["price"],
   ["total", "overall", "entire", "whole", "altogether", "life", "lifetime", "grand", "aggregate"],
   ["emi", "installment", "instalment", "payment"],
   ["loan", "borrow", "borrowing", "mortgage", "borrowed"],

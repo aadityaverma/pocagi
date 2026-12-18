@@ -176,7 +176,7 @@ function runCell(files, q) {
     let summary = `${label ? `${label} (${key})` : key} = ${shown}`;
     if (cell?.f) summary += `, calculated as =${cell.f}`;
     return {
-      kind: "cell", columns: [{ name: label ?? key, ...ty }], rows: [[ty.type === "date" && typeof v === "number" ? serialToISO(v) : v]], totalRows: 1, sources: source, notes, summary: summary + ".",
+      kind: "cell", columns: [{ name: label ?? key, ...ty }], rows: [[ty.type === "date" && typeof v === "number" ? serialToISO(v) : typeof v === "number" ? Math.round(v * 1e9) / 1e9 : v]], totalRows: 1, sources: source, notes, summary: summary + ".",
     };
   }
   const rows = [];
@@ -304,6 +304,8 @@ function runWhatIf(files, q) {
 export function run(files, query, opts = {}) {
   const backend = opts.backend ?? jsBackend;
   try {
+    // reuse a formula graph the caller already built (opts.graph(fileId)); the cache is the fallback
+    if (typeof opts.graph === "function") for (const f of files) if (f.workbook) getIndex(f, opts.graph(f.id) ?? null);
     switch (query?.kind) {
       case "table": return runTable(files, query, backend);
       case "cell": return runCell(files, query);

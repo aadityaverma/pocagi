@@ -52,7 +52,7 @@ export function repairTables(sheet) {
  * @param {import("../model/types.js").ParsedFile} parsed
  * @returns {{parsed: import("../model/types.js").ParsedFile, graph: any, filled: number}}
  */
-export function prepareWorkbook(parsed) {
+export function prepareWorkbook(parsed, givenGraph = null) {
   if (!parsed.workbook) return { parsed, graph: null, filled: 0 };
   const blanked = new Set();
   const sheets = parsed.workbook.sheets.map((s) => ({
@@ -66,7 +66,7 @@ export function prepareWorkbook(parsed) {
     }),
   }));
   const wb = { ...parsed.workbook, sheets };
-  const graph = buildGraph(wb);
+  const graph = !blanked.size && givenGraph ? givenGraph : buildGraph(wb);
   let filled = 0;
   for (const s of sheets) s.tables = repairTables(s);
   if (!blanked.size) return { parsed: { ...parsed, workbook: wb }, graph, filled: 0 };
