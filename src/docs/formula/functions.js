@@ -11,6 +11,7 @@
 //    so every name here is stored without dots.
 import FormulaParser from "fast-formula-parser";
 import FormulaError from "fast-formula-parser/formulas/error.js";
+import ReferenceFunctions from "fast-formula-parser/formulas/functions/reference.js";
 import * as formulajs from "@formulajs/formulajs";
 
 export { FormulaError, FormulaParser };
@@ -63,6 +64,33 @@ function wrapFormulajs(name) {
       return FormulaError.VALUE;
     }
   };
+}
+
+// ---- INDEX keeps its sheet ---------------------------------------------------
+// fast-formula-parser's INDEX returns {ref: {row, col}} for a single cell and
+// drops the sheet, so INDEX(Data!B1:B9, 2) on another sheet read the formula's
+// own sheet (found by lane G on cross-sheet INDEX/MATCH). Put the sheet back.
+
+const nativeIndex = ReferenceFunctions.INDEX;
+
+function sheetOf(ranges) {
+  if (ranges?.ref?.sheet) return ranges.ref.sheet;
+  const first = ranges?.refs?.find?.((r) => r?.ref?.sheet);
+  return first?.ref?.sheet;
+}
+
+/** INDEX that keeps the source sheet on a returned cell reference. */
+export function indexKeepingSheet(context, ranges, ...rest) {
+  const sheet = sheetOf(ranges);
+  let area = 0;
+  if (ranges?.refs && rest[2] != null) {
+    const v = context.utils.extractRefValue(rest[2]);
+    area = Math.max(0, Math.trunc(Number(v.val)) - 1);
+  }
+  const areaSheet = ranges?.refs?.[area]?.ref?.sheet ?? sheet;
+  const out = nativeIndex(context, ranges, ...rest);
+  if (out && out.ref && areaSheet && out.ref.sheet === undefined) out.ref.sheet = areaSheet;
+  return out;
 }
 
 // ---- XLOOKUP shim ---------------------------------------------------------
@@ -159,6 +187,7 @@ export function functionTable() {
   }
   functions.XLOOKUP = xlookup;
   supported.add("XLOOKUP");
+  functions.INDEX = indexKeepingSheet;
   cache = { functions, native, supported };
   return cache;
 }

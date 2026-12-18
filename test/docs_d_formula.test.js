@@ -264,3 +264,17 @@ test("recalc timing on a 20k-formula workbook is interactive", () => {
   const w = whatIf(g, { set: { "S!A1": 5 }, watch: ["S!A20000"] });
   assert.equal(w.after["S!A20000"].v, 20004);
 });
+
+test("INDEX on another sheet reads that sheet (single cell, 2-D, and with MATCH)", () => {
+  const wb = { names: [], sheets: [
+    { name: "Main", hidden: false, range: "A1:C1", merges: [], tables: [], cells: [
+      { a: "A1", t: "number", v: 0, f: "INDEX(Data!B1:B3,2)" },
+      { a: "B1", t: "number", v: 0, f: "INDEX(Data!A1:B3,3,2)" },
+      { a: "C1", t: "number", v: 0, f: 'INDEX(Data!B1:B3,MATCH("y",Data!A1:A3,0))' } ] },
+    { name: "Data", hidden: false, range: "A1:B3", merges: [], tables: [], cells: [
+      { a: "A1", t: "string", v: "x" }, { a: "B1", t: "number", v: 10 },
+      { a: "A2", t: "string", v: "y" }, { a: "B2", t: "number", v: 42 },
+      { a: "A3", t: "string", v: "z" }, { a: "B3", t: "number", v: 99 } ] } ] };
+  const { values } = recalc(buildGraph(wb));
+  assert.deepEqual(["Main!A1", "Main!B1", "Main!C1"].map((k) => values[k].v), [42, 99, 42]);
+});
