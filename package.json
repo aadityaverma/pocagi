@@ -16,7 +16,8 @@
   "devDependencies": {
     "docx": "^9.16.2",
     "esbuild": "^0.25.0",
-    "fake-indexeddb": "^6.2.9"
+    "fake-indexeddb": "^6.2.9",
+    "pdf-lib": "^1.17.1"
   },
   "dependencies": {
     "@formulajs/formulajs": "^4.6.1",
