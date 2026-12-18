@@ -1,0 +1,37 @@
+// Swarm e2e config. Run via `npm run test:e2e` (test/e2e/run.sh resolves Playwright).
+const path = require("node:path");
+const os = require("node:os");
+const { defineConfig } = require("@playwright/test");
+
+const root =
+  process.env.POCAGI_ROOT ||
+  path.join(os.homedir(), "pocagi", "web_demo");
+const port = Number(process.env.E2E_PORT || 8787);
+
+module.exports = defineConfig({
+  testDir: "test/e2e",
+  testMatch: /.*\.spec\.cjs$/,
+  fullyParallel: false,
+  workers: 1,
+  timeout: 120_000,
+  reporter: "list",
+  use: {
+    launchOptions: {
+      args: [
+        "--disable-background-timer-throttling",
+        "--disable-renderer-backgrounding",
+        "--disable-backgrounding-occluded-windows",
+      ],
+    },
+  },
+  webServer: {
+    command: "bun server/app.ts",
+    port,
+    reuseExistingServer: !process.env.CI,
+    env: {
+      POCAGI_ROOT: root,
+      PORT: String(port),
+      POCAGI_ALLOW_LOCALHOST: "1",
+    },
+  },
+});
