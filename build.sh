@@ -62,7 +62,19 @@ pushd "$EGUI_DIR" > /dev/null
 # `swarm-leases` is the Stage 1 build: roots offer, grant leases and reassign
 # expired attempts. Unit builds stay default-off so the legacy claim path can be
 # compared; this is the build that ships the mesh path.
+# Where cargo actually writes: CARGO_TARGET_DIR wins over the workspace's own
+# target/. Packaging "$EGUI_DIR/target" while cargo built elsewhere shipped a
+# stale wasm to the VPS on 2026-12-18, so resolve it and check freshness below.
+TARGET_DIR="${CARGO_TARGET_DIR:-$EGUI_DIR/target}"
+WASM_IN="$TARGET_DIR/wasm32-unknown-unknown/release/egui_demo_app.wasm"
 cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features glow,persistence,swarm-leases,swarm-signed,swarm-sealed
+# cargo leaves an up-to-date file untouched, so "older than this build" is
+# fine; a file missing, or left over from another checkout, is not.
+[ -f "$WASM_IN" ] || { echo "ERROR: cargo produced no $WASM_IN" >&2; exit 1; }
+FP_DIR="$TARGET_DIR/wasm32-unknown-unknown/release/.fingerprint"
+if ! ls -d "$FP_DIR"/egui_demo_app-* >/dev/null 2>&1; then
+  echo "ERROR: $TARGET_DIR has no egui_demo_app build fingerprint; refusing to package $WASM_IN" >&2; exit 1
+fi
 popd > /dev/null
 
 echo "=== Copying index.html (stamping the build version) ==="
@@ -74,7 +86,7 @@ grep -q "__BUILD__" "$OUT_DIR/index.html" && { echo "ERROR: unstamped __BUILD__ 
 echo "build $BUILD_ID"
 
 echo "=== Generating JS bindings ==="
-wasm-bindgen "$EGUI_DIR/target/wasm32-unknown-unknown/release/egui_demo_app.wasm" \
+wasm-bindgen "$WASM_IN" \
   --out-dir "$OUT_DIR" \
   --out-name egui_demo_app \
   --target no-modules \
