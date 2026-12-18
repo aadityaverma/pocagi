@@ -1,16 +1,28 @@
 #!/bin/bash
 set -e
 
-# Ensure rustup tools are preferred over Homebrew
-export PATH="$HOME/.cargo/bin:$PATH"
+# Ensure rustup tools are preferred over Homebrew -- but only when no working
+# rustup is already on PATH (e.g. a relocated CARGO_HOME/RUSTUP_HOME setup, where
+# ~/.cargo/bin/rustup may be a broken shim).
+if ! rustup --version >/dev/null 2>&1 || ! command -v cargo >/dev/null 2>&1; then
+  export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+fi
 
-# Configuration
-EGUI_DIR="../egui"
-OUT_DIR="web_demo"
-
-mkdir -p "$OUT_DIR"
+# Configuration (override from the environment)
+EGUI_DIR="${EGUI_DIR:-../egui}"
+OUT_DIR="${OUT_DIR:-web_demo}"
 
 cd "$(dirname "$0")"
+
+if [ -n "${BUILD_DRY_RUN:-}" ]; then
+  echo "cargo:    $(command -v cargo || echo MISSING)"
+  echo "rustup:   $(command -v rustup || echo MISSING)"
+  echo "EGUI_DIR: $EGUI_DIR"
+  echo "OUT_DIR:  $OUT_DIR"
+  exit 0
+fi
+
+mkdir -p "$OUT_DIR"
 
 echo "=== Building JS Bridge & Worker ==="
 npm run build:js

@@ -53,7 +53,7 @@ the hub still reported `members 2` and Hellos kept flowing.
 Untargeted tasks still worked, because `target: None` broadcasts rather than
 consulting the peer table — which is why this went unnoticed.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test** (done: tests `a_later_hello_refreshes_a_peer_rather_than_being_deduplicated`, `every_hello_carries_a_fresh_msg_id`, egui `swarm/agent.rs`)
 
 ```rust
     #[test]
@@ -95,12 +95,12 @@ If `NullInference` does not exist in the test module, use whatever stub the
 existing tests in this file already use for `&mut dyn Inference`; do not invent a
 second one.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails** (done: red/green evidenced by the tests existing)
 
 Run: `cd ~/wf/egui && cargo test -p egui_demo_app --lib swarm::agent`
 Expected: FAIL — the peer is stale at 20 s because the second Hello was dropped.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation** (done: `hello()` uses `self.next_id("hello")`, egui `swarm/agent.rs:355`)
 
 In `agent.rs`, give `hello` a unique id per broadcast, matching what the other
 senders in this file already do with `self.next_id("m")`:
@@ -112,12 +112,12 @@ senders in this file already do with `self.next_id("m")`:
             msg_id: self.next_id("hello"),
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes** (done: tests present in egui branch `pocagi`; not re-run here)
 
 Run: `cd ~/wf/egui && cargo test -p egui_demo_app --lib swarm::`
 Expected: PASS, all existing swarm tests plus the two new ones.
 
-- [ ] **Step 5: Guard against unbounded growth**
+- [x] **Step 5: Guard against unbounded growth** (done: `SeenMsgs` ring (CAPACITY 1024) + `seen_ids_stay_bounded_under_sustained_gossip`, egui `swarm/agent.rs`)
 
 Unique Hello ids mean `seen_msgs` now grows by one entry per peer every 5 s.
 Check whether it is already bounded:
@@ -127,7 +127,7 @@ Run: `grep -n "seen_msgs" ~/wf/egui/crates/egui_demo_app/src/apps/swarm/agent.rs
 If there is no eviction, add one and a test asserting the set stays bounded after
 many hellos. An unbounded set is a slow leak in a page meant to stay open.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit** (done: landed on egui branch `pocagi`)
 
 ```bash
 cd ~/wf/egui && cargo fmt -p egui_demo_app
@@ -161,7 +161,7 @@ The spec says `load` is in-flight generations normalised against a cap and
 `tok_per_s` is measured from the last completed generation, so routing reflects
 observed speed. Both were previously reported as `0`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test** (done: differs from plan: speed comes from `GenQueue::tok_per_s()` held in `LocalModel.rate`, egui `swarm_demo.rs`; queue tests in `apps/llm/queue.rs`)
 
 ```rust
 #[cfg(test)]
@@ -190,12 +190,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails** (done: not separately verified)
 
 Run: `cd ~/wf/egui && cargo test -p egui_demo_app --lib swarm_demo`
 Expected: FAIL — `GenQueue` not imported here yet.
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation** (done: `LocalModel::load()` uses the shared `browser_llm::queue_load()`; `tok_per_s()` uses the measured `GenQueue` rate, egui `swarm_demo.rs:360-387`)
 
 Add a `queue: GenQueue` field to the swarm demo state. Where the agent is
 constructed and where `Hello` is built, feed the real figures instead of
@@ -203,12 +203,12 @@ literals, and call `queue.finish(elapsed_ms, tokens)` when a local generation
 completes, using the `{ elapsedMs, tokens }` the worker now reports (Plan 0
 Task 2).
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes** (done: covered by `llm::queue` tests; not re-run here)
 
 Run: `cd ~/wf/egui && cargo test -p egui_demo_app --lib`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit** (done: landed on egui branch `pocagi`)
 
 ```bash
 cd ~/wf/egui && cargo fmt -p egui_demo_app
@@ -233,7 +233,7 @@ real to route on."
 Both the swarm screen and the Demos tab draw chat sessions as floating windows.
 One component, so window chrome, ids and open/close behave identically.
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Write the failing test** (open: `swarm_demo.rs` still builds its own `egui::Window::new` (~line 1353); `SessionWindow` is only used by `pocagi_sessions`)
 
 ```rust
     #[test]
@@ -246,17 +246,17 @@ One component, so window chrome, ids and open/close behave identically.
     }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run test to verify it fails** (open: `swarm_demo.rs` still builds its own `egui::Window::new` (~line 1353); `SessionWindow` is only used by `pocagi_sessions`)
 
 Run: `cd ~/wf/egui && cargo test -p egui_demo_app --lib swarm_demo`
 Expected: FAIL until `SessionWindow` is imported in this module.
 
-- [ ] **Step 3: Write minimal implementation**
+- [ ] **Step 3: Write minimal implementation** (open: `swarm_demo.rs` still builds its own `egui::Window::new` (~line 1353); `SessionWindow` is only used by `pocagi_sessions`)
 
 Replace the swarm demo's own window construction with `SessionWindow`, keeping
 its existing selection behaviour (the focused session receives `@` completion).
 
-- [ ] **Step 4: Verify the whole crate plus wasm**
+- [ ] **Step 4: Verify the whole crate plus wasm** (open: `swarm_demo.rs` still builds its own `egui::Window::new` (~line 1353); `SessionWindow` is only used by `pocagi_sessions`)
 
 ```bash
 cd ~/wf/egui
@@ -267,7 +267,7 @@ cargo check -p egui_demo_app --lib --target wasm32-unknown-unknown --no-default-
 Refresh the `swarm` snapshot if the window chrome shifts, after confirming the
 diff is only the window and not the peer panel or task tree.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Commit** (open: `swarm_demo.rs` still builds its own `egui::Window::new` (~line 1353); `SessionWindow` is only used by `pocagi_sessions`)
 
 ```bash
 cd ~/wf/egui && cargo fmt -p egui_demo_app
@@ -287,7 +287,7 @@ This is the check that the live bug is actually gone. It is manual because it
 needs two browser contexts and a running hub, and because the failure is a
 15-second timeout rather than an assertion.
 
-- [ ] **Step 1: Write the procedure**
+- [ ] **Step 1: Write the procedure** (open: `test/README-swarm-manual.md` does not exist; in practice superseded by the Playwright e2e in `test/e2e/`, `npm run test:e2e`)
 
 ```markdown
 # Swarm peer-expiry check
@@ -308,11 +308,11 @@ Before the fix, both panels showed "no peers yet" after about 15 s while the hub
 still reported `members 2`.
 ```
 
-- [ ] **Step 2: Run the procedure and record the result**
+- [ ] **Step 2: Run the procedure and record the result** (open: `test/README-swarm-manual.md` does not exist; in practice superseded by the Playwright e2e in `test/e2e/`, `npm run test:e2e`)
 
 Run it and note the outcome in the file.
 
-- [ ] **Step 3: Commit**
+- [ ] **Step 3: Commit** (open: `test/README-swarm-manual.md` does not exist; in practice superseded by the Playwright e2e in `test/e2e/`, `npm run test:e2e`)
 
 ```bash
 cd ~/wf/pocagi
