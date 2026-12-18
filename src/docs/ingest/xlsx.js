@@ -4,7 +4,33 @@
 import * as XLSX from "xlsx";
 import { LIMITS, MODEL_VERSION, ParseError, contentId, colLetters, parseA1 } from "../model/types.js";
 import { detectTables } from "../model/tables.js";
-import { checkXlsxZip, looksLikeZip, looksLikeCfb, cfbIsEncryptedPackage } from "./zip_guard_xlsx.js";
+import { checkZip } from "./zip_guard.js";
+
+/** True when bytes start with the zip local-file-header magic "PK\x03\x04" (or an empty-zip "PK\x05\x06"). */
+export function looksLikeZip(bytes) {
+  return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && (bytes[2] === 3 || bytes[2] === 5);
+}
+
+/** True when bytes start with the OLE2/CFB magic (legacy .xls, or a password-protected OOXML file). */
+export function looksLikeCfb(bytes) {
+  const m = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+  return bytes.length >= 8 && m.every((b, i) => bytes[i] === b);
+}
+
+/** True when a CFB container holds an "EncryptedPackage" stream (Excel's password protection). */
+export function cfbIsEncryptedPackage(bytes) {
+  const needle = "EncryptedPackage";
+  const n = needle.length;
+  outer: for (let i = 0; i + n * 2 <= bytes.length; i++) {
+    if (bytes[i] !== 0x45 || bytes[i + 1] !== 0) continue; // "E\0"
+    for (let k = 1; k < n; k++) {
+      if (bytes[i + k * 2] !== needle.charCodeAt(k) || bytes[i + k * 2 + 1] !== 0) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
 
 const EXTERNAL_REF = /\[\d+\]|\[[^\]]*\.(?:xls[xmbt]?|csv)\]/i;
 
@@ -64,6 +90,7 @@ function convertSheet(ws, name, hidden, issues, budget, csv = false) {
   /** @type {import("../model/types.js").Cell[]} */
   const cells = [];
   const refs = [];
+  const arrays = [];
   let minR = Infinity, maxR = 0, minC = Infinity, maxC = 0;
   for (const a of Object.keys(ws)) {
     if (a.charCodeAt(0) === 33) continue; // "!ref", "!merges", ...
@@ -82,7 +109,10 @@ function convertSheet(ws, name, hidden, issues, budget, csv = false) {
     switch (c.t) {
       case "n":
         v = Number(c.v);
-        if (!Number.isFinite(v)) continue;
+        if (!Number.isFinite(v)) {
+          if (!hasF) continue;
+          t = "string"; v = ""; break; // formula with no usable cached number: keep the cell
+        }
         t = isDateFormat(c.z) ? "date" : "number";
         break;
       case "d": // not requested (cellDates false), but never lose a date
@@ -96,15 +126,20 @@ function convertSheet(ws, name, hidden, issues, budget, csv = false) {
     }
     const cell = { a, t, v };
     if (hasF) {
-      const f = c.f.replace(/^=/, "");
+      const f = c.f.replace(/^=/, "").replace(/_xl(?:fn|ws)\./g, "");
       cell.f = f;
       if (EXTERNAL_REF.test(f)) refs.push(`${name}!${a}`);
     }
+    if (typeof c.F === "string" && c.F) arrays.push(c.F);
     if (c.z && c.z !== "General") cell.z = c.z;
     if (typeof c.w === "string" && t !== "string" && t !== "error" && c.w !== String(v)) cell.w = c.w;
     cells.push({ cell, r: p.row, c: p.col });
     if (p.row < minR) minR = p.row; if (p.row > maxR) maxR = p.row;
     if (p.col < minC) minC = p.col; if (p.col > maxC) maxC = p.col;
+  }
+  for (const rng of arrays) { // legacy array (CSE) formulas: flag every cell in the array range
+    const r = XLSX.utils.decode_range(rng.includes("!") ? rng.split("!").pop() : rng);
+    for (const x of cells) if (x.r - 1 >= r.s.r && x.r - 1 <= r.e.r && x.c - 1 >= r.s.c && x.c - 1 <= r.e.c) x.cell.arr = true;
   }
   cells.sort((x, y) => x.r - y.r || x.c - y.c);
   if (refs.length) {
@@ -142,7 +177,7 @@ export async function parseWorkbook(input, name) {
   const ext = (/\.([A-Za-z0-9]+)$/.exec(name || "") || [])[1]?.toLowerCase() || "";
 
   let kind;
-  if (looksLikeZip(bytes)) { checkXlsxZip(bytes); kind = "xlsx"; }
+  if (looksLikeZip(bytes)) { checkZip(bytes); kind = "xlsx"; }
   else if (looksLikeCfb(bytes)) {
     if (cfbIsEncryptedPackage(bytes)) throw new ParseError("This workbook is password-protected. Remove the password and add it again.", "encrypted");
     kind = "xls";

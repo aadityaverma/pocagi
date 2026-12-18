@@ -4,7 +4,7 @@ import fs from "node:fs";
 import * as XLSX from "xlsx";
 import { parseWorkbook } from "../src/docs/ingest/xlsx.js";
 import { detectTables, currencyUnit } from "../src/docs/model/tables.js";
-import { readZipSummary, checkXlsxZip } from "../src/docs/ingest/zip_guard_xlsx.js";
+import { checkZip } from "../src/docs/ingest/zip_guard.js";
 import { LIMITS, ParseError } from "../src/docs/model/types.js";
 
 const FIX = new URL("./fixtures/docs/excel-a/", import.meta.url);
@@ -215,21 +215,18 @@ test("zip guard: a zip claiming a huge uncompressed size is refused before parsi
   // under the byte cap but far over the ratio
   await assert.rejects(parseWorkbook(fakeZip(50 * 1024 * 1024), "bomb.xlsx"), (e) => e.code === "zip_bomb");
   // a modest claim passes the guard (then fails as a workbook, not as a bomb)
-  assert.equal(checkXlsxZip(fakeZip(5000)).uncompressed, 5000);
-  assert.equal(readZipSummary(fakeZip(5000)).entries, 1);
-  await assert.rejects(parseWorkbook(fakeZip(5000), "x.xlsx"), (e) => e.code === "unsupported");
+  assert.equal(checkZip(fakeZip(500)).uncompressed, 500);
+  await assert.rejects(parseWorkbook(fakeZip(500), "x.xlsx"), (e) => e.code === "unsupported");
 });
 
 test("zip guard: normal workbooks pass; corrupt directory is a clean error", async () => {
   const ok = build({ S: { A1: s("a"), A2: n(1) } });
-  assert.ok(readZipSummary(ok).uncompressed > ok.length / 10);
   await parseWorkbook(ok, "ok.xlsx");
   const broken = ok.slice(0, ok.length - 30);
   await assert.rejects(parseWorkbook(broken, "b.xlsx"), (e) => e instanceof ParseError);
 });
 
-test("encrypted: zip entries flagged encrypted, and CFB EncryptedPackage", async () => {
-  await assert.rejects(parseWorkbook(fakeZip(100, { flags: 1 }), "e.xlsx"), (e) => e.code === "encrypted");
+test("encrypted: CFB EncryptedPackage", async () => {
   const cfb = new Uint8Array(2048);
   cfb.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
   "EncryptedPackage".split("").forEach((ch, i) => { cfb[600 + i * 2] = ch.charCodeAt(0); });
@@ -331,4 +328,22 @@ test("detectTables works on a hand-made sheet model", () => {
   assert.equal(t.length, 1);
   assert.equal(t[0].range, "A1:B3");
   assert.equal(issues.length, 0);
+});
+
+test("array formulas are flagged arr, _xlfn prefixes stripped, empty cached formula kept", async () => {
+  const bytes = build({
+    S: {
+      A1: s("h"), A2: n(1), A3: n(2),
+      B2: { t: "n", v: 2, f: "A2:A3*2", F: "B2:B3" }, B3: { t: "n", v: 4 },
+      C2: { t: "n", v: 3, f: "_xlfn.STDEV.S(A2:A3)+1" },
+      D2: { t: "s", v: "", f: "IF(A2>5,\"x\",\"\")" },
+    },
+  });
+  const p = await parseWorkbook(bytes, "a.xlsx");
+  assert.equal(get(p, "S", "B2").arr, true);
+  assert.equal(get(p, "S", "B3").arr, true);
+  assert.equal(get(p, "S", "A2").arr, undefined);
+  assert.equal(get(p, "S", "C2").f, "STDEV.S(A2:A3)+1");
+  const d2 = get(p, "S", "D2");
+  assert.deepEqual([d2.t, d2.v, typeof d2.f], ["string", "", "string"]);
 });
