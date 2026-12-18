@@ -683,12 +683,12 @@ async function buildDocx(items, file, title) {
       kids.push(new D.Paragraph({ text: "" }));
     }
   }
-  const doc = new D.Document({
+  const mkDoc = () => new D.Document({
     creator: "pocagi fixtures", title, description: "test fixture",
     numbering: { config: [{ reference: "agenda", levels: [{ level: 0, format: D.LevelFormat.DECIMAL, text: "%1.", alignment: D.AlignmentType.START }] }] },
     sections: [{ children: kids }],
   });
-  const buf = await withFixedDate(() => D.Packer.toBuffer(doc));
+  const buf = await withFixedDate(() => D.Packer.toBuffer(mkDoc()));
   fs.writeFileSync(file, buf);
 }
 
