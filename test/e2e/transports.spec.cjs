@@ -185,7 +185,6 @@ test.describe("libp2p transport A over a local relay", () => {
   test.afterAll(() => relay?.kill());
 
   test("streams partial lines over libp2p, then fails over to WebRTC (C) when the relay dies", async ({ browser }) => {
-    test.fixme(true, "needs `relay=` in swarm_demo.rs poll_test_ui (see comment above)");
     test.setTimeout(300_000);
     const params = { plan_first: "0", hub: DEAD_HUB, relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws`, signal: "nostr" };
     const p1 = await Peer.open(browser, "p1", params);
