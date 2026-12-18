@@ -8,6 +8,8 @@
 //   3. mqtt     -- public MQTT-over-WebSocket brokers
 //   4. relay    -- our own libp2p relay (`pocagi-relay`, floodsub topic
 //                  `pocagi-swarm`); an extra path only, it dies with the VPS.
+//   5. helia    -- gossipsub topic `pocagi/signal/<room>` on an in-browser Helia
+//                  node; same signed setup messages as `relay`; opt-in only.
 //
 // The order is both the start order and the *preference* order for sending: a
 // peer reachable over several backends gets exactly one logical identity (its
@@ -30,7 +32,7 @@
 //   Trystero peer id -> swarm peer id mapping is exactly "the pid whose key
 //   signed the verified hello for this link" (pid = first 8 bytes of
 //   SHA-256(pubkey), checked inside the injected verifier).
-// - The `relay` backend negotiates WebRTC itself, so there every setup message
+// - The `relay` and `helia` backends negotiate WebRTC itself, so there every setup message
 //   (offer/answer/ice/presence) is individually signed and checked for
 //   sender, recipient, freshness and signature before it is acted on.
 // - Envelope-level signatures (egui `swarm::identity::wire`) still protect the
@@ -39,6 +41,10 @@
 // Pure of browser globals except where injected, so it unit-tests under node.
 
 export const BACKEND_ORDER = ["nostr", "torrent", "mqtt", "relay"];
+// `helia` (gossipsub over an in-browser IPFS node) is the fifth backup. It is heavy
+// (its own ~1.2 MB bundle), so `auto` does NOT include it: name it in `signal=`, or
+// share_model=1 (the page boots Helia anyway) appends it.
+export const ALL_BACKENDS = [...BACKEND_ORDER, "helia"];
 export const APP_ID = "pocagi-swarm-v1";
 export const ROOM_ID = "swarm";
 export const SIG_TAG = "pocagi_sig";
@@ -71,14 +77,14 @@ const HELLO_TRIES = 8;
 /**
  * `signal=` query value -> ordered backend list.
  * `auto`/empty/unknown -> every backend in default order. `nostr`, `torrent`,
- * `mqtt`, `relay` -> just that one. A comma list keeps the caller's order.
+ * `mqtt`, `relay`, `helia` -> just that one. A comma list keeps the caller's order.
  */
 export function parseSignalParam(value) {
   const raw = String(value ?? "").trim().toLowerCase();
   if (!raw || raw === "auto") return [...BACKEND_ORDER];
   const picked = [];
   for (const tok of raw.split(/[\s,+]+/)) {
-    if (BACKEND_ORDER.includes(tok) && !picked.includes(tok)) picked.push(tok);
+    if (ALL_BACKENDS.includes(tok) && !picked.includes(tok)) picked.push(tok);
   }
   return picked.length ? picked : [...BACKEND_ORDER];
 }
@@ -461,11 +467,10 @@ function trysteroBackend(mesh, name, loader, urls) {
 
 // ---------- the libp2p relay backend (we negotiate WebRTC ourselves) ----------
 
-function relayBackend(mesh) {
-  const { relay } = mesh.opts;
-  const name = "relay";
+function relayBackend(mesh, name = "relay", transport = mesh.opts.relay) {
+  const relay = transport;
   if (!relay?.send) {
-    mesh.setBackend(name, { state: "error", error: "no libp2p relay transport provided" });
+    mesh.setBackend(name, { state: "error", error: `no ${name} transport provided` });
     return { onRaw() {} };
   }
   const Rtc = mesh.opts.RTCPeerConnection ?? globalThis.RTCPeerConnection;
@@ -480,7 +485,7 @@ function relayBackend(mesh) {
   const post = async (t, to, body) => {
     const ts = mesh.now();
     const proof = await mesh.opts.signLink(setupBinding({ t, from: mesh.me, to, ts, body }));
-    relay.send(JSON.stringify({ [SIG_TAG]: 1, t, from: mesh.me, to, ts, body, proof }));
+    await relay.send(JSON.stringify({ [SIG_TAG]: 1, t, from: mesh.me, to, ts, body, proof }));
   };
 
   const drop = (pid) => {
@@ -585,7 +590,7 @@ function relayBackend(mesh) {
     if (!m || m[SIG_TAG] !== 1 || typeof m.from !== "string" || m.from === mesh.me) return;
     const bad = (why) => {
       mesh.stats.rejectedSetup++;
-      mesh.log(`relay: rejected ${m.t} from ${m.from}: ${why}`);
+      mesh.log(`${name}: rejected ${m.t} from ${m.from}: ${why}`);
     };
     if (!["presence", "offer", "answer", "ice"].includes(m.t)) return bad("unknown type");
     if (typeof m.body !== "string" || typeof m.proof !== "string" || typeof m.ts !== "number") return bad("malformed");
@@ -627,7 +632,7 @@ function relayBackend(mesh) {
         else s.pendingIce.push(init);
       }
     } catch (e) {
-      mesh.log(`relay: ${m.t} from ${pid} failed`, e);
+      mesh.log(`${name}: ${m.t} from ${pid} failed`, e);
       drop(pid);
     }
   };
@@ -636,6 +641,38 @@ function relayBackend(mesh) {
     for (const pid of [...sessions.keys()]) drop(pid);
   });
   return { onRaw };
+}
+
+// ---------- the helia backend (gossipsub; same signed setup as relay) ----------
+
+// The transport is `opts.helia` = { send(text), subscribe(fn) } (tests, or the page's
+// Helia node, see globalThis.pocagiHelia in webllm_bridge.js). A gossipsub topic is
+// a broadcast medium, so everything on it is hostile input: relayBackend's checks
+// (tag, type, addressing, freshness, ed25519 signature over from|to|ts|body, replay)
+// apply unchanged. Peers reached here are deduped with the other backends by pid.
+function heliaBackend(mesh) {
+  const name = "helia";
+  let transport = mesh.opts.helia;
+  let inner = null;
+  const buffered = [];
+  const attach = (t) => {
+    if (mesh.closed) return;
+    transport = t;
+    inner = relayBackend(mesh, name, t);
+    t.subscribe((text) => inner.onRaw(text));
+    for (const text of buffered.splice(0)) inner.onRaw(text);
+  };
+  if (transport?.send) {
+    attach(transport);
+  } else if (mesh.opts.heliaLoader) {
+    // Lazy: the real node takes seconds to boot; mark the backend up only when it is.
+    Promise.resolve()
+      .then(() => mesh.opts.heliaLoader(mesh.room))
+      .then(attach, (e) => mesh.setBackend(name, { state: "error", error: String(e?.message ?? e) }));
+  } else {
+    mesh.setBackend(name, { state: "error", error: "no helia transport provided" });
+  }
+  return { onRaw: (text) => (inner ? inner.onRaw(text) : buffered.length < 100 && buffered.push(text)) };
 }
 
 // ---------- entry point ----------
@@ -660,12 +697,15 @@ export function startSignal(opts) {
     ...opts,
     backends: opts.backends?.length ? opts.backends : [...BACKEND_ORDER],
     modelShare: opts.modelShare ?? globalThis.pocagiModelShare,
+    heliaLoader: opts.heliaLoader ?? (globalThis.pocagiHelia ? (room) => globalThis.pocagiHelia.signal(room) : undefined),
   };
   const mesh = new Mesh(o);
   const loaders = { ...defaultLoaders, ...(o.loaders ?? {}) };
   let relay = { onRaw() {} };
+  let helia = { onRaw() {} };
   for (const name of o.backends) {
     if (name === "relay") relay = relayBackend(mesh);
+    else if (name === "helia") helia = heliaBackend(mesh);
     else if (loaders[name]) {
       trysteroBackend(mesh, name, loaders[name], o.urls?.[name] ?? DEFAULT_URLS[name]).catch((e) => {
         mesh.setBackend(name, { state: "error", error: String(e?.message ?? e) });
@@ -679,6 +719,8 @@ export function startSignal(opts) {
     status: () => mesh.status(),
     /** Raw text received on the libp2p relay's signalling discriminator. */
     relayIn: (text) => relay.onRaw(text),
+    /** Raw text received on the helia gossipsub topic (tests; the node feeds itself). */
+    heliaIn: (text) => helia.onRaw(text),
     close: () => mesh.close(),
   };
 }

@@ -1,5 +1,6 @@
 import { buildSystemPrompt } from "./ui/prompt.js";
-import { installModelShare } from "./model_share.js";
+import { installModelShare, SHARD_RE } from "./model_share.js";
+import { ShardSource } from "./model_source.js";
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
 // the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
@@ -9,6 +10,33 @@ const modelShare =
     ? installModelShare()
     : null;
 
+// In-browser Helia (IPFS): a separate, lazily imported bundle (web_demo/helia_node.js,
+// `build:helia`, ~1.2 MB). Nothing is fetched or started until something asks:
+// `share_model=1` (shards by CID) or a `signal=` list naming `helia` (gossipsub
+// signalling). One node per page; see src/helia_node.js.
+let heliaApi = null;
+globalThis.pocagiHelia = {
+  get() {
+    heliaApi ??= import(/* @vite-ignore */ new URL("helia_node.js", globalThis.document?.baseURI ?? globalThis.location?.href).href)
+      .then((m) => m.getHelia())
+      .catch((e) => {
+        heliaApi = null;
+        throw e;
+      });
+    return heliaApi;
+  },
+  async signal(room) {
+    return (await this.get()).signal(room);
+  },
+};
+
+// Shard sources, in order: Helia by CID -> WebRTC peers (I2) -> (worker falls back to HF).
+// Everything is verified against the HF sha256 inside ShardSource.
+const shardSource = modelShare
+  ? new ShardSource({ helia: () => globalThis.pocagiHelia.get(), peers: modelShare })
+  : null;
+globalThis.pocagiShardSource = shardSource;
+
 // Decentralised WebRTC signalling (Trystero over Nostr / BitTorrent trackers /
 // MQTT + our libp2p relay), see src/signal_trystero.js. That module and
 // Trystero are a separate bundle (web_demo/signal_trystero.js, `build:signal`)
@@ -17,6 +45,10 @@ const modelShare =
 // not async), so calls made before the bundle arrives are queued.
 globalThis.pocagiSignal = {
   start(opts) {
+    // share_model=1 boots Helia anyway, so use it for signalling too.
+    if (modelShare && opts && Array.isArray(opts.backends) && !opts.backends.includes("helia")) {
+      opts = { ...opts, backends: [...opts.backends, "helia"] };
+    }
     let real = null;
     let failure = null;
     const queued = [];
@@ -161,8 +193,13 @@ function ensureWorker() {
           // Worker asks for a shard from peers; answer with the bytes (transferred) or null.
           const reply = (bytes) =>
             worker?.postMessage({ type: "share_data", data: { id: data.id, bytes } }, bytes ? [bytes.buffer] : []);
-          if (!modelShare) reply(null);
-          else modelShare.getShard(data.url, data.expected).then(reply, () => reply(null));
+          if (!shardSource) reply(null);
+          else shardSource.get(data.url, data.expected).then(reply, () => reply(null));
+          break;
+        }
+        case "share_provide": {
+          // Model loaded: re-verify each cached shard against its HF hash, then offer it via Helia.
+          if (shardSource) provideCached(data.shards);
           break;
         }
         case "catalog": {
@@ -208,6 +245,20 @@ function ensureWorker() {
     };
   }
   return worker;
+}
+
+async function provideCached(shards) {
+  try {
+    const cache = await caches.open("webllm/model");
+    for (const sh of shards ?? []) {
+      if (!SHARD_RE.test(String(sh.url))) continue;
+      const r = await cache.match(new Request(sh.url));
+      if (!r) continue;
+      await shardSource.provide({ sha256: sh.sha256, size: sh.size }, new Uint8Array(await r.arrayBuffer()));
+    }
+  } catch (e) {
+    console.warn("Helia provide failed", e);
+  }
 }
 
 export async function webllmSupported() {
