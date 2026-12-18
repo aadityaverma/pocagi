@@ -240,12 +240,11 @@ export async function openStore({ dbName = DB_NAME, quotaBytes = DEFAULT_QUOTA_B
         const enc = new TextEncoder().encode(a.content);
         const id = await contentId(enc);
         const paras = a.content.split(/\r?\n\s*\r?\n/).map((p) => p.trim()).filter(Boolean);
-        // The contract has no "text" kind; "docx" (paragraph blocks) is the closest.
         const parsed = {
           version: MODEL_VERSION,
           id,
           name: String(a.name ?? "attachment.txt"),
-          kind: "docx",
+          kind: "text",
           size: Number.isFinite(a.size) ? a.size : enc.byteLength,
           parsedAt: Date.now(),
           doc: {

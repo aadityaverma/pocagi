@@ -119,7 +119,7 @@ test("legacy attachments import", async () => {
   assert.equal(r.imported.length, 1);
   assert.deepEqual(r.skipped, ["gone.txt"]);
   const f = await s.get(r.imported[0]);
-  assert.equal(f.kind, "docx");
+  assert.equal(f.kind, "text");
   assert.deepEqual(f.doc.blocks.map((b) => b.text), ["one", "two\nlines", "three"]);
   assert.equal((await s.list())[0].name, "a.txt");
 });
