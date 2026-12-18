@@ -7,6 +7,7 @@ import { assertEngine } from "./ui/engine.js";
 import { chooseEngine, isGpuCapabilityError, probeWebGPU } from "./ui/engines/select.js";
 import { buildCatalog, cpuEquivalent, CPU_MODELS } from "./ui/catalog_models.js";
 import { contextPlan, trimToBudget } from "./ui/context.js";
+import { prepareGrammarRequest, warmDocsGrammar } from "./ui/docs_grammar.js";
 import { resolveMlcModelId } from "./ui/models.js";
 import { prebuiltAppConfig } from "@mlc-ai/web-llm";
 import { prefetchViaPeers } from "./model_share.js";
@@ -133,6 +134,12 @@ async function handleMessage(event) {
       } catch (e) {
         console.warn("Grammar warm-up failed; the first request will compile instead.", e);
       }
+      // The documents chat's choice grammar is the worker's second (and last) one.
+      try {
+        await warmDocsGrammar(engine);
+      } catch (e) {
+        console.warn("Docs grammar warm-up failed; the first docs question will compile instead.", e);
+      }
       // Shards the HF tree vouches for: main thread re-verifies and offers them via Helia.
       if (cfg.shareModel && modelShards.length) self.postMessage({ type: "share_provide", data: { shards: modelShards } });
       self.postMessage({ type: "ready", data: { engine: engine.name, model: loaded, plan, deviceMemoryGB: deviceMemoryGB ?? null } });
@@ -148,7 +155,10 @@ async function handleMessage(event) {
 
       let request;
       let context = null;
-      if (options.ui === "json") {
+      if (options.grammar) {
+        // A named grammar (docs_choice): messages are built by the caller.
+        ({ request, context } = prepareGrammarRequest(engine, messages, options, { contextBudget: plan?.budget, trim: trimToBudget }));
+      } else if (options.ui === "json") {
         // Prompt + constraint come from the harness; messages are user/assistant only.
         ({ request, context } = prepareUiRequest(engine, messages, {
           contextBudget: plan?.budget,
