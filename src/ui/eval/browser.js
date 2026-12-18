@@ -6,7 +6,8 @@
 import { PROMPTS, QUICK, RICH_PROMPTS, VIZ_PROMPTS } from "./prompts.js";
 import { buildSystemPrompt } from "../prompt.js";
 import { replySchema, replyEbnf } from "../catalog.js";
-import { summarize, renderTable } from "./metrics.js";
+import { summarize, renderTable, voteComparison, renderComparison } from "./metrics.js";
+import { withVoteArms } from "./run.js";
 
 const blank = () => ({ status: "idle", done: 0, total: 0, load: "", current: "", result: null, error: null, timings: [] });
 
@@ -22,8 +23,12 @@ window.uiEval = {
   worker: null,
   runId: 0,
 
+  withVoteArms,
+
   async start(opts) {
     const run = ++this.runId;
+    // opts.samples (N>1) + opts.voteTemperature add the single@T control and vote@TxN arms.
+    opts = { ...opts, arms: withVoteArms(opts.arms, { samples: opts.samples, temperature: opts.voteTemperature }) };
     this.worker?.terminate();
     const groups = new Map();
     for (const arm of opts.arms) {
@@ -69,7 +74,8 @@ window.uiEval = {
       }
       const byArm = {};
       for (const arm of opts.arms) byArm[arm.name] = summarize(records.filter((r) => r.arm === arm.name));
-      state.result = { records, summaries: byArm, table: renderTable(byArm) };
+      state.result = { records, summaries: byArm, table: renderTable(byArm), comparison: voteComparison(records) };
+      state.result.comparisonText = renderComparison(state.result.comparison);
       state.status = "done";
     } catch (e) {
       state.status = "error";

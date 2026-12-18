@@ -4,6 +4,15 @@
 <body style="font:14px system-ui;margin:2rem">
 <h1>UI harness eval</h1>
 <p>Drive from the console: <code>uiEval.start({arms:[{name:"on",constraint:"schema",profile:"full"},{name:"off",constraint:"none"}], set:"base"|"rich"})</code>, then read <code>uiEval.state</code>.</p>
+<p>Vote arms: add <code>samples:5, voteTemperature:0.7</code> to <code>start()</code> (or use the controls below) to also run <code>single@0.7</code> and <code>vote@0.7x5</code>; sample i uses seed+i. Compare via <code>uiEval.state.result.comparisonText</code>.</p>
+<p>
+  <label>N samples <input id="n" type="number" min="1" value="5" style="width:4em"></label>
+  <label>temperature <input id="t" type="number" min="0" max="2" step="0.1" value="0.7" style="width:4em"></label>
+  <button id="go">Run baseline + single + vote</button>
+</p>
 <pre id="s">idle</pre>
 <script src="../web_demo/ui_eval.js"></script>
-<script>setInterval(()=>{const s=uiEval.state;document.getElementById('s').textContent=`${s.status} ${s.done}/${s.total}\n${s.load}\n${s.error??''}`},500)</script>
+<script>
+document.getElementById('go').onclick=()=>uiEval.start({arms:[{name:"base",constraint:"schema",profile:"full"}],set:"base",
+  samples:+document.getElementById('n').value,voteTemperature:+document.getElementById('t').value});
+setInterval(()=>{const s=uiEval.state;document.getElementById('s').textContent=`${s.status} ${s.done}/${s.total}\n${s.load}\n${s.error??''}\n${s.result?.table??''}\n${s.result?.comparisonText??''}`},500)</script>
