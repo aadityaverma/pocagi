@@ -138,9 +138,11 @@ test("2b faster peer joins mid-task, task stays on attempt 1", async ({ browser 
 });
 
 // 3 and 4 pin backlog 1.1 / 1.2 (failover re-offer and stale bids).
-test("3 faster p3 joins late, holder p2 is closed -> reassigned to p3 and completes", async ({ browser }) => {
-  // backlog 1.1/1.2: before the fix the task was offered only to dead p2 and closed `Expired`.
-  const opts = { ...FAST, hold_ms: "20000" };
+test("3 holder dies, p3 joins after the first offer -> reassigned to p3 and completes", async ({ browser }) => {
+  // backlog 1.1: before the fix the new attempt was offered only to the attempt-1
+  // peers (dead p2) and the task closed `Expired`. The holder is closed first, then
+  // p3 opens, so p3 can only be found by re-reading the live peer list.
+  const opts = { ...FAST, hold_ms: "30000" };
   const p1 = await Peer.open(browser, "p1", opts);
   const p2 = await Peer.open(browser, "p2", opts);
   peers = [p1, p2];
@@ -148,10 +150,10 @@ test("3 faster p3 joins late, holder p2 is closed -> reassigned to p3 and comple
   await p1.submit("failover me");
   const a = await p1.waitSnap((s) => s.tree.some((n) => n.assignee), 30_000, "assignment");
   const holder = a.tree.find((n) => n.assignee).assignee;
+  expect(p2.id).toContain(holder);
+  await p2.close();
   const p3 = await Peer.open(browser, "p3", { ...opts, tok_per_s: "300", hold_ms: "0" });
   peers.push(p3);
-  const victim = peers.find((p) => p.id && holder.includes(p.id.slice(0, 4))) || p2;
-  await victim.close();
   const s = await p1.waitSnap((s) => quorum(s), 60_000, "completion on p3");
   expect(s.tree.find((n) => n.assignee).assignee).toContain(p3.id.slice(0, 4));
 });
@@ -211,3 +213,21 @@ test("6 test mode is detected when test=1 is the first URL parameter", async ({ 
   const again = await p2.snap();
   expect(again.peers.some((p) => p.model_ready), "p1 loaded the canned test model").toBe(true);
 });
+
+for (const mode of ["1", "tamper"]) {
+  test(`7 a peer with forged signatures (forge=${mode}) is ignored by the others`, async ({ browser }) => {
+    // backlog 2.6/1.7: with swarm-signed, envelopes whose signature or origin
+    // doesn't verify are dropped and counted; the forger never joins the mesh.
+    const p1 = await Peer.open(browser, "p1", FAST);
+    const p2 = await Peer.open(browser, "p2", FAST);
+    const p3 = await Peer.open(browser, "p3", { ...FAST, forge: mode });
+    peers = [p1, p2, p3];
+    await p1.waitSnap((s) => peerCount(s) >= 1, 45_000, "honest peer discovery");
+    const s = await p1.waitSnap((s) => (s.dropped_forged || 0) > 0, 30_000, "forged envelopes dropped");
+    expect(s.signed_required, "build enforces signatures").toBe(true);
+    await sleep(3_000);
+    const after = await p1.snap();
+    expect(after.peers.map((p) => p.id), "forger is not a known peer").not.toContain(p3.id);
+    expect(after.peers.map((p) => p.id)).toContain(p2.id);
+  });
+}

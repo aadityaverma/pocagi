@@ -16,6 +16,9 @@ module.exports = defineConfig({
   timeout: 120_000,
   reporter: "list",
   use: {
+    // E2E_CHANNEL=chrome uses the installed Google Chrome instead of Playwright's
+    // downloaded Chromium (useful when ~/Library/Caches/ms-playwright is empty).
+    channel: process.env.E2E_CHANNEL || undefined,
     launchOptions: {
       args: [
         "--disable-background-timer-throttling",
