@@ -186,7 +186,11 @@ test.describe("libp2p transport A over a local relay", () => {
 
   test("streams partial lines over libp2p, then fails over to WebRTC (C) when the relay dies", async ({ browser }) => {
     test.setTimeout(300_000);
-    const params = { plan_first: "0", hub: DEAD_HUB, relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws`, signal: "nostr" };
+    // tok_per_s=6: a realistic generation speed. rust-libp2p floodsub opens one substream
+    // per message, so frames sent within the same millisecond can arrive in any order; with
+    // the default (instant) stub the Result overtakes every Token and the root rightly
+    // ignores late tokens. Spaced tokens, as a real model produces, stream live.
+    const params = { plan_first: "0", hub: DEAD_HUB, relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws`, signal: "nostr", tok_per_s: "6" };
     const p1 = await Peer.open(browser, "p1", params);
     const p2 = await Peer.open(browser, "p2", params);
     peers = [p1, p2];
@@ -197,6 +201,12 @@ test.describe("libp2p transport A over a local relay", () => {
     relay.kill(); // failover: A goes Down, the chain escalates to C
     for (const p of peers) await p.waitSnap((s) => /webrtc/.test(s.status) && s.peers.length >= 1, 120_000, "failover to C");
     await p1.submit("after failover");
-    await p1.waitSnap((s) => log(s).filter((t) => /closed: Quorum/.test(t)).length >= 2, 90_000, "second task closed over C");
+    try {
+      await p1.waitSnap((s) => log(s).filter((t) => /closed: Quorum/.test(t)).length >= 2, 90_000, "second task closed over C");
+    } catch (e) {
+      const q = await p2.snap();
+      console.log("[P2DBG]", JSON.stringify({status: q.status, peers: q.peers, in_flight: q.in_flight, opened: q.opened, sealed: q.sealed, undec: q.dropped_undecryptable, forged: q.dropped_forged, unsigned: q.dropped_unsigned, declines: q.declines, tree: q.tree}));
+      throw e;
+    }
   });
 });
