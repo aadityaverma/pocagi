@@ -1,0 +1,569 @@
+// The documents worker (lane H). Owns the IndexedDB store, the parsers, the formula graph cache and the search
+// index. `createDocsWorker(deps)` holds all the logic and is driven directly by the Node tests; the bottom of the
+// file wires it to `self.onmessage` when this module runs as a Worker.
+//
+// Pipeline per file: queued -> parsing -> (ocr) -> indexing -> embedding -> ready, or error.
+//   - Files go through parse/OCR/index one at a time; embedding runs on its own queue in the background, so a
+//     file is searchable (BM25) from the end of `indexing` and the next file can start parsing meanwhile.
+//   - Every parser, the formula engine, the query engine and transformers.js are imported on first use.
+//
+// Messages (worker side): in {id, method, args:[...]}, out {id, ok:true, result} | {id, ok:false, error}.
+// Methods mirror api.js but take and return plain objects; client.js does the JSON.
+import { MODEL_VERSION, ParseError, contentId, colLetters, parseA1 } from "./model/types.js";
+import { openStore } from "./store/index.js";
+import { sniff } from "./ingest/sniff.js";
+import { unitsFor, unitsSignature } from "./search/chunk.js";
+import { SearchIndex } from "./search/hybrid.js";
+import { packVectors } from "./search/embed.js";
+
+export const PREVIEW_MAX_ROWS = 200;
+export const PREVIEW_MAX_COLS = 30;
+const DOC_PREVIEW_BLOCKS = 100; // blocks per "page" of a document that has no real pages (docx, text)
+
+const IS_NODE = typeof process !== "undefined" && !!process.versions?.node;
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+const defaultParsers = {
+  xlsx: (b, n) => import("./ingest/xlsx.js").then((m) => m.parseWorkbook(b, n)),
+  docx: (b, n) => import("./ingest/docx.js").then((m) => m.parseDocx(b, n)),
+  pdf: (b, n) => import("./ingest/pdf.js").then((m) => m.parsePdf(b, n)),
+  text: (b, n) => import("./ingest/text.js").then((m) => m.parseText(b, n)),
+};
+
+/** OCR through the module worker `ocr_worker.js` next to this one; it is started per job and terminated after. */
+export function createOcrClient({ makeWorker }) {
+  let current = null;
+  const run = (msg, onProgress, transfer) => new Promise((resolve, reject) => {
+    const w = makeWorker();
+    const id = Math.random().toString(36).slice(2);
+    current = { w, reject };
+    const done = () => { try { w.terminate(); } catch {} if (current && current.w === w) current = null; };
+    w.onmessage = (e) => {
+      const m = e.data;
+      if (m.id !== id) return;
+      if (m.type === "progress") onProgress?.(m);
+      else if (m.type === "result") { done(); resolve(m); }
+      else if (m.type === "error") { done(); reject(Object.assign(new Error(m.message), { cancelled: !!m.cancelled })); }
+    };
+    w.onerror = (e) => { done(); reject(new Error(e?.message || "OCR worker failed")); };
+    w.postMessage({ ...msg, id }, transfer);
+  });
+  return {
+    async pdf(bytes, pages, { onProgress } = {}) {
+      const copy = bytes.slice(); // the OCR worker takes its own copy; ours is still needed for the store
+      const r = await run({ type: "ocr_pdf", bytes: copy, pages }, onProgress, [copy.buffer]);
+      return { blocks: r.blocks, issues: r.issues || [] };
+    },
+    async image(bytes, name, { onProgress } = {}) {
+      const copy = bytes.slice();
+      const r = await run({ type: "ocr_image", bytes: copy, name }, onProgress, [copy.buffer]);
+      return r.parsed;
+    },
+    cancel() {
+      if (!current) return;
+      const { w, reject } = current;
+      current = null;
+      try { w.terminate(); } catch {}
+      reject(Object.assign(new Error("OCR cancelled"), { cancelled: true }));
+    },
+  };
+}
+
+/** Insert OCR blocks into a PDF's blocks in page order; returns a new ParsedFile. */
+export function mergeOcr(parsed, ocrBlocks, ocrIssues = []) {
+  const blocks = [...parsed.doc.blocks, ...ocrBlocks];
+  const order = new Map(blocks.map((b, i) => [b, i]));
+  blocks.sort((a, b) => ((a.prov.page ?? 0) - (b.prov.page ?? 0)) || order.get(a) - order.get(b));
+  const read = new Set(ocrBlocks.map((b) => b.prov.page));
+  const remaining = (parsed.doc.pagesWithoutText || []).filter((p) => !read.has(p));
+  const issues = [...parsed.issues, ...ocrIssues];
+  if (read.size) issues.push({ level: "info", message: `${read.size} scanned page${read.size === 1 ? "" : "s"} read with OCR.` });
+  return { ...parsed, doc: { ...parsed.doc, blocks, pagesWithoutText: remaining }, issues };
+}
+
+function countIssues(issues) {
+  const c = { info: 0, warning: 0, error: 0 };
+  for (const i of issues) if (i.level in c) c[i.level]++;
+  return c;
+}
+
+function summarize(parsed) {
+  const out = {};
+  if (parsed.workbook) {
+    let tables = 0, formulas = 0;
+    for (const s of parsed.workbook.sheets) {
+      tables += s.tables.length;
+      for (const c of s.cells) if (c.f) formulas++;
+    }
+    out.workbook = { sheets: parsed.workbook.sheets.length, tables, formulas, matchRate: null };
+  }
+  if (parsed.doc) {
+    const ocrPages = new Set(parsed.doc.blocks.filter((b) => b.prov.source === "ocr").map((b) => b.prov.page ?? 1));
+    out.document = { ...(parsed.doc.pages ? { pages: parsed.doc.pages } : {}), blocks: parsed.doc.blocks.length, ...(ocrPages.size ? { ocrPages: ocrPages.size } : {}) };
+  }
+  return out;
+}
+
+const fileError = (e) => (e instanceof ParseError || e?.name === "StoreError" ? e.message : `This file could not be read: ${e && e.message ? e.message : e}`);
+
+/**
+ * @param {object} [deps] all optional; defaults are for the browser worker (Node tests inject fakes)
+ * @param {Function} [deps.openStore]    () => Promise<store>
+ * @param {object}   [deps.parsers]      {xlsx, docx, pdf, text}: (bytes, name) => Promise<ParsedFile>
+ * @param {object}   [deps.ocr]          {pdf(bytes, pages, {onProgress}) -> {blocks, issues}, image(bytes, name, {onProgress}) -> ParsedFile, cancel()}
+ * @param {object|null} [deps.embedder]  see search/embed.js; null disables semantic search
+ * @param {Function} [deps.loadQuery]    () => Promise<{resolve, run, cardsFor}> (lane G)
+ * @param {Function} [deps.loadFormula]  () => Promise<{buildGraph, matchReport}> (lane D)
+ */
+export function createDocsWorker(deps = {}) {
+  const parsers = { ...defaultParsers, ...(deps.parsers || {}) };
+  const embedder = deps.embedder ?? null;
+  const ocr = deps.ocr || null;
+  const loadQuery = deps.loadQuery || (() => import("./query/index.js"));
+  const loadFormula = deps.loadFormula || (() => import("./formula/index.js"));
+  const index = new SearchIndex({ embedder, queryTimeoutMs: deps.queryTimeoutMs });
+
+  /** id -> {status, bytes, parsed, units, job:{cancelled}, isNew, addedAt} */
+  const files = new Map();
+  const graphs = new Map();
+  let store = null;
+  let initP = null;
+  let pipeline = Promise.resolve();
+  let embedChain = Promise.resolve();
+  let queryMod = null;
+  let order = 0;
+
+  const getQuery = async () => (queryMod ||= await loadQuery());
+
+  function newStatus(id, name, kind, size, flags) {
+    return {
+      id, name, kind, size, stage: "queued", progress: 0,
+      issues: { info: 0, warning: 0, error: 0 }, issueList: [],
+      flags: { enabled: true, shareAnswers: false, shareName: false, ...flags },
+      semantic: false,
+    };
+  }
+  function setStage(e, stage, progress = 0, detail) {
+    const s = e.status;
+    s.stage = stage;
+    s.progress = progress;
+    if (detail === undefined) delete s.detail; else s.detail = detail;
+  }
+  function setIssues(e, issues) {
+    e.status.issues = countIssues(issues);
+    e.status.issueList = issues.slice(0, 20);
+  }
+  const timing = (e) => (e.status.timing ||= {});
+
+  async function init() {
+    initP ||= (async () => {
+      store = await (deps.openStore ? deps.openStore() : openStore());
+      for (const meta of await store.list()) {
+        if (files.has(meta.id)) continue;
+        const e = { status: newStatus(meta.id, meta.name, meta.kind, meta.size, { enabled: !!meta.enabled, shareAnswers: !!meta.shareAnswers, shareName: !!meta.shareName }), parsed: null, bytes: null, job: { cancelled: false }, isNew: false, addedAt: ++order };
+        files.set(meta.id, e);
+        if (meta.version < MODEL_VERSION && meta.hasOriginal) {
+          e.bytes = await store.getOriginal(meta.id);
+          if (e.bytes) { enqueue(e); continue; }
+        }
+        const parsed = await store.get(meta.id);
+        if (!parsed) { files.delete(meta.id); continue; }
+        await indexFile(e, parsed, { persist: false });
+        queueEmbedding(e);
+      }
+    })();
+    return initP;
+  }
+
+  const enqueue = (e) => {
+    pipeline = pipeline.then(() => runPipeline(e)).catch(() => {});
+  };
+
+  async function runPipeline(e) {
+    const { status } = e;
+    if (e.job.cancelled) return;
+    try {
+      const name = status.name;
+      const bytes = e.bytes;
+      const kindInfo = sniff(bytes, name);
+      if (!kindInfo.parser) throw new ParseError("This file type is not supported. Add Excel, CSV, Word, PDF, image or text files.", "unsupported");
+      let parsed;
+      let t0 = now();
+      if (kindInfo.parser === "image") {
+        if (!ocr) throw new ParseError("Reading images needs OCR, which is not available here.", "unsupported");
+        setStage(e, "ocr", 0, "OCR starting");
+        parsed = await ocr.image(bytes, name, { onProgress: (p) => setStage(e, "ocr", p.fraction ?? 0, "OCR page 1 of 1") });
+        timing(e).ocrMs = Math.round(now() - t0);
+      } else {
+        setStage(e, "parsing", 0, "Reading file");
+        parsed = await parsers[kindInfo.parser](bytes, name);
+        timing(e).parseMs = Math.round(now() - t0);
+        status.kind = parsed.kind;
+        const pages = parsed.kind === "pdf" ? parsed.doc?.pagesWithoutText || [] : [];
+        if (pages.length && ocr) {
+          if (e.job.cancelled) return;
+          t0 = now();
+          setStage(e, "ocr", 0, `OCR page 1 of ${pages.length}`);
+          try {
+            const r = await ocr.pdf(bytes, pages, {
+              onProgress: (p) => {
+                const total = p.pages || pages.length;
+                setStage(e, "ocr", p.fraction ?? 0, `OCR page ${Math.min(total, Math.floor((p.fraction ?? 0) * total) + 1)} of ${total}`);
+              },
+            });
+            parsed = mergeOcr(parsed, r.blocks, r.issues);
+          } catch (err) {
+            if (e.job.cancelled || err.cancelled) return;
+            parsed = { ...parsed, issues: [...parsed.issues, { level: "warning", message: `${pages.length} scanned page${pages.length === 1 ? "" : "s"} could not be read: ${err.message}` }] };
+          }
+          timing(e).ocrMs = Math.round(now() - t0);
+        } else if (pages.length) {
+          parsed = { ...parsed, issues: [...parsed.issues, { level: "warning", message: `${pages.length} page${pages.length === 1 ? "" : "s"} have no text and OCR is not available.` }] };
+        }
+      }
+      if (e.job.cancelled) return;
+      parsed = { ...parsed, id: status.id };
+      await indexFile(e, parsed, { persist: true });
+      if (e.job.cancelled) return;
+      queueEmbedding(e);
+    } catch (err) {
+      if (e.job.cancelled || err.cancelled) return;
+      setStage(e, "error", 0, undefined);
+      const issue = { level: "error", message: fileError(err) };
+      setIssues(e, [issue]);
+      e.bytes = null;
+    }
+  }
+
+  async function indexFile(e, parsed, { persist }) {
+    const { status } = e;
+    setStage(e, "indexing", 0, "Building search index");
+    const t0 = now();
+    if (persist) {
+      await store.put(parsed, e.bytes);
+      await store.setFlags(parsed.id, status.flags);
+    }
+    let cards = [];
+    if (parsed.workbook) {
+      try { cards = ((await getQuery()).cardsFor(parsed) || []).map((c) => ({ file: parsed.id, name: parsed.name, ...c })); } catch { cards = []; }
+    }
+    const units = unitsFor(parsed, cards);
+    index.setUnits(parsed.id, units);
+    e.parsed = parsed;
+    e.units = units;
+    e.bytes = null; // the original lives in the store now
+    status.kind = parsed.kind;
+    Object.assign(status, summarize(parsed));
+    setIssues(e, parsed.issues);
+    if (status.workbook && status.workbook.formulas > 0) {
+      try {
+        const f = await loadFormula();
+        const g = f.buildGraph(parsed.workbook);
+        graphs.set(parsed.id, g);
+        status.workbook.matchRate = f.matchReport(g).matchRate;
+      } catch (err) {
+        setIssues(e, [...parsed.issues, { level: "warning", message: `Formulas could not be recalculated: ${err.message}` }]);
+      }
+    }
+    timing(e).indexMs = Math.round(now() - t0);
+    timing(e).units = units.length;
+    if (!embedder || !units.length) setStage(e, "ready", 1);
+  }
+
+  function queueEmbedding(e) {
+    if (!embedder || !e.parsed || !e.units.length || e.job.cancelled) return;
+    setStage(e, "embedding", 0, "waiting to build semantic search");
+    embedChain = embedChain.then(() => embedFile(e)).catch(() => {});
+  }
+
+  async function embedFile(e) {
+    const { status } = e;
+    if (e.job.cancelled || !files.has(status.id) || files.get(status.id) !== e) return;
+    const units = e.units;
+    const sig = unitsSignature(units);
+    try {
+      const prev = await store.getVectors(status.id);
+      if (prev && prev.model === embedder.model && prev.sig === sig && index.setVectors(status.id, prev)) {
+        status.semantic = true;
+        setStage(e, "ready", 1);
+        return;
+      }
+      setStage(e, "embedding", 0, embedder.loaded ? `embedding 0/${units.length}` : "loading the search model");
+      const t0 = now();
+      const tl = now();
+      await embedder.load();
+      timing(e).embedLoadMs = Math.round(now() - tl);
+      const vecs = [];
+      const step = embedder.batch || 16;
+      for (let i = 0; i < units.length; i += step) {
+        if (e.job.cancelled) return;
+        const part = await embedder.embed(units.slice(i, i + step).map((u) => u.search));
+        vecs.push(...part);
+        setStage(e, "embedding", vecs.length / units.length, `embedding ${vecs.length}/${units.length}`);
+        await tick();
+      }
+      if (e.job.cancelled) return;
+      const rec = packVectors(vecs, { model: embedder.model, keys: units.map((u) => u.key), sig });
+      await store.putVectors(status.id, rec);
+      if (e.job.cancelled) { await store.remove(status.id).catch(() => {}); return; }
+      index.setVectors(status.id, rec);
+      status.semantic = true;
+      timing(e).embedMs = Math.round(now() - t0);
+      timing(e).embedUnits = units.length;
+      setStage(e, "ready", 1);
+    } catch (err) {
+      if (e.job.cancelled) return;
+      setIssues(e, [...(e.parsed?.issues || []), { level: "info", message: `Semantic search is unavailable for this file (${err.message}); keyword search still works.` }]);
+      setStage(e, "ready", 1);
+    }
+  }
+
+  const eligible = (ids) => {
+    const want = ids && ids.length ? new Set(ids) : null;
+    return [...files.values()].filter((e) => e.parsed && e.status.flags.enabled && e.status.stage !== "error" && (!want || want.has(e.status.id)));
+  };
+
+  // ---- preview -------------------------------------------------------------------------------------------
+
+  const cellMaps = new WeakMap();
+  function cellMap(sheet) {
+    let m = cellMaps.get(sheet);
+    if (!m) cellMaps.set(sheet, (m = new Map(sheet.cells.map((c) => [c.a, c]))));
+    return m;
+  }
+
+  function previewGrid(parsed, { sheet: sheetName, range }) {
+    const sheets = parsed.workbook.sheets;
+    const sheet = sheets.find((s) => s.name === sheetName) || sheets[0];
+    if (!sheet) return { kind: "grid", sheets: [], grid: [] };
+    const used = (range || sheet.range || "A1:A1").replace(/\$/g, "");
+    const [from, to = from] = used.split(":");
+    const a = parseA1(from) || { col: 1, row: 1 };
+    const b = parseA1(to) || a;
+    const r0 = Math.min(a.row, b.row), c0 = Math.min(a.col, b.col);
+    const r1 = Math.min(Math.max(a.row, b.row), r0 + PREVIEW_MAX_ROWS - 1);
+    const c1 = Math.min(Math.max(a.col, b.col), c0 + PREVIEW_MAX_COLS - 1);
+    const cells = cellMap(sheet);
+    const grid = [];
+    for (let r = r0; r <= r1; r++) {
+      const row = [];
+      for (let c = c0; c <= c1; c++) {
+        const addr = colLetters(c) + r;
+        const cell = cells.get(addr);
+        if (!cell) { row.push({ a: addr, v: null, t: "empty" }); continue; }
+        const o = { a: addr, v: cell.v, t: cell.t };
+        if (cell.w != null) o.w = cell.w;
+        if (cell.f) o.f = cell.f;
+        row.push(o);
+      }
+      grid.push(row);
+    }
+    return { kind: "grid", sheet: sheet.name, range: `${colLetters(c0)}${r0}:${colLetters(c1)}${r1}`, sheets: sheets.map((s) => s.name), grid };
+  }
+
+  function previewText(parsed, { page }) {
+    const blocks = parsed.doc.blocks;
+    const real = parsed.doc.pages || (parsed.kind === "image" ? 1 : 0);
+    let pick, pages, n;
+    if (real) {
+      pages = real;
+      n = Math.min(Math.max(1, page || 1), pages);
+      pick = blocks.filter((b) => (b.prov.page ?? 1) === n);
+    } else {
+      pages = Math.max(1, Math.ceil(blocks.length / DOC_PREVIEW_BLOCKS));
+      n = Math.min(Math.max(1, page || 1), pages);
+      pick = blocks.slice((n - 1) * DOC_PREVIEW_BLOCKS, n * DOC_PREVIEW_BLOCKS);
+    }
+    return {
+      kind: "text", page: n, pages,
+      blocks: pick.map((b) => ({
+        id: b.id, kind: b.kind, text: b.text,
+        ...(b.prov.headings && b.prov.headings.length ? { source: b.prov.headings.join(" > ") } : {}),
+        ...(typeof b.prov.confidence === "number" ? { confidence: b.prov.confidence } : {}),
+      })),
+    };
+  }
+
+  // ---- API -------------------------------------------------------------------------------------------
+
+  const api = {
+    async ready() {
+      await init();
+      return true;
+    },
+
+    async add(name, bytes) {
+      await init();
+      const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      const id = await contentId(u8);
+      const prev = files.get(id);
+      if (prev && prev.status.stage !== "error") return id;
+      const info = sniff(u8, name);
+      const kind = info.kind || (/\.(csv|tsv)$/i.test(name) ? "csv" : "text");
+      const e = { status: newStatus(id, String(name), kind, u8.length), parsed: null, units: null, bytes: u8, job: { cancelled: false }, isNew: true, addedAt: ++order };
+      if (prev) prev.job.cancelled = true;
+      files.set(id, e);
+      enqueue(e);
+      return id;
+    },
+
+    async list() {
+      await init();
+      return [...files.values()].sort((a, b) => a.addedAt - b.addedAt).map((e) => structuredClone(e.status));
+    },
+
+    async remove(id) {
+      await init();
+      const e = files.get(id);
+      if (e) {
+        e.job.cancelled = true;
+        if (e.status.stage === "ocr") ocr?.cancel();
+        files.delete(id);
+      }
+      index.removeFile(id);
+      graphs.delete(id);
+      await store.remove(id);
+      return "";
+    },
+
+    async setFlags(id, flags) {
+      await init();
+      const e = files.get(id);
+      if (!e) throw new Error(`No file with id ${id}`);
+      for (const k of ["enabled", "shareAnswers", "shareName"]) if (flags && k in flags) e.status.flags[k] = !!flags[k];
+      if (e.parsed) return store.setFlags(id, e.status.flags);
+      return { ...e.status.flags }; // not stored yet; saved with the file
+    },
+
+    async preview({ id, sheet, range, page } = {}) {
+      await init();
+      const e = files.get(id);
+      if (!e || !e.parsed) throw new Error("This file is not ready yet.");
+      return e.parsed.workbook ? previewGrid(e.parsed, { sheet, range }) : previewText(e.parsed, { page });
+    },
+
+    async cards({ files: ids } = {}) {
+      await init();
+      const out = [];
+      const q = await getQuery();
+      for (const e of eligible(ids)) {
+        if (!e.parsed.workbook) continue;
+        try { out.push(...q.cardsFor(e.parsed).map((c) => ({ file: e.status.id, name: e.status.name, ...c }))); } catch {}
+      }
+      return out;
+    },
+
+    async search({ q, files: ids, k } = {}) {
+      await init();
+      if (typeof q !== "string" || !q.trim()) return { passages: [], cards: [], semantic: false };
+      const el = eligible(ids).map((e) => e.status.id);
+      if (!el.length) return { passages: [], cards: [], semantic: false };
+      return index.search(q, { files: el, k: k ?? 6 });
+    },
+
+    async resolve({ q, files: ids } = {}) {
+      await init();
+      const parsed = eligible(ids).map((e) => e.parsed);
+      return (await getQuery()).resolve(parsed, q);
+    },
+
+    async run(query) {
+      await init();
+      if (query.kind === "search") {
+        const r = await api.search({ q: query.q, files: query.files });
+        const sources = r.passages.map((p) => ({
+          file: p.file, name: p.name, block: p.block,
+          ...(p.prov.page != null ? { page: p.prov.page } : {}),
+          ...(p.prov.headings && p.prov.headings.length ? { section: p.prov.headings.join(" > ") } : {}),
+        }));
+        const notes = [];
+        if (r.passages.some((p) => p.prov.source === "ocr" && (p.prov.confidence ?? 100) < 60)) notes.push("Some text came from scanned pages with low OCR confidence.");
+        return { kind: "search", columns: [], rows: [], totalRows: r.passages.length, sources, passages: r.passages, notes };
+      }
+      const el = eligible(query.file ? [query.file] : null);
+      if (query.file && !el.length) {
+        return { kind: query.kind, columns: [], rows: [], totalRows: 0, sources: [], notes: [], error: "That file is not ready or is switched off." };
+      }
+      return (await getQuery()).run(eligible().map((e) => e.parsed), query, { graph: (id) => graphs.get(id) });
+    },
+
+    /** Test and diagnostics helper: resolves when no file is parsing or embedding any more. */
+    async idle() {
+      await init();
+      for (;;) {
+        const p = pipeline, c = embedChain;
+        await Promise.all([p, c]);
+        if (p === pipeline && c === embedChain) return;
+      }
+    },
+
+    /** Progress of the embedding model download, forwarded by the host (see browser wiring below). */
+    modelProgress(r) {
+      if (r && r.status === "progress") {
+        for (const e of files.values()) {
+          if (e.status.stage === "embedding" && !embedder?.loaded) e.status.detail = `downloading the search model (${Math.round(r.progress || 0)}%)`;
+        }
+      }
+    },
+  };
+  return api;
+}
+
+// ---- message handling -----------------------------------------------------------------------------
+
+const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run"]);
+
+/** Handle one {id, method, args} message; `post` receives the reply. */
+export async function handle(core, msg, post) {
+  const { id, method, args = [] } = msg || {};
+  try {
+    if (!METHODS.has(method)) throw new Error(`Unknown method ${method}`);
+    post({ id, ok: true, result: await core[method](...args) });
+  } catch (e) {
+    post({ id, ok: false, error: e && e.message ? e.message : String(e) });
+  }
+}
+
+// ---- browser wiring (runs only inside a Worker) ---------------------------------------------------
+
+const IS_WORKER = !IS_NODE && typeof self !== "undefined" && typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
+
+if (IS_WORKER) {
+  let core = null;
+  const here = self.location.href;
+  const cfg = {};
+  const pdfWorker = new URL("pdf.worker.min.mjs" + self.location.search, here).href;
+  let pdfjsP = null;
+  const browserPdfjs = () => (pdfjsP ||= import("pdfjs-dist/build/pdf.mjs").then((lib) => {
+    lib.GlobalWorkerOptions.workerSrc = pdfWorker;
+    return lib;
+  }));
+  const makeCore = async (config) => {
+    const { createTransformersEmbedder } = await import("./search/embed.js");
+    const embedder = config.embed === false ? null : createTransformersEmbedder({
+      wasmPaths: new URL("../", here).href, // web_demo/: build.sh copies ort-wasm-simd-threaded.* there
+      onProgress: (r) => core?.modelProgress(r),
+      ...(config.embed || {}),
+    });
+    return createDocsWorker({
+      embedder,
+      parsers: {
+        pdf: async (b, n) => (await import("./ingest/pdf.js")).parsePdf(b, n, { pdfjs: await browserPdfjs() }),
+      },
+      ocr: createOcrClient({ makeWorker: () => new Worker(new URL("ocr_worker.js" + self.location.search, here), { type: "module" }) }),
+    });
+  };
+  let starting = null;
+  self.onmessage = async (e) => {
+    const m = e.data;
+    if (m && m.method === "configure") {
+      Object.assign(cfg, m.args[0] || {});
+      self.postMessage({ id: m.id, ok: true, result: true });
+      return;
+    }
+    starting ||= makeCore(cfg).then((c) => (core = c));
+    await starting;
+    handle(core, m, (r) => self.postMessage(r));
+  };
+}
