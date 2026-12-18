@@ -62,7 +62,7 @@ pushd "$EGUI_DIR" > /dev/null
 # `swarm-leases` is the Stage 1 build: roots offer, grant leases and reassign
 # expired attempts. Unit builds stay default-off so the legacy claim path can be
 # compared; this is the build that ships the mesh path.
-cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features glow,persistence,swarm-leases,swarm-signed
+cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features glow,persistence,swarm-leases,swarm-signed,swarm-sealed
 popd > /dev/null
 
 echo "=== Copying index.html (stamping the build version) ==="
