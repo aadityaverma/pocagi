@@ -19,9 +19,11 @@ export const MODEL_VERSION = 1;
  *   The value Excel saved (the cached value for formula cells). Dates are
  *   stored as Excel serial numbers (t "date", v number); errors as their text
  *   ("#DIV/0!", t "error").
- * @property {string} [f]      Formula without the leading "=", e.g. "SUM(B2:B9)".
+ * @property {string} [f]      Formula without the leading "=", e.g. "SUM(B2:B9)". Formula cells always
+ *                             carry their cached value, even an empty string (t "string", v "").
  * @property {string} [z]      Number format, e.g. "0.00%", "dd/mm/yyyy".
  * @property {string} [w]      Formatted text as Excel showed it, when known.
+ * @property {boolean} [arr]   Part of a legacy array (CSE) formula; the engine treats it as unsupported.
  *
  * @typedef {Object} Column
  * @property {string} name     Header text, trimmed; merged headers joined with " / ".
