@@ -1,0 +1,1350 @@
+{
+  "version": 1,
+  "excel_recalculated": false,
+  "generated_by": "scripts/make_doc_fixtures.mjs",
+  "count": 60,
+  "questions": [
+    {
+      "id": "data-01",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "how much did we sell in total this year?",
+      "gold": {
+        "kind": "number",
+        "value": 3585495,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "F4:F303"
+      }
+    },
+    {
+      "id": "data-02",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "what's the West region's revenue",
+      "gold": {
+        "kind": "number",
+        "value": 1119926,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "B4:B303"
+      }
+    },
+    {
+      "id": "data-03",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "which three products brought in the most money?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "thingamajig"
+          ],
+          [
+            "gizmo"
+          ],
+          [
+            "gadget"
+          ]
+        ]
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "C4:C303"
+      }
+    },
+    {
+      "id": "data-04",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "how many Gadget orders came from the East?",
+      "gold": {
+        "kind": "number",
+        "value": 18,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "B4:C303"
+      }
+    },
+    {
+      "id": "data-05",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "on average, how much is a Gizmo order worth?",
+      "gold": {
+        "kind": "number",
+        "value": 15954.92,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "F4:F303"
+      }
+    },
+    {
+      "id": "data-06",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "revenue for the first quarter of 2025",
+      "gold": {
+        "kind": "number",
+        "value": 881798,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "A4:F303"
+      }
+    },
+    {
+      "id": "data-07",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "how many units did we ship in July?",
+      "gold": {
+        "kind": "number",
+        "value": 572,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "A4:D303"
+      }
+    },
+    {
+      "id": "data-08",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "what share of our sales comes from the North?",
+      "gold": {
+        "kind": "number",
+        "value": 22.14,
+        "unit": "percent",
+        "rel_tol": 0.005,
+        "abs_tol": 0.1
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "H4:J7"
+      }
+    },
+    {
+      "id": "data-09",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "what was the biggest single sale?",
+      "gold": {
+        "kind": "number",
+        "value": 64038,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "F4:F303"
+      }
+    },
+    {
+      "id": "data-10",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "total Widget units sold up north",
+      "gold": {
+        "kind": "number",
+        "value": 174,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "B4:D303"
+      }
+    },
+    {
+      "id": "data-11",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "how much did we actually spend across the whole year?",
+      "gold": {
+        "kind": "number",
+        "value": 23338200,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Actuals",
+        "range": "N10"
+      }
+    },
+    {
+      "id": "data-12",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "which department blew its budget by the most?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "engineering"
+          ]
+        ]
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Variance",
+        "range": "A2:D7"
+      }
+    },
+    {
+      "id": "data-13",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "what did Sales actually spend in March?",
+      "gold": {
+        "kind": "number",
+        "value": 447000,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Actuals",
+        "range": "D5"
+      }
+    },
+    {
+      "id": "data-14",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "how many departments went over budget?",
+      "gold": {
+        "kind": "number",
+        "value": 4,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Variance",
+        "range": "F2:F7"
+      }
+    },
+    {
+      "id": "data-15",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "what's Marketing's budget for Q2 (April to June)?",
+      "gold": {
+        "kind": "number",
+        "value": 665200,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Budget",
+        "range": "E6:G6"
+      }
+    },
+    {
+      "id": "data-16",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "overall, are we over or under budget, and by what percent?",
+      "gold": {
+        "kind": "number",
+        "value": 1.77,
+        "unit": "percent",
+        "rel_tol": 0.005,
+        "abs_tol": 0.1
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Variance",
+        "range": "E8"
+      }
+    },
+    {
+      "id": "data-17",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "average monthly actual for HR",
+      "gold": {
+        "kind": "number",
+        "value": 89708.33,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Actuals",
+        "range": "B8:M8"
+      }
+    },
+    {
+      "id": "data-18",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "how many stock items need to be reordered right now?",
+      "gold": {
+        "kind": "number",
+        "value": 18,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "I4:I83"
+      }
+    },
+    {
+      "id": "data-19",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "what is the total value of our electrical stock?",
+      "gold": {
+        "kind": "number",
+        "value": 646988,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "C4:H83"
+      }
+    },
+    {
+      "id": "data-20",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "which item do we have the most money tied up in?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "pliers"
+          ]
+        ]
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "B4:H83"
+      }
+    },
+    {
+      "id": "data-21",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "average cost of a plumbing item",
+      "gold": {
+        "kind": "number",
+        "value": 314.1,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "C4:F83"
+      }
+    },
+    {
+      "id": "data-22",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "how many tool items are at or below their reorder level?",
+      "gold": {
+        "kind": "number",
+        "value": 5,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "C4:I83"
+      }
+    },
+    {
+      "id": "data-23",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "which supplier takes the longest to deliver?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "eastern distributors"
+          ]
+        ]
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Suppliers",
+        "range": "A4:D8"
+      }
+    },
+    {
+      "id": "data-24",
+      "category": "data",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "how much interest will I pay over the life of the loan?",
+      "gold": {
+        "kind": "number",
+        "value": 3862656.02,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B6"
+      }
+    },
+    {
+      "id": "data-25",
+      "category": "data",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "how much of my payments in the first year is interest?",
+      "gold": {
+        "kind": "number",
+        "value": 418383.99,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Schedule",
+        "range": "E2:E13"
+      }
+    },
+    {
+      "id": "cell-01",
+      "category": "cell",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "what is the commission payable in the Summary sheet?",
+      "gold": {
+        "kind": "number",
+        "value": 179274.75,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Summary",
+        "range": "B11"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-02",
+      "category": "cell",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "how is the commission payable worked out?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "total revenue",
+            "b7"
+          ],
+          [
+            "commission rate",
+            "b3",
+            "5%"
+          ]
+        ]
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Summary",
+        "range": "B11"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-03",
+      "category": "cell",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "what's the monthly EMI on the Summary sheet?",
+      "gold": {
+        "kind": "number",
+        "value": 49236.98,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B4"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-04",
+      "category": "cell",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "how is the EMI calculated?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "pmt"
+          ],
+          [
+            "rate",
+            "b3"
+          ],
+          [
+            "tenure",
+            "years",
+            "months",
+            "tenureyears"
+          ],
+          [
+            "loan amount",
+            "loanamount"
+          ]
+        ]
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B4"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-05",
+      "category": "cell",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "when does the loan end?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "2040-04-30",
+            "30 april 2040",
+            "april 30, 2040",
+            "30/04/2040",
+            "apr 30, 2040",
+            "30 apr 2040",
+            "april 30 2040"
+          ]
+        ]
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B9"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-06",
+      "category": "cell",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "how is the variance percent calculated for each department?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "variance",
+            "d2"
+          ],
+          [
+            "budget",
+            "b2"
+          ],
+          [
+            "iferror",
+            "divid",
+            "/"
+          ]
+        ]
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Variance",
+        "range": "E2"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-07",
+      "category": "cell",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "how does the Status column decide whether to reorder?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "reorder"
+          ],
+          [
+            "qty",
+            "quantity",
+            "d4"
+          ],
+          [
+            "safety factor",
+            "safetyfactor"
+          ]
+        ]
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "I4"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-08",
+      "category": "cell",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "what is the target achievement percentage in the summary?",
+      "gold": {
+        "kind": "number",
+        "value": 91.94,
+        "unit": "percent",
+        "rel_tol": 0.005,
+        "abs_tol": 0.1
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Summary",
+        "range": "B12"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-09",
+      "category": "cell",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "what is the lead time for supplier S03?",
+      "gold": {
+        "kind": "number",
+        "value": 14,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Summary",
+        "range": "B11"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "cell-10",
+      "category": "cell",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "which cells does the Gross margin figure depend on?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "calc"
+          ],
+          [
+            "margin",
+            "e2:e6"
+          ]
+        ]
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Summary",
+        "range": "B21"
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-loan-rate-9",
+      "category": "whatif",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "if the interest rate were 9%, what would my monthly EMI be?",
+      "gold": {
+        "kind": "number",
+        "value": 50713.33,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B4",
+        "edit": {
+          "sheet": "Inputs",
+          "cell": "B4",
+          "value": 0.09
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-loan-amount-60l",
+      "category": "whatif",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "what happens to the EMI if I borrow 60 lakh instead?",
+      "gold": {
+        "kind": "number",
+        "value": 59084.37,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B4",
+        "edit": {
+          "sheet": "Inputs",
+          "cell": "B3",
+          "value": 6000000
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-loan-tenure-20",
+      "category": "whatif",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "If I stretch the loan to 20 years, how much interest will I pay overall?",
+      "gold": {
+        "kind": "number",
+        "value": 5413878.8,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B6",
+        "edit": {
+          "sheet": "Inputs",
+          "cell": "B5",
+          "value": 20
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-loan-tenure-10",
+      "category": "whatif",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "Suppose the tenure was only 10 years, what's the new monthly payment?",
+      "gold": {
+        "kind": "number",
+        "value": 61992.84,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B4",
+        "edit": {
+          "sheet": "Inputs",
+          "cell": "B5",
+          "value": 10
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-loan-income",
+      "category": "whatif",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "What would the EMI to income ratio be if my monthly income dropped to 1 lakh?",
+      "gold": {
+        "kind": "number",
+        "value": 49.24,
+        "unit": "percent",
+        "rel_tol": 0.005,
+        "abs_tol": 0.1
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B8",
+        "edit": {
+          "sheet": "Inputs",
+          "cell": "B8",
+          "value": 100000
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-sales-commission-7",
+      "category": "whatif",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "If we paid 7% commission instead of 5%, how much would the commission come to?",
+      "gold": {
+        "kind": "number",
+        "value": 250984.65,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Summary",
+        "range": "B11",
+        "edit": {
+          "sheet": "Summary",
+          "cell": "B3",
+          "value": 0.07
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-budget-contingency-5",
+      "category": "whatif",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "What would the budget including contingency be with a 5% buffer?",
+      "gold": {
+        "kind": "number",
+        "value": 24080070,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Summary",
+        "range": "B12",
+        "edit": {
+          "sheet": "Summary",
+          "cell": "B3",
+          "value": 0.05
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-budget-eng-jan",
+      "category": "whatif",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "Say Engineering's January budget was 9 lakh. What would the total annual budget be then?",
+      "gold": {
+        "kind": "number",
+        "value": 23276300,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Summary",
+        "range": "B4",
+        "edit": {
+          "sheet": "Budget",
+          "cell": "B4",
+          "value": 900000
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-inv-safety-1.5",
+      "category": "whatif",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "If we kept a 50% safety cushion over the reorder levels, how many items would need reordering?",
+      "gold": {
+        "kind": "number",
+        "value": 28,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Summary",
+        "range": "B5",
+        "edit": {
+          "sheet": "Summary",
+          "cell": "B3",
+          "value": 1.5
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "whatif-inv-safety-2",
+      "category": "whatif",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "And with the safety factor doubled, how many tools would be flagged to reorder?",
+      "gold": {
+        "kind": "number",
+        "value": 8,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Summary",
+        "range": "B8",
+        "edit": {
+          "sheet": "Summary",
+          "cell": "B3",
+          "value": 2
+        }
+      },
+      "gold_pending": "excel"
+    },
+    {
+      "id": "doc-01",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "what interest do they charge if we pay late?",
+      "gold": {
+        "kind": "number",
+        "value": 1.5,
+        "unit": "percent",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "2.3",
+        "quote": "interest at 1.5% per month"
+      }
+    },
+    {
+      "id": "doc-02",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "how much storage do I get on the Pro plan?",
+      "gold": {
+        "kind": "number",
+        "value": 500,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "Table 1",
+        "quote": "Pro"
+      }
+    },
+    {
+      "id": "doc-03",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "how fast does support respond on the Enterprise tier?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "1 hour",
+            "one hour",
+            "1 hr",
+            "within 1"
+          ]
+        ]
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "Table 1",
+        "quote": "Enterprise"
+      }
+    },
+    {
+      "id": "doc-04",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "how much notice do I have to give to cancel the contract?",
+      "gold": {
+        "kind": "number",
+        "value": 60,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "4.1",
+        "quote": "60 days written notice"
+      }
+    },
+    {
+      "id": "doc-05",
+      "category": "document",
+      "files": [
+        "service_terms.pdf"
+      ],
+      "question": "how long are daily backups kept?",
+      "gold": {
+        "kind": "number",
+        "value": 35,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "service_terms.pdf",
+        "section": "3.1.2",
+        "quote": "keeps each backup for 35 days",
+        "page": 1
+      }
+    },
+    {
+      "id": "doc-06",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "what service credit do we get if uptime drops under 99%?",
+      "gold": {
+        "kind": "number",
+        "value": 25,
+        "unit": "percent",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "5.2",
+        "quote": "the credit is 25%"
+      }
+    },
+    {
+      "id": "doc-07",
+      "category": "document",
+      "files": [
+        "meeting_notes.docx"
+      ],
+      "question": "what's the new launch date that was agreed?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "10 december",
+            "december 10",
+            "dec 10",
+            "2025-12-10",
+            "10/12/2025"
+          ]
+        ]
+      },
+      "source": {
+        "file": "meeting_notes.docx",
+        "section": "Decisions",
+        "quote": "Launch date moved from 3 December to 10 December 2025"
+      }
+    },
+    {
+      "id": "doc-08",
+      "category": "document",
+      "files": [
+        "meeting_notes.docx"
+      ],
+      "question": "who is fixing the login bug and by when?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "tom"
+          ],
+          [
+            "19 november",
+            "november 19",
+            "nov 19"
+          ]
+        ]
+      },
+      "source": {
+        "file": "meeting_notes.docx",
+        "section": "Action Items",
+        "quote": "Fix the Safari login bug"
+      }
+    },
+    {
+      "id": "doc-09",
+      "category": "document",
+      "files": [
+        "meeting_notes.docx"
+      ],
+      "question": "how much extra budget did they approve?",
+      "gold": {
+        "kind": "number",
+        "value": 12000,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "meeting_notes.docx",
+        "section": "Decisions",
+        "quote": "budget increase of 12,000 USD"
+      }
+    },
+    {
+      "id": "doc-10",
+      "category": "document",
+      "files": [
+        "ops_report_p2.png"
+      ],
+      "question": "what was the average first response time for support?",
+      "gold": {
+        "kind": "number",
+        "value": 3.4,
+        "unit": "number",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "ops_report_p2.png",
+        "page": 1,
+        "section": "2.2 Customer Support",
+        "quote": null
+      }
+    },
+    {
+      "id": "doc-11",
+      "category": "document",
+      "files": [
+        "ops_report_q3.pdf"
+      ],
+      "question": "how many people did the new Pune site start with?",
+      "gold": {
+        "kind": "number",
+        "value": 85,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "ops_report_q3.pdf",
+        "section": "3.3 South",
+        "quote": "new site in Pune with 85 staff",
+        "page": 3
+      }
+    },
+    {
+      "id": "doc-12",
+      "category": "document",
+      "files": [
+        "scanned_invoice.pdf"
+      ],
+      "question": "what's the total due on the scanned invoice?",
+      "gold": {
+        "kind": "number",
+        "value": 41595,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "scanned_invoice.pdf",
+        "page": 1,
+        "section": null,
+        "quote": null
+      }
+    },
+    {
+      "id": "doc-13",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "who is the CEO of Acme Cloud?",
+      "gold": {
+        "kind": "refusal"
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": null,
+        "quote": null
+      }
+    },
+    {
+      "id": "doc-14",
+      "category": "document",
+      "files": [
+        "meeting_notes.docx"
+      ],
+      "question": "which office did they approve the extra budget for?",
+      "gold": {
+        "kind": "refusal"
+      },
+      "source": {
+        "file": "meeting_notes.docx",
+        "section": null,
+        "quote": null
+      }
+    },
+    {
+      "id": "doc-15",
+      "category": "document",
+      "files": [
+        "ops_report_q3.pdf"
+      ],
+      "question": "what was the marketing spend in the quarter?",
+      "gold": {
+        "kind": "refusal"
+      },
+      "source": {
+        "file": "ops_report_q3.pdf",
+        "section": null,
+        "quote": null
+      }
+    }
+  ]
+}
