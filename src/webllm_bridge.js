@@ -43,12 +43,27 @@ globalThis.pocagiShardSource = shardSource;
 // loaded on first use, so pages that never join the swarm over transport C pay
 // nothing. `start` must return a usable handle synchronously (the egui side is
 // not async), so calls made before the bundle arrives are queued.
+// `helia` is named in `signal=` (honoured here too, so an older egui build whose
+// parser maps unknown names to `auto` still gets exactly what the URL asks for), or
+// appended when share_model=1 already boots Helia.
+function withHeliaBackend(opts) {
+  if (!opts || !Array.isArray(opts.backends)) return opts;
+  const want = (new URLSearchParams(globalThis.location?.search ?? "").get("signal") ?? "")
+    .toLowerCase()
+    .split(/[\s,+]+/)
+    .filter(Boolean);
+  const known = ["nostr", "torrent", "mqtt", "relay", "helia"];
+  if (want.includes("helia")) {
+    const named = want.filter((t, i) => known.includes(t) && want.indexOf(t) === i);
+    return { ...opts, backends: named };
+  }
+  if (modelShare && !opts.backends.includes("helia")) return { ...opts, backends: [...opts.backends, "helia"] };
+  return opts;
+}
+
 globalThis.pocagiSignal = {
   start(opts) {
-    // share_model=1 boots Helia anyway, so use it for signalling too.
-    if (modelShare && opts && Array.isArray(opts.backends) && !opts.backends.includes("helia")) {
-      opts = { ...opts, backends: [...opts.backends, "helia"] };
-    }
+    opts = withHeliaBackend(opts);
     let real = null;
     let failure = null;
     const queued = [];

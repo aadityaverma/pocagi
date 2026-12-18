@@ -43,6 +43,7 @@ async function build({ boot, only }) {
         config: "replace",
         addresses: { listen: ["/p2p-circuit", "/webrtc"] },
         transports: [circuitRelayTransport(), webRTC(), webSockets()],
+        peerDiscovery: [], // no bootstrap list: the public network is not touched
         connectionEncrypters: [noise()],
         streamMuxers: [yamux()],
         connectionGater: { denyDialMultiaddr: () => false },
@@ -73,6 +74,7 @@ export function getHelia() {
 async function start() {
   const p = params();
   const helia = await build(p);
+  await helia.start(); // Helia 7: createHelia() returns a node that is not started yet
   const fs = unixfs(helia);
   const libp2p = helia.libp2p;
   const ps = libp2p.services.pubsub;
@@ -95,7 +97,7 @@ async function start() {
       }
     }
   });
-  for (const addr of p.boot) libp2p.dial(multiaddr(addr)).catch(() => {});
+  for (const addr of p.boot) libp2p.dial(multiaddr(addr)).catch((e) => console.warn("helia: boot dial failed", addr, String(e?.message ?? e)));
 
   const node = {
     helia,
@@ -124,8 +126,11 @@ async function start() {
       return () => set.delete(fn);
     },
     async dial(addrs, peer) {
-      const signal = AbortSignal.timeout(5_000);
-      for (const a of addrs ?? []) {
+      const signal = AbortSignal.timeout(15_000);
+      // A relayed (circuit) connection is "limited" and bitswap will not use it; a /webrtc
+      // address upgrades to a direct connection, so try those first.
+      const ordered = [...(addrs ?? [])].sort((x, y) => Number(y.includes("/webrtc")) - Number(x.includes("/webrtc")));
+      for (const a of ordered) {
         try {
           await libp2p.dial(multiaddr(a), { signal });
           return;
