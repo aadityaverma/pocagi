@@ -1,0 +1,203 @@
+// Non-hub transports e2e (backlog 1.11 / 2.10): two browsers connect over WebRTC with
+// the hub DISABLED, each signalling backend forced alone via `signal=`.
+//
+// How the hub is disabled: `hub=ws://127.0.0.1:1/swarm` (nothing listens on port 1)
+// makes rung B go Down at once; the chain then tries rung A (libp2p, default relay
+// address is not listening either) and lands on rung C, the WebRTC mesh. So these
+// tests exercise the real escalation B -> A -> C as well. No param is needed to pin C.
+//
+// Public backends (Nostr relays, WebTorrent trackers, MQTT brokers) need internet and
+// are third-party: a failure of one of those specs may be the network, not the code.
+// Run: E2E_CHANNEL=chrome PW_PREFIX=~/pocagi-wt/.pw POCAGI_ROOT=<web_demo> E2E_PORT=8791 \
+//      bash test/e2e/run.sh test/e2e/transports.spec.cjs
+const { test, expect } = require("@playwright/test");
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const PORT = process.env.E2E_PORT || 8787;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const DEAD_HUB = "ws://127.0.0.1:1/swarm";
+const RELAY_PORT = process.env.E2E_RELAY_PORT || "9191";
+const RELAY_BIN =
+  process.env.POCAGI_RELAY_BIN || path.join(__dirname, "..", "..", "relay", "target", "release", "pocagi-relay");
+
+function query(params) {
+  return "?" + new URLSearchParams({ anchor: "swarm", test: "1", ...params }).toString();
+}
+
+class Peer {
+  constructor(name, page, params) {
+    this.name = name;
+    this.page = page;
+    this.params = params;
+    this.console = [];
+  }
+  static async open(browser, name, params = {}, { route } = {}) {
+    const context = await browser.newContext();
+    if (route) await route(context);
+    const page = await context.newPage();
+    const peer = new Peer(name, page, params);
+    peer.context = context;
+    page.on("console", (m) => peer.console.push(m.text()));
+    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${query({ ...params, action: "connect" })}`);
+    await peer.waitSnap((s) => s.has_agent, 60_000);
+    return peer;
+  }
+  async snap() {
+    return this.page.evaluate(() => {
+      const h = location.hash;
+      if (!h.startsWith("#snap=")) return null;
+      const raw = h.slice(6);
+      try { return JSON.parse(raw); } catch { /* maybe encoded */ }
+      try { return JSON.parse(decodeURIComponent(raw)); } catch { return null; }
+    });
+  }
+  async waitSnap(pred, timeout = 30_000, what = "condition") {
+    const end = Date.now() + timeout;
+    let last = null;
+    while (Date.now() < end) {
+      last = await this.snap();
+      if (last && pred(last)) return last;
+      await sleep(250);
+    }
+    const tail = this.console.filter((l) => /signal|trystero|relay|webrtc|nostr|torrent|mqtt/i.test(l)).slice(-8);
+    throw new Error(`${this.name}: timeout waiting for ${what}; last snap: ${JSON.stringify(last)?.slice(0, 1200)}; console: ${JSON.stringify(tail)}`);
+  }
+  async submit(text) {
+    await this.page.evaluate((q) => history.replaceState(null, "", q + location.hash), query({ ...this.params, action: "submit", text }));
+  }
+  /** Backend status of the JS signalling handle (`pocagiSignal.last`, see webllm_bridge.js). */
+  async signalStatus() {
+    return this.page.evaluate(() => globalThis.pocagiSignal?.last?.status?.() ?? null);
+  }
+  async close() { await this.context.close(); }
+}
+
+const log = (s) => (s.sessions[0]?.log || []).map((l) => l.text);
+const quorum = (s) => log(s).some((t) => /closed: Quorum/.test(t)) && s.tree.some((n) => n.state === "closed");
+
+let peers = [];
+test.afterEach(async () => {
+  for (const p of peers) await p.close().catch(() => {});
+  peers = [];
+});
+
+async function connectAndRun(browser, params, label, extra = {}) {
+  const p1 = await Peer.open(browser, "p1", { plan_first: "0", hub: DEAD_HUB, ...params }, extra);
+  const p2 = await Peer.open(browser, "p2", { plan_first: "0", hub: DEAD_HUB, ...params }, extra);
+  peers = [p1, p2];
+  // Discovery needs: hub down -> A down -> C up, signalling backend rendezvous, a WebRTC
+  // connection, and a Hello over it.
+  for (const p of peers) await p.waitSnap((s) => s.peers.length >= 1, 120_000, `${label}: peer discovery over WebRTC`);
+  await p1.submit(`hello over ${label}`);
+  const s = await p1.waitSnap((s) => quorum(s), 90_000, `${label}: task closed Quorum`);
+  expect(s.tree.find((n) => n.assignee), "a peer was assigned the task").toBeTruthy();
+  return [p1, p2];
+}
+
+for (const backend of ["nostr", "torrent", "mqtt"]) {
+  test(`${backend} alone: two peers connect over WebRTC with the hub disabled and complete a task`, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await connectAndRun(browser, { signal: backend }, backend);
+  });
+}
+
+test("auto: all backends run together; a peer reachable over several is still one logical peer", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const [p1, p2] = await connectAndRun(browser, { signal: "auto" }, "auto");
+  // Give the slower backends time to link, then check dedupe.
+  await sleep(15_000);
+  for (const p of [p1, p2]) {
+    const st = await p.signalStatus();
+    expect(st.peers, `${p.name}: one logical peer`).toBe(1);
+    const linked = Object.entries(st.backends).filter(([, b]) => b.links > 0).map(([k]) => k);
+    console.log(`[auto] ${p.name} linked via ${linked.join(",")}`);
+    expect(linked.length, `${p.name}: at least one backend linked`).toBeGreaterThan(0);
+  }
+});
+
+test("model sharing survives on Trystero connections: pocagiModelShare gets one open channel per peer", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const [p1, p2] = await connectAndRun(browser, { signal: "nostr", share_model: "1" }, "nostr+share_model");
+  for (const p of [p1, p2]) {
+    const ch = await p.page.evaluate(() => {
+      const peers = globalThis.pocagiModelShare?.peers;
+      if (!peers) return null;
+      return [...peers.entries()].map(([id, link]) => ({ id, state: link.ch.readyState }));
+    });
+    expect(ch, `${p.name}: pocagiModelShare installed`).not.toBeNull();
+    expect(ch.length, `${p.name}: one share channel for the one logical peer`).toBe(1);
+    expect(ch[0].state).toBe("open");
+  }
+});
+
+test("fallback: primary (Nostr) blocked, redundant backends still connect the peers", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const blockNostr = async (context) => {
+    // WebSockets are not covered by context.route; routeWebSocket (Playwright >= 1.48) is.
+    await context.routeWebSocket(/^wss:\/\/(nos\.lol|relay\.primal\.net|relay\.nostr\.net)\b/, (ws) => Promise.resolve(ws.close()).catch(() => {}));
+  };
+  // Preference order with Nostr first, run together.
+  const [p1, p2] = await connectAndRun(browser, { signal: "nostr,torrent,mqtt" }, "nostr-blocked", { route: blockNostr });
+  for (const p of [p1, p2]) {
+    const st = await p.signalStatus();
+    expect(st.backends.nostr.links, `${p.name}: nothing came over the blocked primary`).toBe(0);
+    const others = st.backends.torrent.links + st.backends.mqtt.links;
+    expect(others, `${p.name}: connected through a redundant backend`).toBeGreaterThan(0);
+  }
+});
+
+// ---- our libp2p relay as a signalling path --------------------------------------------
+
+test.describe("local libp2p relay", () => {
+  let relay = null;
+  test.beforeAll(async () => {
+    if (!fs.existsSync(RELAY_BIN)) return;
+    relay = spawn(RELAY_BIN, [], { env: { ...process.env, RELAY_PORT }, stdio: "ignore" });
+    await sleep(1500);
+  });
+  test.afterAll(() => relay?.kill());
+
+  test("relay alone: signed offer/answer over floodsub connects two peers (hub disabled)", async ({ browser }) => {
+    test.skip(!relay, `relay binary not built at ${RELAY_BIN} (cd relay && cargo build --release)`);
+    test.setTimeout(240_000);
+    await connectAndRun(browser, { signal: "relay", relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws` }, "relay");
+  });
+});
+
+// ---- transport A (libp2p streaming + failover): blocked on swarm_demo.rs -----------------
+// Rung A dials `default_relay_addr()` (page host, :8443, /wss). A local relay speaks plain
+// ws on :9090, so the page needs a `relay=<multiaddr>` test parameter (poll_test_ui in
+// swarm_demo.rs, lane R's file):
+//     if let Some(relay) = query_param(&search, "relay") { self.relay_addr = relay; }
+// next to the existing `hub` override. Until that lands this spec cannot reach the local
+// relay, so it is fixme (it is written against the final param names). Signalling over the
+// same relay already works (see "relay alone" above) because webrtc_mesh.rs reads `relay=`
+// itself.
+test.describe("libp2p transport A over a local relay", () => {
+  let relay = null;
+  test.beforeAll(async () => {
+    if (!fs.existsSync(RELAY_BIN)) return;
+    relay = spawn(RELAY_BIN, [], { env: { ...process.env, RELAY_PORT }, stdio: "ignore" });
+    await sleep(1500);
+  });
+  test.afterAll(() => relay?.kill());
+
+  test("streams partial lines over libp2p, then fails over to WebRTC (C) when the relay dies", async ({ browser }) => {
+    test.fixme(true, "needs `relay=` in swarm_demo.rs poll_test_ui (see comment above)");
+    test.setTimeout(300_000);
+    const params = { plan_first: "0", hub: DEAD_HUB, relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws`, signal: "nostr" };
+    const p1 = await Peer.open(browser, "p1", params);
+    const p2 = await Peer.open(browser, "p2", params);
+    peers = [p1, p2];
+    for (const p of peers) await p.waitSnap((s) => s.peers.length >= 1 && /libp2p/.test(s.status), 60_000, "A up");
+    await p1.submit("stream over libp2p");
+    const s = await p1.waitSnap((s) => quorum(s), 90_000, "task closed over A");
+    expect(s.partials, "partial stream lines seen").toBeGreaterThan(0);
+    relay.kill(); // failover: A goes Down, the chain escalates to C
+    for (const p of peers) await p.waitSnap((s) => /webrtc/.test(s.status) && s.peers.length >= 1, 120_000, "failover to C");
+    await p1.submit("after failover");
+    await p1.waitSnap((s) => log(s).filter((t) => /closed: Quorum/.test(t)).length >= 2, 90_000, "second task closed over C");
+  });
+});
