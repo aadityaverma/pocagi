@@ -30,6 +30,11 @@ echo "=== Building JS Bridge & Worker ==="
 # NODE_PATH=<dir>/node_modules (esbuild honours it).
 npm run build:js
 
+echo "=== Copying OCR assets (tesseract worker, core, English data -> $OUT_DIR/ocr) ==="
+# Self-hosted so OCR never touches a CDN. Needs the server to serve /ocr/*.gz as plain files
+# (no Content-Encoding rewrite); see the docs worker notes in src/docs/README.md.
+node scripts/copy_ocr_assets.mjs "$OUT_DIR/ocr"
+
 echo "=== Copying ONNX Runtime assets ==="
 # transformers.js loads these at runtime from env.backends.onnx.wasm.wasmPaths ("./").
 # Each .wasm needs its paired .mjs glue module -- copying only the .wasm files

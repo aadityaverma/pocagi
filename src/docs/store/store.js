@@ -4,6 +4,8 @@
 //   meta      keyPath "id"  small records for list(): no body, no original
 //   bodies    keyPath "id"  { id, parsed }  full ParsedFile
 //   originals keyPath "id"  { id, bytes }   original file bytes (optional)
+//   vectors   keyPath "id"  (DB v2) embeddings of a file's search units, int8 + per-vector scale:
+//                           { id, model, dim, count, keys: string[], data: Int8Array(count*dim), scales: Float32Array(count) }
 //
 // Safe to open from the main thread and from a worker at once. On a
 // `versionchange` request from another connection we close ours and reopen
@@ -13,7 +15,7 @@ import { openDB } from "idb";
 import { MODEL_VERSION, LIMITS, ParseError, contentId } from "../model/types.js";
 
 export const DB_NAME = "pocagi-docs";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 export const DEFAULT_QUOTA_BYTES = 500 * 1024 * 1024;
 
 /** Thrown when a put would exceed the configured quota or a file limit. */
@@ -31,7 +33,15 @@ function upgrade(db, oldVersion) {
     db.createObjectStore("bodies", { keyPath: "id" });
     db.createObjectStore("originals", { keyPath: "id" });
   }
-  // Future versions: add `if (oldVersion < 2) { ... }` steps here.
+  if (oldVersion < 2) {
+    db.createObjectStore("vectors", { keyPath: "id" });
+  }
+  // Future versions: add `if (oldVersion < 3) { ... }` steps here.
+}
+
+/** Object stores a file's data lives in (vectors only exist from DB v2 on). */
+function storeNames(d) {
+  return ["meta", "bodies", "originals", "vectors"].filter((n) => d.objectStoreNames.contains(n));
 }
 
 function jsonBytes(v) {
@@ -173,18 +183,30 @@ export async function openStore({ dbName = DB_NAME, quotaBytes = DEFAULT_QUOTA_B
 
     async remove(id) {
       const d = await getDb();
-      const tx = d.transaction(["meta", "bodies", "originals"], "readwrite");
-      tx.objectStore("meta").delete(id);
-      tx.objectStore("bodies").delete(id);
-      tx.objectStore("originals").delete(id);
+      const tx = d.transaction(storeNames(d), "readwrite");
+      for (const n of storeNames(d)) tx.objectStore(n).delete(id);
       await tx.done;
     },
 
     async clear() {
       const d = await getDb();
-      const tx = d.transaction(["meta", "bodies", "originals"], "readwrite");
-      for (const n of ["meta", "bodies", "originals"]) tx.objectStore(n).clear();
+      const tx = d.transaction(storeNames(d), "readwrite");
+      for (const n of storeNames(d)) tx.objectStore(n).clear();
       await tx.done;
+    },
+
+    /** Embeddings of a file's search units (DB v2). Replaces any earlier record for the file. */
+    async putVectors(id, rec) {
+      const d = await getDb();
+      if (!d.objectStoreNames.contains("vectors")) return false;
+      await d.put("vectors", { ...rec, id });
+      return true;
+    },
+
+    async getVectors(id) {
+      const d = await getDb();
+      if (!d.objectStoreNames.contains("vectors")) return undefined;
+      return d.get("vectors", id);
     },
 
     /** Per-file switches; only the keys given are changed. Returns the new flags. */

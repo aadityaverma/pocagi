@@ -6,7 +6,9 @@
   "scripts": {
     "build:signal": "esbuild src/signal_trystero.js --bundle --format=esm --outfile=web_demo/signal_trystero.js",
     "build:helia": "esbuild src/helia_node.js --bundle --format=esm --minify --outfile=web_demo/helia_node.js",
-    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal && npm run build:helia",
+    "build:docs": "node scripts/build_docs.mjs",
+    "build:ocr-assets": "node scripts/copy_ocr_assets.mjs",
+    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal && npm run build:helia && npm run build:docs",
     "test": "node --test test/*.test.js",
     "build:eval": "esbuild src/ui/eval/browser.js --bundle --format=iife --outfile=web_demo/ui_eval.js && esbuild src/ui/eval/worker.js --bundle --format=esm --outfile=web_demo/ui_eval_worker.js",
     "test:e2e": "bash test/e2e/run.sh"

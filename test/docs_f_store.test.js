@@ -101,11 +101,11 @@ test("versionchange: open connection closes and lets another upgrade, then reope
   const s = await openStore({ dbName: name });
   await s.put(dc());
   let blocked = false;
-  const up = await openDB(name, 2, { upgrade() {}, blocked() { blocked = true; } });
+  const up = await openDB(name, 3, { upgrade() {}, blocked() { blocked = true; } });
   up.close();
   // Our connection was closed by the versionchange; asking for the old version now errors cleanly rather than hanging.
   await assert.rejects(s.list());
-  const s2 = await openStore({ dbName: name, dbVersion: 2 });
+  const s2 = await openStore({ dbName: name, dbVersion: 3 });
   assert.equal((await s2.list()).length, 1);
   assert.equal(blocked, false);
 });
