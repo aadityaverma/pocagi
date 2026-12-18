@@ -1,5 +1,27 @@
 # Pocagi Changelog
 
+## [Unreleased] - 2026-12-18 (swarm backlog, waves 1–3)
+### Added
+- **Shared, sealed swarm sessions**: one swarm session per tab, used by both the swarm demo and chat ("Ask the swarm"). Envelopes are signed with ed25519 (`swarm-signed`) and end-to-end sealed per recipient with X25519 + ChaCha20-Poly1305 (`swarm-sealed`); forged, unsigned and undecryptable messages are dropped and counted. Both features are on in `build.sh`.
+- **Roles and multi-holder leases**: peers take roles by device strength; a task can be leased to up to 3 holders, with failover when a holder disappears, and answers are merged by vote (shown as "2/2 agree" style badges).
+- **Private shared files**: peers can answer from their own files (BM25 retrieval) without sending the files; if no peer finds anything relevant, chat answers on the local model instead.
+- **Shared widgets**: polls and checklists that update for everyone in the swarm (sealed CRDT ops).
+- **Model sharing between peers** (`share_model=1`): a new peer can get the ~500 MB model shards from other browsers instead of Hugging Face. Every shard is checked against the Hugging Face SHA-256 before use.
+- **Signalling over Trystero**: WebRTC setup over Nostr, BitTorrent trackers and MQTT, with our libp2p relay as a backup; setup messages are signed. Transports fall back WS hub → libp2p relay → WebRTC mesh.
+- **Helia (in-browser IPFS), opt-in**: model shards by CID (still verified by SHA-256) and a fifth signalling backup (`signal=helia`). Loaded on demand as a separate 1.24 MB bundle. Tested against a local libp2p node only; over the public IPFS network it likely needs our relay to carry its topics.
+- **Streaming**: token acks and resend, so partial answers stream live from remote peers.
+
+### Fixed
+- **A stray peer could close anyone's task**: every client shares the public Nostr room, and Close was honoured from any sender. Now only the peer that started a task can close it.
+- **First task after a relay failure was lost**: after falling back to WebRTC, a task sent before any WebRTC link was authenticated went to nobody. The mesh now queues messages until a link is up.
+- Chat messages were signed with the demo's key; each sender now signs with its own identity.
+- Task labels no longer show the raw `[[swarm:files]]` marker.
+- `egui_demo_app` builds with zero compiler warnings (native, all feature mixes, and wasm).
+
+### Tests
+- egui: 507 unit tests by default, 557 with leases, signing and sealing.
+- pocagi: 184 JS tests; browser (Playwright, Chrome) suites for the swarm (9), transports (8) and Helia (3).
+
 ## [Unreleased] - 2026-12-04 (models, memory, context)
 ### Added
 - **Model picker** ("Choose a model"): WebLLM's 167 chat models plus 5 CPU (transformers.js) models, grouped by family with search, a "compatible with this device" filter (WebGPU, shader-f16, storage-buffer limit, max buffer size) and a context check for generative UI. Switching models starts a fresh worker. Measured on 30 prompts: Llama-3.2-1B builds richer UIs than SmolLM2-360M (3.9 vs 2.7 nodes per reply, 21 element types) at 4.3 s vs 2.7 s per reply.
