@@ -10,6 +10,17 @@ import { ocrImage, ocrPdfPages } from "./ingest/ocr.js";
 
 let controller = null;
 
+// In the browser worker pdf.js needs its own worker file (web_demo/docs/pdf.worker.min.mjs, next to this file);
+// Node (tests) keeps ocr.js's default legacy build.
+const IN_BROWSER_WORKER = typeof WorkerGlobalScope !== "undefined" && typeof self !== "undefined" && self instanceof WorkerGlobalScope;
+let pdfjsP = null;
+function browserPdfjs() {
+  return (pdfjsP ||= import("pdfjs-dist/build/pdf.mjs").then((lib) => {
+    lib.GlobalWorkerOptions.workerSrc = new URL("pdf.worker.min.mjs" + self.location.search, self.location.href).href;
+    return lib;
+  }));
+}
+
 export async function handle(msg, post) {
   if (msg.type === "cancel") {
     controller?.abort();
@@ -23,7 +34,8 @@ export async function handle(msg, post) {
   try {
     if (msg.type === "ocr_pdf") {
       const issues = [];
-      const blocks = await ocrPdfPages(msg.bytes, msg.pages, { onProgress, signal: c.signal, tess: msg.tess, issues });
+      const pdfjs = IN_BROWSER_WORKER ? await browserPdfjs() : undefined;
+      const blocks = await ocrPdfPages(msg.bytes, msg.pages, { onProgress, signal: c.signal, tess: msg.tess, issues, pdfjs });
       post({ type: "result", id, blocks, issues });
     } else {
       const parsed = await ocrImage(msg.bytes, msg.name, { onProgress, signal: c.signal, tess: msg.tess });

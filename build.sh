@@ -32,7 +32,7 @@ npm run build:js
 
 echo "=== Copying OCR assets (tesseract worker, core, English data -> $OUT_DIR/ocr) ==="
 # Self-hosted so OCR never touches a CDN. Needs the server to serve /ocr/*.gz as plain files
-# (no Content-Encoding rewrite); see the docs worker notes in src/docs/README.md.
+# (no Content-Encoding rewrite).
 node scripts/copy_ocr_assets.mjs "$OUT_DIR/ocr"
 
 echo "=== Copying ONNX Runtime assets ==="

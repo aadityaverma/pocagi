@@ -5,6 +5,12 @@
 // Config (all optional): `globalThis.POCAGI_DOCS = {worker: url, embed: {host, pathTemplate, model} | false}`;
 // query params `docs_embed=0` (BM25 only) and `docs_embed_host=<url>` (self-hosted model files).
 
+// The page loads this bundle as webllm_bridge.js?v=<build>; the worker URL carries the same query so a new
+// build is never served a cached old worker (Cloudflare caches JS for hours).
+const BUILD_QUERY = (() => {
+  try { return new URL(globalThis.document?.currentScript?.src ?? "").search; } catch { return ""; }
+})();
+
 export const ACCEPT = ".xlsx,.xlsm,.xls,.csv,.docx,.pdf,.png,.jpg,.jpeg,.txt";
 
 /**
@@ -28,7 +34,7 @@ export function createClient({ makeWorker, document: doc, config } = {}) {
     const c = conf();
     worker = makeWorker
       ? makeWorker()
-      : new Worker(c.worker || new URL("docs/worker.js", globalThis.document?.baseURI ?? globalThis.location?.href).href, { type: "module" });
+      : new Worker(c.worker || new URL("docs/worker.js" + BUILD_QUERY, globalThis.document?.baseURI ?? globalThis.location?.href).href, { type: "module" });
     worker.onmessage = (e) => {
       const m = e.data;
       const p = pending.get(m.id);

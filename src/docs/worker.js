@@ -291,7 +291,9 @@ export function createDocsWorker(deps = {}) {
       }
       setStage(e, "embedding", 0, embedder.loaded ? `embedding 0/${units.length}` : "loading the search model");
       const t0 = now();
+      const tl = now();
       await embedder.load();
+      timing(e).embedLoadMs = Math.round(now() - tl);
       const vecs = [];
       const step = embedder.batch || 16;
       for (let i = 0; i < units.length; i += step) {
@@ -531,7 +533,7 @@ if (IS_WORKER) {
   let core = null;
   const here = self.location.href;
   const cfg = {};
-  const pdfWorker = new URL("pdf.worker.min.mjs", here).href;
+  const pdfWorker = new URL("pdf.worker.min.mjs" + self.location.search, here).href;
   let pdfjsP = null;
   const browserPdfjs = () => (pdfjsP ||= import("pdfjs-dist/build/pdf.mjs").then((lib) => {
     lib.GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -549,7 +551,7 @@ if (IS_WORKER) {
       parsers: {
         pdf: async (b, n) => (await import("./ingest/pdf.js")).parsePdf(b, n, { pdfjs: await browserPdfjs() }),
       },
-      ocr: createOcrClient({ makeWorker: () => new Worker(new URL("ocr_worker.js", here), { type: "module" }) }),
+      ocr: createOcrClient({ makeWorker: () => new Worker(new URL("ocr_worker.js" + self.location.search, here), { type: "module" }) }),
     });
   };
   let starting = null;
