@@ -9,6 +9,44 @@ const modelShare =
     ? installModelShare()
     : null;
 
+// Decentralised WebRTC signalling (Trystero over Nostr / BitTorrent trackers /
+// MQTT + our libp2p relay), see src/signal_trystero.js. That module and
+// Trystero are a separate bundle (web_demo/signal_trystero.js, `build:signal`)
+// loaded on first use, so pages that never join the swarm over transport C pay
+// nothing. `start` must return a usable handle synchronously (the egui side is
+// not async), so calls made before the bundle arrives are queued.
+globalThis.pocagiSignal = {
+  start(opts) {
+    let real = null;
+    let failure = null;
+    const queued = [];
+    const url = new URL("signal_trystero.js", globalThis.document?.baseURI ?? globalThis.location?.href).href;
+    import(/* @vite-ignore */ url).then(
+      (mod) => {
+        real = mod.startSignal(opts);
+        for (const fn of queued.splice(0)) fn(real);
+      },
+      (e) => {
+        failure = String(e?.message ?? e);
+      },
+    );
+    const defer = (fn, fallback) => (real ? fn(real) : (queued.push(fn), fallback));
+    const handle = {
+      send: (pid, text) => (real ? real.send(pid, text) : false),
+      broadcast: (text) => (real ? real.broadcast(text) : 0),
+      relayIn: (text) => defer((r) => r.relayIn(text), undefined),
+      status: () =>
+        real
+          ? real.status()
+          : { peers: 0, backends: {}, allFailed: failure !== null, error: failure, loading: failure === null },
+      close: () => defer((r) => r.close(), undefined),
+    };
+    // Debug/test hook: the e2e specs read backend status from here.
+    globalThis.pocagiSignal.last = handle;
+    return handle;
+  },
+};
+
 // Single admission point for every generation in this page: the chat UI, the
 // swarm, and anything else share this queue. The engine (and its WASM instance)
 // can run one generation at a time, so the bridge -- not each caller -- owns

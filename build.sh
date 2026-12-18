@@ -25,6 +25,9 @@ fi
 mkdir -p "$OUT_DIR"
 
 echo "=== Building JS Bridge & Worker ==="
+# Also bundles web_demo/signal_trystero.js (Trystero: @trystero-p2p/{nostr,torrent,mqtt}),
+# so `npm install` must have run. A non-standard install location can be passed with
+# NODE_PATH=<dir>/node_modules (esbuild honours it).
 npm run build:js
 
 echo "=== Copying ONNX Runtime assets ==="

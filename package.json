@@ -4,7 +4,8 @@
   "description": "WebLLM (WebGPU) bridge + model-agnostic UI harness for egui",
   "main": "index.js",
   "scripts": {
-    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval",
+    "build:signal": "esbuild src/signal_trystero.js --bundle --format=esm --outfile=web_demo/signal_trystero.js",
+    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal",
     "test": "node --test test/*.test.js",
     "build:eval": "esbuild src/ui/eval/browser.js --bundle --format=iife --outfile=web_demo/ui_eval.js && esbuild src/ui/eval/worker.js --bundle --format=esm --outfile=web_demo/ui_eval_worker.js",
     "test:e2e": "bash test/e2e/run.sh"
@@ -17,6 +18,9 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^3.3.3",
-    "@mlc-ai/web-llm": "^0.2.89"
+    "@mlc-ai/web-llm": "^0.2.89",
+    "@trystero-p2p/mqtt": "^0.27.0",
+    "@trystero-p2p/nostr": "^0.27.0",
+    "@trystero-p2p/torrent": "^0.27.0"
   }
 }

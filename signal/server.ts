@@ -1,3 +1,8 @@
+// DEV FALLBACK ONLY. Transport C now signals over public infrastructure (Trystero on
+// Nostr / BitTorrent trackers / MQTT, plus our libp2p relay; see src/signal_trystero.js),
+// so nothing needs to run on the Mac. This server is used only when the page is given a
+// ws(s):// URL: `?signal=ws://127.0.0.1:8788/signal` (or the signal_url setting).
+//
 // Independent signalling for transport C.
 //
 // This deliberately does NOT live on the VPS that serves the page. WebRTC needs
