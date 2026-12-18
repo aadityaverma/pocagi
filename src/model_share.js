@@ -1,0 +1,388 @@
+// Peer-to-peer sharing of WebLLM model shards (backlog 2.9).
+//
+// Shape: the egui WebRTC mesh opens a pre-negotiated data channel (id 1,
+// "model") on every peer connection and hands it to `globalThis.pocagiModelShare
+// .addPeer(peerId, channel)`. Everything here runs on the MAIN thread (data
+// channels are not transferable to workers). The worker, before engine.load,
+// asks the main thread for each missing shard (`share_get` message); a shard
+// obtained from a peer is hash-verified, written to the Cache API under the
+// exact URL key WebLLM uses, so WebLLM then sees a cache hit. Anything we could
+// not get from a peer is simply left for WebLLM to download from Hugging Face.
+//
+// Wire protocol on the channel (one channel per peer):
+//   text  {t:"have", urls:[...]}                 holdings (sent on open / refresh)
+//   text  {t:"want", id, url}                    request a shard
+//   text  {t:"meta", id, size}                   response header
+//   bin   [u32be id][u32be seq][payload<=CHUNK]  data
+//   text  {t:"end", id, n}                       n chunks were sent
+//   text  {t:"none"|"busy", id}                  refusal (not held / rate limited)
+// Never trusted: bytes are accepted only if sha256 matches the expected hash
+// (from the HF tree API) and size matches.
+
+export const CHUNK = 16 * 1024; // universally safe SCTP message size
+export const HIGH_WATER = 1024 * 1024;
+export const STALL_MS = 10_000;
+export const MAX_UPLOADS = 2;
+export const SHARD_RE = /params_shard_\d+\.bin$/;
+
+// ---------- pure helpers ----------
+
+export function chunkBytes(bytes, size = CHUNK) {
+  const out = [];
+  for (let off = 0; off < bytes.length; off += size) out.push(bytes.subarray(off, Math.min(off + size, bytes.length)));
+  return out;
+}
+
+export function encodeChunk(id, seq, payload) {
+  const buf = new Uint8Array(8 + payload.length);
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(0, id);
+  dv.setUint32(4, seq);
+  buf.set(payload, 8);
+  return buf;
+}
+
+export function decodeChunk(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  if (u8.length < 8) return null;
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  return { id: dv.getUint32(0), seq: dv.getUint32(4), payload: u8.subarray(8) };
+}
+
+/** Reassembles out-of-order-tolerant chunks into one buffer of a known size. */
+export class Reassembler {
+  constructor(size) {
+    this.size = size;
+    this.parts = new Map();
+    this.got = 0;
+  }
+  add(seq, payload) {
+    if (this.parts.has(seq)) return;
+    this.parts.set(seq, payload);
+    this.got += payload.length;
+  }
+  /** Joined bytes, or null if what arrived is not exactly `size` contiguous bytes. */
+  finish(expectedChunks) {
+    if (this.got !== this.size) return null;
+    if (expectedChunks !== undefined && this.parts.size !== expectedChunks) return null;
+    const out = new Uint8Array(this.size);
+    let off = 0;
+    for (let i = 0; i < this.parts.size; i++) {
+      const p = this.parts.get(i);
+      if (!p) return null;
+      out.set(p, off);
+      off += p.length;
+    }
+    return out;
+  }
+}
+
+export async function sha256Hex(bytes) {
+  const d = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** True iff bytes have the expected length and sha256. */
+export async function verifyShard(bytes, { size, sha256 }) {
+  if (!bytes || !sha256) return false;
+  if (size !== undefined && bytes.length !== size) return false;
+  return (await sha256Hex(bytes)) === sha256.toLowerCase();
+}
+
+/** HF `/api/models/<repo>/tree/main` -> Map(path -> {sha256,size}) for LFS files. */
+export function parseLfsOids(tree) {
+  const m = new Map();
+  for (const f of Array.isArray(tree) ? tree : []) {
+    if (f?.lfs?.oid) m.set(f.path, { sha256: f.lfs.oid, size: f.lfs.size ?? f.size });
+  }
+  return m;
+}
+
+/** `https://huggingface.co/<repo>` -> repo path for the API. */
+export function repoFromModelUrl(modelUrl) {
+  return new URL(modelUrl).pathname.replace(/^\/|\/$/g, "");
+}
+
+// ---------- a link to one peer ----------
+
+function waitDrain(ch) {
+  if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
+  return new Promise((resolve) => {
+    ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
+    const prev = ch.onbufferedamountlow;
+    ch.onbufferedamountlow = () => {
+      ch.onbufferedamountlow = prev ?? null;
+      resolve();
+    };
+  });
+}
+
+class PeerLink {
+  constructor(peerId, channel, owner) {
+    this.peerId = peerId;
+    this.ch = channel;
+    this.owner = owner;
+    this.have = new Set();
+    this.bad = false;
+    this.uploading = 0;
+    this.pending = new Map(); // id -> download state
+    channel.binaryType = "arraybuffer";
+    channel.onmessage = (ev) => this.onMessage(ev.data);
+    const open = () => this.owner.advertiseTo(this);
+    if (channel.readyState === "open") open();
+    else channel.onopen = open;
+    channel.onclose = () => this.owner.removePeer(peerId);
+  }
+
+  send(obj) {
+    this.ch.send(JSON.stringify(obj));
+  }
+
+  onMessage(data) {
+    if (typeof data !== "string") {
+      const c = decodeChunk(data);
+      const d = c && this.pending.get(c.id);
+      if (d && d.reasm) {
+        d.reasm.add(c.seq, c.payload);
+        d.touch();
+      }
+      return;
+    }
+    let m;
+    try {
+      m = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (m.t === "have" && Array.isArray(m.urls)) {
+      this.have = new Set(m.urls.filter((u) => typeof u === "string"));
+    } else if (m.t === "want") {
+      this.serve(m.id, m.url);
+    } else if (m.t === "meta") {
+      const d = this.pending.get(m.id);
+      if (d) {
+        d.reasm = new Reassembler(m.size);
+        d.touch();
+      }
+    } else if (m.t === "end") {
+      const d = this.pending.get(m.id);
+      if (d) d.done(m.n);
+    } else if (m.t === "none" || m.t === "busy") {
+      const d = this.pending.get(m.id);
+      if (d) d.fail(m.t);
+    }
+  }
+
+  /** Serve a cached shard, read-only, at most MAX_UPLOADS at once. */
+  async serve(id, url) {
+    if (!SHARD_RE.test(String(url)) || this.uploading >= MAX_UPLOADS || this.owner.uploading >= MAX_UPLOADS) {
+      this.send({ t: this.uploading >= MAX_UPLOADS || this.owner.uploading >= MAX_UPLOADS ? "busy" : "none", id });
+      return;
+    }
+    this.uploading++;
+    this.owner.uploading++;
+    try {
+      const bytes = await this.owner.readCached(url);
+      if (!bytes) {
+        this.send({ t: "none", id });
+        return;
+      }
+      this.send({ t: "meta", id, size: bytes.length });
+      const chunks = chunkBytes(bytes);
+      for (let i = 0; i < chunks.length; i++) {
+        await waitDrain(this.ch);
+        if (this.ch.readyState !== "open") return;
+        this.ch.send(encodeChunk(id, i, chunks[i]));
+      }
+      this.send({ t: "end", id, n: chunks.length });
+    } catch {
+      try {
+        this.send({ t: "none", id });
+      } catch {
+        /* channel gone */
+      }
+    } finally {
+      this.uploading--;
+      this.owner.uploading--;
+    }
+  }
+
+  /** Download `url` from this peer; rejects on refusal, stall, or closed channel. */
+  download(url, { stallMs }) {
+    const id = this.owner.nextId++;
+    return new Promise((resolve, reject) => {
+      let timer;
+      const state = {
+        reasm: null,
+        touch: () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => state.fail("stall"), stallMs);
+        },
+        fail: (why) => {
+          clearTimeout(timer);
+          this.pending.delete(id);
+          reject(new Error(why));
+        },
+        done: (n) => {
+          clearTimeout(timer);
+          this.pending.delete(id);
+          const out = state.reasm?.finish(n);
+          if (out) resolve(out);
+          else reject(new Error("incomplete"));
+        },
+      };
+      this.pending.set(id, state);
+      state.touch();
+      try {
+        this.send({ t: "want", id, url });
+      } catch (e) {
+        state.fail(String(e?.message ?? e));
+      }
+    });
+  }
+}
+
+// ---------- the sharing hub (main thread) ----------
+
+export class ModelShare {
+  /**
+   * @param {object} deps
+   * @param {() => Promise<string[]>} deps.listCachedShards cached shard URLs
+   * @param {(url:string) => Promise<Uint8Array|null>} deps.readCached
+   * @param {number} [deps.stallMs]
+   */
+  constructor({ listCachedShards, readCached, stallMs = STALL_MS }) {
+    this.listCachedShards = listCachedShards;
+    this.readCached = readCached;
+    this.stallMs = stallMs;
+    this.peers = new Map();
+    this.uploading = 0;
+    this.nextId = 1;
+    this.stats = { fromPeers: 0, rejected: 0, fallbacks: 0 };
+  }
+
+  addPeer(peerId, channel) {
+    this.peers.get(peerId)?.ch.close?.();
+    this.peers.set(peerId, new PeerLink(peerId, channel, this));
+  }
+
+  removePeer(peerId) {
+    this.peers.delete(peerId);
+  }
+
+  async advertiseTo(link) {
+    try {
+      link.send({ t: "have", urls: await this.listCachedShards() });
+    } catch {
+      /* channel closed meanwhile */
+    }
+  }
+
+  /** Re-advertise to everyone (after a model finished loading). */
+  async advertiseAll() {
+    for (const link of this.peers.values()) await this.advertiseTo(link);
+  }
+
+  /**
+   * Try peers that advertise `url`, in turn, until one delivers bytes that
+   * verify. Returns the bytes, or null (caller falls back to Hugging Face).
+   * A peer that sends bytes failing verification is marked bad for the session.
+   */
+  async getShard(url, expected) {
+    if (!expected?.sha256) return null; // no trusted hash: never accept peer bytes
+    const candidates = [...this.peers.values()].filter((p) => !p.bad && p.have.has(url));
+    for (const link of candidates) {
+      try {
+        const bytes = await link.download(url, { stallMs: this.stallMs });
+        if (await verifyShard(bytes, expected)) {
+          this.stats.fromPeers++;
+          return bytes;
+        }
+        link.bad = true;
+        this.stats.rejected++;
+      } catch {
+        // refusal/stall: try the next peer, do not mark bad (may just be busy)
+      }
+    }
+    this.stats.fallbacks++;
+    return null;
+  }
+}
+
+/** Browser wiring: Cache API accessors for scope "webllm/model". */
+export function installModelShare(g = globalThis) {
+  const scope = "webllm/model";
+  const share = new ModelShare({
+    listCachedShards: async () => {
+      const c = await g.caches.open(scope);
+      return (await c.keys()).map((r) => r.url).filter((u) => SHARD_RE.test(u));
+    },
+    readCached: async (url) => {
+      const c = await g.caches.open(scope);
+      const r = await c.match(new Request(url));
+      return r ? new Uint8Array(await r.arrayBuffer()) : null;
+    },
+  });
+  g.pocagiModelShare = share;
+  return share;
+}
+
+// ---------- worker-side prefetch ----------
+
+/**
+ * Before engine.load: for each shard missing from the cache that a peer might
+ * hold, ask `getFromPeers`; put verified bytes into the cache. Everything else
+ * is left for WebLLM's own (Hugging Face) download. Never throws on peer
+ * trouble: sharing is an optimisation.
+ *
+ * @param {object} o
+ * @param {string} o.modelUrl e.g. https://huggingface.co/mlc-ai/<repo>
+ * @param {typeof fetch} o.fetchImpl
+ * @param {{match:Function,put:Function}} o.cache the "webllm/model" cache
+ * @param {(url:string, expected:{sha256:string,size:number}) => Promise<Uint8Array|null>} o.getFromPeers
+ * @param {number} [o.concurrency]
+ */
+export async function prefetchViaPeers({ modelUrl, fetchImpl, cache, getFromPeers, concurrency = 3 }) {
+  const base = `${modelUrl.replace(/\/$/, "")}/resolve/main/`;
+  const result = { fromPeers: 0, skipped: 0 };
+  let records;
+  let lfs;
+  try {
+    const [cacheJson, tree] = await Promise.all([
+      fetchImpl(new URL("tensor-cache.json", base).href).then((r) => r.json()),
+      fetchImpl(`https://huggingface.co/api/models/${repoFromModelUrl(modelUrl)}/tree/main`).then((r) => r.json()),
+    ]);
+    records = cacheJson.records ?? [];
+    lfs = parseLfsOids(tree);
+  } catch {
+    return result; // offline from HF API: let WebLLM do its normal thing
+  }
+  const todo = [];
+  for (const rec of records) {
+    const url = new URL(rec.dataPath, base).href;
+    const exp = lfs.get(rec.dataPath);
+    if (!SHARD_RE.test(rec.dataPath) || !exp) continue; // non-LFS files always from HF
+    if (await cache.match(url)) continue;
+    todo.push({ url, exp });
+  }
+  let next = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const { url, exp } = todo[next++];
+      let bytes = null;
+      try {
+        bytes = await getFromPeers(url, exp);
+      } catch {
+        bytes = null;
+      }
+      if (bytes) {
+        await cache.put(url, new Response(bytes, { headers: { "content-type": "application/octet-stream" } }));
+        result.fromPeers++;
+      } else {
+        result.skipped++;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, todo.length) }, worker));
+  return result;
+}

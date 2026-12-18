@@ -9,6 +9,7 @@ import { buildCatalog, cpuEquivalent, CPU_MODELS } from "./ui/catalog_models.js"
 import { contextPlan, trimToBudget } from "./ui/context.js";
 import { resolveMlcModelId } from "./ui/models.js";
 import { prebuiltAppConfig } from "@mlc-ai/web-llm";
+import { prefetchViaPeers } from "./model_share.js";
 
 let engine = null;
 let currentConfig = {};
@@ -37,10 +38,43 @@ async function createEngine(name) {
   return assertEngine(createWebLLMEngine());
 }
 
+// Peer model sharing: shards are requested from the main thread (which owns the
+// data channels); null means "not from a peer", and WebLLM downloads it itself.
+let shareSeq = 0;
+const shareWaiters = new Map();
+function getFromPeers(url, expected) {
+  const id = ++shareSeq;
+  return new Promise((resolve) => {
+    shareWaiters.set(id, resolve);
+    self.postMessage({ type: "share_get", data: { id, url, expected } });
+  });
+}
+
+async function sharePrefetch(cfg) {
+  try {
+    const id = resolveMlcModelId(cfg);
+    const rec = prebuiltAppConfig.model_list.find((m) => m.model_id === id);
+    if (!rec?.model) return;
+    postProgress({ text: "Checking peers for model files", progress: 0 });
+    const cache = await caches.open("webllm/model");
+    const r = await prefetchViaPeers({ modelUrl: rec.model, fetchImpl: fetch.bind(self), cache, getFromPeers });
+    console.log(`Model share: ${r.fromPeers} shard(s) from peers, ${r.skipped} left to Hugging Face`);
+  } catch (e) {
+    console.warn("Model share failed; downloading normally.", e);
+  }
+}
+
 console.log("Worker started.");
 
 async function handleMessage(event) {
   const { type, data } = event.data;
+  if (type === "share_data") {
+    // Resolved out of band: the init handler is awaiting this very reply, so it
+    // must not wait behind the serialized pump.
+    shareWaiters.get(data.id)?.(data.bytes ? new Uint8Array(data.bytes.buffer ?? data.bytes) : null);
+    shareWaiters.delete(data.id);
+    return;
+  }
 
   try {
     if (type === "init") {
@@ -71,6 +105,7 @@ async function handleMessage(event) {
       if (engine.name === "webllm") cfg.contextWindow = plan.loadCtx;
       console.log(`Context plan: load ${plan.loadCtx}, budget ${plan.budget} tokens (${plan.why})`);
       console.log(`Initializing ${engine.name} engine: ${cfg.mlcModelId ?? cfg.modelId} (${cfg.dtype ?? "q4f16"})`);
+      if (cfg.shareModel && engine.name === "webllm") await sharePrefetch(cfg);
       let loaded;
       try {
         loaded = await engine.load(cfg, postProgress);
@@ -178,6 +213,11 @@ async function handleMessage(event) {
 // The bridge is the normal admission point, but this pump also makes direct
 // workers (tests, future callers) safe.
 self.onmessage = (event) => {
+  // share_data replies must bypass the pump: init is blocked awaiting them.
+  if (event.data?.type === "share_data") {
+    handleMessage(event);
+    return;
+  }
   pump = pump
     .then(() => handleMessage(event))
     .catch((error) => {

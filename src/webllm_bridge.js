@@ -1,4 +1,13 @@
 import { buildSystemPrompt } from "./ui/prompt.js";
+import { installModelShare } from "./model_share.js";
+
+// Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
+// the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
+// connections. Off by default: nothing is installed and no channel is opened.
+const modelShare =
+  new URLSearchParams(globalThis.location?.search ?? "").get("share_model") === "1" && globalThis.caches
+    ? installModelShare()
+    : null;
 
 // Single admission point for every generation in this page: the chat UI, the
 // swarm, and anything else share this queue. The engine (and its WASM instance)
@@ -106,7 +115,16 @@ function ensureWorker() {
           // closure now so a late one cannot reach a dropped Rust Closure.
           onProgressCallback = null;
           loadedInfo = data ?? null;
+          modelShare?.advertiseAll(); // we now hold the shards: tell peers
           if (r) r();
+          break;
+        }
+        case "share_get": {
+          // Worker asks for a shard from peers; answer with the bytes (transferred) or null.
+          const reply = (bytes) =>
+            worker?.postMessage({ type: "share_data", data: { id: data.id, bytes } }, bytes ? [bytes.buffer] : []);
+          if (!modelShare) reply(null);
+          else modelShare.getShard(data.url, data.expected).then(reply, () => reply(null));
           break;
         }
         case "catalog": {
@@ -163,8 +181,10 @@ export async function webllmSupported() {
 function withUrlOverrides(configJson) {
   try {
     const engine = new URLSearchParams(globalThis.location?.search ?? "").get("engine");
-    if (engine !== "transformers" && engine !== "webllm") return configJson;
-    return JSON.stringify({ ...JSON.parse(configJson), engine });
+    const cfg = JSON.parse(configJson);
+    if (modelShare) cfg.shareModel = true;
+    if (engine === "transformers" || engine === "webllm") cfg.engine = engine;
+    return JSON.stringify(cfg);
   } catch {
     return configJson;
   }
