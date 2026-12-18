@@ -410,3 +410,14 @@ export function queueInfo() {
 export function queueLoad() {
   return Math.min(((running ? 1 : 0) + queue.length) / QUEUE_CAP, 1);
 }
+
+import { docsMessages } from "./ui/prompt.js";
+
+// Documents chat: the chat messages for one docs prompt, as JSON. `kind` is
+// "choice" | "answer" | "narrate"; `inputJson` is the kind's input object (see
+// ui/prompt.js). The prompts live in JS so there is one place that fences
+// document text. Run the "choice" prompt with generate options
+// {"grammar":"docs_choice"}.
+export function docsPrompt(kind, inputJson) {
+  return JSON.stringify(docsMessages(kind, JSON.parse(inputJson)));
+}
