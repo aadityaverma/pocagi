@@ -16,3 +16,14 @@ Rules for every lane:
 - Plain JSON in and out (see `model/types.js`); no DOM in parsers, so they run in a worker and in Node tests.
 - Don't edit `package.json`; every Wave 1 dependency is already installed. Ask the orchestrator if you need another.
 - Tests go in `test/docs_<lane>_*.test.js` and run with `npm test` (Node 20, `node --test`).
+
+## Wave 2 (contract: `api.js` here, `apps/docs_bridge.rs` in egui)
+
+| Owns | Lane | Delivers |
+|---|---|---|
+| `src/docs/query/` | G | `resolve(parsedFiles, q) → Resolution`, `run(parsedFiles, query) → Result` behind a `QueryBackend` interface (JS runner), schema-card builder `cardsFor(parsed)` |
+| `src/docs/search/`, `src/docs/worker.js`, `src/docs/client.js`, `src/docs/store/` (v2 upgrade), `build.sh` + `package.json` scripts | H | the docs worker (parse → store → index → embed), `globalThis.pocagiDocs` client per `api.js`, hybrid search, build wiring (bundles, OCR assets) |
+| egui `apps/docs_panel.rs`, drop routing in `wrap_app.rs` | I | Documents panel |
+| egui `apps/docs_chat.rs`, hooks in `chat_app.rs`; pocagi `src/ui/prompt.js` docs prompts, query-choice grammar in `src/webllm_worker.js` / `src/webllm_bridge.js` | J | the chat flow |
+
+`webllm_bridge.js` is shared: H adds only one import line for `client.js`; J owns the rest of its changes.
