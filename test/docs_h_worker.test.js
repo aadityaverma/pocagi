@@ -269,6 +269,16 @@ test("workbook: summary counts, cards searchable, preview grid capped at 200x30"
   assert.equal(e.grid[0][0].t, "empty");
   const far = await core.preview({ id, range: "A250:AN300" });
   assert.equal(far.range, "A250:AD300");
+  // A defined name opens its sheet near the cell and says what to highlight.
+  wb.workbook.names = [{ name: "TaxRate", ref: "Data!$C$40" }, { name: "Notes Area", ref: "'Notes'!$A$1:$B$2" }];
+  const nm = await core.preview({ id, name: "taxrate" });
+  assert.equal(nm.highlight, "C40");
+  assert.equal(nm.sheet, "Data");
+  assert.equal(nm.range, "A37:L136");
+  const nm2 = await core.preview({ id, name: "Notes Area" });
+  assert.equal(nm2.sheet, "Notes");
+  assert.equal(nm2.highlight, "A1:B2");
+  assert.equal((await core.preview({ id, name: "Nope" })).highlight, undefined);
 });
 
 test("preview of documents: PDF page text, and paging for documents without pages", async () => {
@@ -290,6 +300,10 @@ test("preview of documents: PDF page text, and paging for documents without page
   assert.deepEqual(p2.blocks.map((b) => [b.text, b.confidence]), [["two", 77]]);
   assert.equal((await core.preview({ id: p, page: 3 })).blocks.length, 0);
   await assert.rejects(core.preview({ id: "nope" }), /not ready/);
+  // A citation to a block finds its page: docx pages are 100 blocks, so b150 (index 151) is on page 2.
+  assert.equal((await core.preview({ id: d, block: "b150" })).page, 2);
+  assert.equal((await core.preview({ id: p, block: "p2-b1" })).page, 2);
+  assert.equal((await core.preview({ id: d, block: "missing" })).page, 1);
 });
 
 test("reload: a new worker on the same database lists the files, searches them, and reuses stored vectors", async () => {

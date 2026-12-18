@@ -333,7 +333,34 @@ export function createDocsWorker(deps = {}) {
     return m;
   }
 
-  function previewGrid(parsed, { sheet: sheetName, range }) {
+  /** Defined name -> {sheet, range} without "$", or null. Sheet-scoped names match too. */
+  function resolveDefinedName(parsed, name) {
+    const want = String(name).trim().toLowerCase();
+    const nm = (parsed.workbook.names || []).find((n) => n.name.toLowerCase() === want);
+    if (!nm) return null;
+    const m = /^(?:'((?:[^']|'')+)'|([^!]+))!(.+)$/.exec(nm.ref.replace(/\$/g, ""));
+    if (!m) return null;
+    return { sheet: (m[1] ?? m[2]).replace(/''/g, "'"), range: m[3] };
+  }
+
+  function previewGrid(parsed, { sheet: sheetName, range, name }) {
+    let highlight;
+    if (name && !range) {
+      const hit = resolveDefinedName(parsed, name);
+      if (hit) {
+        sheetName = hit.sheet;
+        highlight = hit.range;
+        const [from] = hit.range.split(":");
+        const a = parseA1(from) || { col: 1, row: 1 };
+        const r0 = Math.max(1, a.row - 3);
+        range = `A${r0}:${colLetters(Math.min(30, Math.max(12, a.col + 2)))}${r0 + 99}`;
+      }
+    }
+    const out = previewGridAt(parsed, { sheet: sheetName, range });
+    return highlight ? { ...out, highlight } : out;
+  }
+
+  function previewGridAt(parsed, { sheet: sheetName, range }) {
     const sheets = parsed.workbook.sheets;
     const sheet = sheets.find((s) => s.name === sheetName) || sheets[0];
     if (!sheet) return { kind: "grid", sheets: [], grid: [] };
@@ -362,9 +389,13 @@ export function createDocsWorker(deps = {}) {
     return { kind: "grid", sheet: sheet.name, range: `${colLetters(c0)}${r0}:${colLetters(c1)}${r1}`, sheets: sheets.map((s) => s.name), grid };
   }
 
-  function previewText(parsed, { page }) {
+  function previewText(parsed, { page, block }) {
     const blocks = parsed.doc.blocks;
     const real = parsed.doc.pages || (parsed.kind === "image" ? 1 : 0);
+    if (!page && block) {
+      const i = blocks.findIndex((b) => b.id === block);
+      if (i >= 0) page = real ? (blocks[i].prov.page ?? 1) : Math.floor(i / DOC_PREVIEW_BLOCKS) + 1;
+    }
     let pick, pages, n;
     if (real) {
       pages = real;
@@ -436,11 +467,11 @@ export function createDocsWorker(deps = {}) {
       return { ...e.status.flags }; // not stored yet; saved with the file
     },
 
-    async preview({ id, sheet, range, page } = {}) {
+    async preview({ id, sheet, range, page, name, block } = {}) {
       await init();
       const e = files.get(id);
       if (!e || !e.parsed) throw new Error("This file is not ready yet.");
-      return e.parsed.workbook ? previewGrid(e.parsed, { sheet, range }) : previewText(e.parsed, { page });
+      return e.parsed.workbook ? previewGrid(e.parsed, { sheet, range, name }) : previewText(e.parsed, { page, block });
     },
 
     async cards({ files: ids } = {}) {

@@ -14,7 +14,9 @@
 //   list()                  -> JSON FileStatus[]
 //   remove(id)              -> ""
 //   setFlags(id, flagsJson) -> JSON Flags       {enabled?, shareAnswers?, shareName?}
-//   preview(json)           -> JSON Preview     {id, sheet?, range?, page?}
+//   preview(json)           -> JSON Preview     {id, sheet?, range?, page?, name?, block?}
+//                              name: a defined name (grid opens there, `highlight` set);
+//                              block: a Block.id (opens the page holding it)
 //   cards(json)             -> JSON Card[]      {files?: id[]}; schema cards for prompts
 //   search(json)            -> JSON SearchResult {q, files?: id[], k?: number}
 //   resolve(json)           -> JSON Resolution  {q, files?: id[]}
@@ -51,9 +53,11 @@ export const API_VERSION = 1;
  * @property {string} [range]          the range actually returned (capped at 200 rows x 30 cols)
  * @property {{a:string, v:(number|string|boolean|null), w?:string, f?:string, t:string}[][]} [grid]
  * @property {string[]} [sheets]       all sheet names, for the panel's sheet picker
+ * @property {string} [highlight]     cells to highlight when the request gave a `name`, e.g. "B2"
  * @property {number} [page]
  * @property {number} [pages]
  * @property {{id:string, kind:string, text:string, source?:string, confidence?:number}[]} [blocks]
+ *   source: the block's heading path joined with " > "; confidence (0..100) marks OCR text
  *
  * @typedef {Object} Card                A compact, prompt-ready description of one table or document.
  * @property {string} file              file id
