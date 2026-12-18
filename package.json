@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "build:signal": "esbuild src/signal_trystero.js --bundle --format=esm --outfile=web_demo/signal_trystero.js",
-    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal",
+    "build:helia": "esbuild src/helia_node.js --bundle --format=esm --minify --outfile=web_demo/helia_node.js",
+    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal && npm run build:helia",
     "test": "node --test test/*.test.js",
     "build:eval": "esbuild src/ui/eval/browser.js --bundle --format=iife --outfile=web_demo/ui_eval.js && esbuild src/ui/eval/worker.js --bundle --format=esm --outfile=web_demo/ui_eval_worker.js",
     "test:e2e": "bash test/e2e/run.sh"
@@ -17,10 +18,25 @@
     "esbuild": "^0.25.0"
   },
   "dependencies": {
+    "@helia/unixfs": "^8.0.9",
     "@huggingface/transformers": "^3.3.3",
+    "@libp2p/bootstrap": "^12.0.41",
+    "@libp2p/circuit-relay-v2": "^4.2.20",
+    "@libp2p/gossipsub": "^17.2.7",
+    "@libp2p/identify": "^4.1.21",
+    "@libp2p/noise": "^17.0.13",
+    "@libp2p/peer-id": "^6.0.19",
+    "@libp2p/webrtc": "^8.0.2",
+    "@libp2p/websockets": "^10.1.29",
+    "@libp2p/webtransport": "^6.0.50",
+    "@libp2p/yamux": "^8.0.13",
     "@mlc-ai/web-llm": "^0.2.89",
+    "@multiformats/multiaddr": "^13.0.3",
     "@trystero-p2p/mqtt": "^0.27.0",
     "@trystero-p2p/nostr": "^0.27.0",
-    "@trystero-p2p/torrent": "^0.27.0"
+    "@trystero-p2p/torrent": "^0.27.0",
+    "helia": "^7.2.1",
+    "libp2p": "^3.5.6",
+    "multiformats": "^14.0.8"
   }
 }

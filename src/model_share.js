@@ -341,8 +341,9 @@ export function installModelShare(g = globalThis) {
  * @param {{match:Function,put:Function}} o.cache the "webllm/model" cache
  * @param {(url:string, expected:{sha256:string,size:number}) => Promise<Uint8Array|null>} o.getFromPeers
  * @param {number} [o.concurrency]
+ * @param {(shards:{url:string,sha256:string,size:number}[]) => void} [o.onShards]
  */
-export async function prefetchViaPeers({ modelUrl, fetchImpl, cache, getFromPeers, concurrency = 3 }) {
+export async function prefetchViaPeers({ modelUrl, fetchImpl, cache, getFromPeers, concurrency = 3, onShards }) {
   const base = `${modelUrl.replace(/\/$/, "")}/resolve/main/`;
   const result = { fromPeers: 0, skipped: 0 };
   let records;
@@ -358,12 +359,19 @@ export async function prefetchViaPeers({ modelUrl, fetchImpl, cache, getFromPeer
     return result; // offline from HF API: let WebLLM do its normal thing
   }
   const todo = [];
+  const all = [];
   for (const rec of records) {
     const url = new URL(rec.dataPath, base).href;
     const exp = lfs.get(rec.dataPath);
     if (!SHARD_RE.test(rec.dataPath) || !exp) continue; // non-LFS files always from HF
+    all.push({ url, sha256: exp.sha256, size: exp.size });
     if (await cache.match(url)) continue;
     todo.push({ url, exp });
+  }
+  try {
+    onShards?.(all); // every LFS shard of this model with its HF hash (for provide-after-load)
+  } catch {
+    /* informational */
   }
   let next = 0;
   const worker = async () => {

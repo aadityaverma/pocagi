@@ -50,6 +50,7 @@ function getFromPeers(url, expected) {
   });
 }
 
+let modelShards = [];
 async function sharePrefetch(cfg) {
   try {
     const id = resolveMlcModelId(cfg);
@@ -57,7 +58,7 @@ async function sharePrefetch(cfg) {
     if (!rec?.model) return;
     postProgress({ text: "Checking peers for model files", progress: 0 });
     const cache = await caches.open("webllm/model");
-    const r = await prefetchViaPeers({ modelUrl: rec.model, fetchImpl: fetch.bind(self), cache, getFromPeers });
+    const r = await prefetchViaPeers({ modelUrl: rec.model, fetchImpl: fetch.bind(self), cache, getFromPeers, onShards: (l) => (modelShards = l) });
     console.log(`Model share: ${r.fromPeers} shard(s) from peers, ${r.skipped} left to Hugging Face`);
   } catch (e) {
     console.warn("Model share failed; downloading normally.", e);
@@ -132,6 +133,8 @@ async function handleMessage(event) {
       } catch (e) {
         console.warn("Grammar warm-up failed; the first request will compile instead.", e);
       }
+      // Shards the HF tree vouches for: main thread re-verifies and offers them via Helia.
+      if (cfg.shareModel && modelShards.length) self.postMessage({ type: "share_provide", data: { shards: modelShards } });
       self.postMessage({ type: "ready", data: { engine: engine.name, model: loaded, plan, deviceMemoryGB: deviceMemoryGB ?? null } });
     } else if (type === "catalog") {
       // The picker's data: every model either engine can run, judged against this device.
