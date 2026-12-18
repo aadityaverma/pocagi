@@ -261,7 +261,20 @@ export function createDocsWorker(deps = {}) {
         const f = await loadFormula();
         const g = f.buildGraph(parsed.workbook);
         graphs.set(parsed.id, g);
-        status.workbook.matchRate = f.matchReport(g).matchRate;
+        // A workbook written by a tool that doesn't calculate (or never opened in
+        // Excel) has no saved values: there is nothing to compare, not a 0% match.
+        let formulaCells = 0, unsaved = 0;
+        for (const sh of parsed.workbook.sheets) for (const c of sh.cells) {
+          if (!c.f) continue;
+          formulaCells++;
+          if (c.v == null || c.v === "" || (c.t === "error" && c.v === "#ERROR!")) unsaved++;
+        }
+        if (formulaCells && unsaved / formulaCells >= 0.5) {
+          status.workbook.matchRate = null;
+          setIssues(e, [...parsed.issues, { level: "info", message: `${unsaved} of ${formulaCells} formulas have no saved values (the file wasn't last saved by Excel), so answers use values calculated here.` }]);
+        } else {
+          status.workbook.matchRate = f.matchReport(g).matchRate;
+        }
       } catch (err) {
         setIssues(e, [...parsed.issues, { level: "warning", message: `Formulas could not be recalculated: ${err.message}` }]);
       }

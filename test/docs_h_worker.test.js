@@ -427,3 +427,21 @@ test("handle(): replies with result or error, and refuses unknown methods", asyn
   assert.equal(out[3].ok, false);
   assert.match(out[3].error, /not ready/);
 });
+
+test("workbook without saved formula values: match rate is null with a note, not 0%", async () => {
+  const wb = {
+    version: MODEL_VERSION, id: "x", name: "gen.xlsx", kind: "xlsx", size: 5, parsedAt: 1, issues: [],
+    workbook: { names: [], sheets: [{ name: "S", hidden: false, range: "A1:B3", merges: [], tables: [], cells: [
+      { a: "A1", t: "number", v: 1 }, { a: "B1", t: "error", v: "#ERROR!", f: "A1*2" },
+      { a: "A2", t: "number", v: 2 }, { a: "B2", t: "error", v: "#ERROR!", f: "A2*2" },
+      { a: "B3", t: "number", v: 6, f: "SUM(B1:B2)" } ] }] },
+  };
+  const core = mk({ embedder: null, parsers: { xlsx: async () => wb },
+    loadFormula: async () => ({ buildGraph: () => ({}), matchReport: () => ({ matchRate: 0 }) }) });
+  const id = await core.add("gen.xlsx", fx("excel-a/sales.xlsx"));
+  await core.idle();
+  const f = await one(core, id);
+  assert.equal(f.workbook.matchRate, null);
+  assert.equal(f.issues.info, 1);
+  assert.match(f.issueList.find((i) => i.level === "info").message, /2 of 3 formulas have no saved values/);
+});
