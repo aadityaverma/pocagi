@@ -12,14 +12,18 @@
 //! Listens on plain `ws://`; TLS is terminated in front of it, because the page
 //! is served over HTTPS and a bare `ws://` endpoint is blocked as mixed content.
 
+mod floodsub;
+mod limits;
 mod topics;
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use futures::StreamExt as _;
+use crate::floodsub::{Floodsub, FloodsubLimits, Topic as FloodTopic};
+use crate::limits::{KeyedLimiter, Limits};
 use libp2p::{
-    floodsub::{self, Floodsub, FloodsubEvent},
+    connection_limits::{self, ConnectionLimits},
     gossipsub::{
         self, IdentTopic, IdentityTransform, MessageAcceptance, MessageAuthenticity, MessageId,
         TopicHash, TopicSubscriptionFilter, ValidationMode,
@@ -90,6 +94,8 @@ fn gossipsub_config() -> Result<gossipsub::Config, String> {
 
 #[derive(NetworkBehaviour)]
 struct RelayBehaviour {
+    // First, so a refused connection never reaches the protocol behaviours.
+    limits: connection_limits::Behaviour,
     floodsub: Floodsub,
     gossipsub: gossipsub::Behaviour<IdentityTransform, HeliaTopics>,
     // Without identify, browser peers and this node never learn each other's
@@ -109,11 +115,14 @@ async fn main() -> anyhow::Result<()> {
 
     // A stable identity would be better, but the browsers dial by address and
     // never pin the peer id, so a fresh key per start is harmless.
+    let lim = Limits::from_env();
+    log::info!("limits: {lim:?}");
+
     let keypair = identity::Keypair::generate_ed25519();
     let local_peer_id = PeerId::from(keypair.public());
     log::info!("relay peer id: {local_peer_id}");
 
-    let topic = floodsub::Topic::new(TOPIC);
+    let topic = FloodTopic::new(TOPIC);
 
     let mut gossipsub = gossipsub::Behaviour::new_with_subscription_filter(
         MessageAuthenticity::Signed(keypair.clone()),
@@ -135,20 +144,26 @@ async fn main() -> anyhow::Result<()> {
         .with_websocket(noise::Config::new, yamux::Config::default)
         .await?
         .with_behaviour(|key| {
-            let mut floodsub = Floodsub::new(PeerId::from(key.public()));
+            let mut floodsub = Floodsub::new(PeerId::from(key.public()), FloodsubLimits::from(&lim));
             // The relay must itself subscribe, or it has no reason to forward.
             floodsub.subscribe(topic.clone());
             RelayBehaviour {
+                limits: connection_limits::Behaviour::new(
+                    ConnectionLimits::default()
+                        .with_max_established(Some(lim.max_conns))
+                        .with_max_established_per_peer(Some(lim.max_conns_per_peer))
+                        .with_max_pending_incoming(Some(lim.max_pending_incoming)),
+                ),
                 floodsub,
                 gossipsub,
                 identify: identify::Behaviour::new(identify::Config::new(
                     "/pocagi-swarm/1".into(),
                     key.public(),
                 )),
-                ping: ping::Behaviour::new(ping::Config::new()),
+                ping: ping::Behaviour::new(ping::Config::new().with_interval(lim.ping)),
             }
         })?
-        .with_swarm_config(|cfg| cfg.with_idle_connection_timeout(Duration::from_secs(600)))
+        .with_swarm_config(|cfg| cfg.with_idle_connection_timeout(lim.idle))
         .build();
 
     let listen: Multiaddr = format!("/ip4/0.0.0.0/tcp/{port}/ws").parse()?;
@@ -157,6 +172,14 @@ async fn main() -> anyhow::Result<()> {
     let mut connected = 0usize;
     let mut book = topics::TopicBook::default();
     let mut sweep = tokio::time::interval(Duration::from_secs(30));
+    // Counter summary once a minute (RELAY_STATS_SECS only shortens it for load tests).
+    let stats_secs: u64 = std::env::var("RELAY_STATS_SECS").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(60);
+    let mut report = tokio::time::interval(Duration::from_secs(stats_secs));
+    report.tick().await;
+    // Gossipsub publish rate per propagation source, enforced via validation.
+    let mut gossip_limiter: KeyedLimiter<PeerId> =
+        KeyedLimiter::new(lim.gossip_rate, lim.gossip_burst, lim.max_conns as usize * 2);
+    let mut gstats = GossipStats::default();
 
     loop {
         tokio::select! {
@@ -169,30 +192,34 @@ async fn main() -> anyhow::Result<()> {
                 let gone = book.sweep(Instant::now(), topics::IDLE_AFTER, &|t| counts.get(t).copied().unwrap_or(0));
                 unsubscribe_all(swarm.behaviour_mut(), gone);
             }
+            _ = report.tick() => {
+                let f = swarm.behaviour_mut().floodsub.take_stats();
+                let g = std::mem::take(&mut gstats);
+                let (fp, fl, fi, fs) = swarm.behaviour().floodsub.state_sizes();
+                log::info!(
+                    "stats: conns={connected} | floodsub forwarded={} dropped={} (oversize={} rate={} global_rate={} invalid={} backpressure={}) dup={} | gossipsub accepted={} rejected={} (rate={} size={} topic={}) | state: flood_peers={fp} flood_limiter={fl} flood_inflight={fi} flood_seen={fs} gossip_limiter={}",
+                    f.forwarded, f.dropped(), f.dropped_oversize, f.dropped_rate, f.dropped_global_rate,
+                    f.dropped_invalid, f.dropped_backpressure, f.dropped_dup,
+                    g.accepted, g.rejected(), g.rejected_rate, g.rejected_size, g.rejected_topic,
+                    gossip_limiter.len(),
+                );
+            }
             event = swarm.select_next_some() => match event {
                 SwarmEvent::NewListenAddr { address, .. } => {
                     log::info!("listening on {address}");
                 }
                 SwarmEvent::ConnectionEstablished { peer_id, .. } => {
+                    // Floodsub tracks the peer itself (it sees the swarm events).
+                    // Per-connection logs are debug: under attack they would flood the journal.
                     connected += 1;
-                    // Floodsub only forwards to peers in its partial view.
-                    swarm.behaviour_mut().floodsub.add_node_to_partial_view(peer_id);
-                    log::info!("peer joined: {peer_id} ({connected} connected)");
+                    log::debug!("peer joined: {peer_id} ({connected} connected)");
                 }
-                SwarmEvent::ConnectionClosed { peer_id, .. } => {
+                SwarmEvent::ConnectionClosed { peer_id, num_established, .. } => {
                     connected = connected.saturating_sub(1);
-                    swarm.behaviour_mut().floodsub.remove_node_from_partial_view(&peer_id);
-                    log::info!("peer left: {peer_id} ({connected} connected)");
-                }
-                SwarmEvent::Behaviour(RelayBehaviourEvent::Floodsub(
-                    FloodsubEvent::Message(message),
-                )) => {
-                    // Opaque passthrough: the relay never parses an envelope.
-                    log::debug!(
-                        "relaying {} bytes from {}",
-                        message.data.len(),
-                        message.source
-                    );
+                    if num_established == 0 {
+                        gossip_limiter.remove(&peer_id);
+                    }
+                    log::debug!("peer left: {peer_id} ({connected} connected)");
                 }
                 SwarmEvent::Behaviour(RelayBehaviourEvent::Gossipsub(ev)) => match ev {
                     gossipsub::Event::Subscribed { peer_id, topic } => {
@@ -219,15 +246,25 @@ async fn main() -> anyhow::Result<()> {
                     gossipsub::Event::Message { propagation_source, message_id, message } => {
                         // validate_messages is on: nothing is forwarded until we accept.
                         let name = message.topic.as_str();
-                        let verdict = match topics::classify(name) {
-                            Some(kind) if message.data.len() <= topics::max_message_len(kind) => {
-                                book.touch(name, Instant::now());
-                                log::debug!("relaying {} bytes on {name} from {propagation_source}", message.data.len());
-                                MessageAcceptance::Accept
-                            }
-                            _ => {
-                                log::debug!("dropping {} bytes on {name}", message.data.len());
-                                MessageAcceptance::Reject
+                        let now = Instant::now();
+                        let verdict = if !gossip_limiter.allow(propagation_source, now) {
+                            gstats.rejected_rate += 1;
+                            MessageAcceptance::Reject
+                        } else {
+                            match topics::classify(name) {
+                                Some(kind) if message.data.len() <= topics::max_message_len(kind) => {
+                                    book.touch(name, now);
+                                    gstats.accepted += 1;
+                                    MessageAcceptance::Accept
+                                }
+                                Some(_) => {
+                                    gstats.rejected_size += 1;
+                                    MessageAcceptance::Reject
+                                }
+                                None => {
+                                    gstats.rejected_topic += 1;
+                                    MessageAcceptance::Reject
+                                }
                             }
                         };
                         let _ = swarm.behaviour_mut().gossipsub.report_message_validation_result(&message_id, &propagation_source, verdict);
@@ -242,6 +279,20 @@ async fn main() -> anyhow::Result<()> {
                 _ => {}
             },
         }
+    }
+}
+
+#[derive(Default)]
+struct GossipStats {
+    accepted: u64,
+    rejected_rate: u64,
+    rejected_size: u64,
+    rejected_topic: u64,
+}
+
+impl GossipStats {
+    fn rejected(&self) -> u64 {
+        self.rejected_rate + self.rejected_size + self.rejected_topic
     }
 }
 

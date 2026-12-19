@@ -2215,10 +2215,15 @@ name = "pocagi-relay"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "asynchronous-codec 0.6.2",
+ "bytes",
  "env_logger",
  "futures",
  "libp2p",
  "log",
+ "quick-protobuf",
+ "quick-protobuf-codec 0.2.0",
+ "thiserror 1.0.69",
  "tokio",
 ]
 

@@ -18,7 +18,6 @@ futures = "0.3"
 libp2p = { version = "0.53", default-features = false, features = [
   "dns",   # libp2p 0.53 websocket does not build without it
   "ed25519",
-  "floodsub",
   "gossipsub", # js-libp2p (Helia) topics
   "identify",
   "macros",
@@ -30,7 +29,17 @@ libp2p = { version = "0.53", default-features = false, features = [
   "yamux",
 ] }
 log = "0.4"
+# Vendored floodsub (src/floodsub) needs what libp2p-floodsub used:
+asynchronous-codec = "0.6"
+bytes = "1"
+quick-protobuf = "0.8"
+quick-protobuf-codec = "0.2"
+thiserror = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
+
+[dev-dependencies]
+# Only the load-test example (examples/loadtest.rs) uses upstream floodsub as the client side.
+libp2p = { version = "0.53", default-features = false, features = ["floodsub", "dns", "ed25519", "macros", "noise", "tcp", "tokio", "websocket", "yamux"] }
 
 [profile.release]
 # The binary is copied to a small VPS; keep it lean.
