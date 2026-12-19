@@ -112,6 +112,8 @@ export function createClient({ makeWorker, document: doc, config } = {}) {
     search: (j) => out(call("search", [json(j)])),
     resolve: (j) => out(call("resolve", [json(j)])),
     run: (j) => out(call("run", [json(j)])),
+    answerPeer: (j) => out(call("answerPeer", [json(j)])),
+    peerLog: () => out(call("peerLog", [])),
     /** For tests and the panel's "reset": stop the worker; the next call starts a new one. */
     _stop() { try { worker?.terminate?.(); } catch {} worker = null; pending.clear(); },
   };

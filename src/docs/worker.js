@@ -11,6 +11,8 @@
 // Methods mirror api.js but take and return plain objects; client.js does the JSON.
 import { MODEL_VERSION, ParseError, contentId, colLetters, parseA1 } from "./model/types.js";
 import { openStore } from "./store/index.js";
+import { flagsOf, cleanColumns } from "./store/store.js";
+import { createPeer } from "./peer.js";
 import { sniff } from "./ingest/sniff.js";
 import { unitsFor, unitsSignature } from "./search/chunk.js";
 import { SearchIndex } from "./search/hybrid.js";
@@ -136,11 +138,24 @@ export function createDocsWorker(deps = {}) {
 
   const getQuery = async () => (queryMod ||= await loadQuery());
 
+  const peer = createPeer({
+    kv: { get: async (k) => (await ensureStore()).kvGet(k), put: async (k, v) => (await ensureStore()).kvPut(k, v) },
+    now: deps.now,
+    getQuery,
+    graphOf: (id) => graphs.get(id),
+    // only files the owner switched "Answer peers" on for; nothing else is visible to peer.js
+    shared: () => [...files.values()]
+      .filter((e) => e.parsed && e.status.flags.shareAnswers && e.status.stage !== "error")
+      .map((e) => ({ id: e.status.id, name: e.status.name, parsed: e.parsed, flags: { ...e.status.flags } })),
+    search: (q, ids, k) => index.search(q, { files: ids, k }),
+  });
+  const ensureStore = async () => { await init(); return store; };
+
   function newStatus(id, name, kind, size, flags) {
     return {
       id, name, kind, size, stage: "queued", progress: 0,
       issues: { info: 0, warning: 0, error: 0 }, issueList: [],
-      flags: { enabled: true, shareAnswers: false, shareName: false, ...flags },
+      flags: { enabled: true, shareAnswers: false, shareName: false, allowRows: false, allowWhatIf: false, columns: [], ...flags },
       semantic: false,
     };
   }
@@ -161,7 +176,7 @@ export function createDocsWorker(deps = {}) {
       store = await (deps.openStore ? deps.openStore() : openStore());
       for (const meta of await store.list()) {
         if (files.has(meta.id)) continue;
-        const e = { status: newStatus(meta.id, meta.name, meta.kind, meta.size, { enabled: !!meta.enabled, shareAnswers: !!meta.shareAnswers, shareName: !!meta.shareName }), parsed: null, bytes: null, job: { cancelled: false }, isNew: false, addedAt: ++order };
+        const e = { status: newStatus(meta.id, meta.name, meta.kind, meta.size, flagsOf(meta)), parsed: null, bytes: null, job: { cancelled: false }, isNew: false, addedAt: ++order };
         files.set(meta.id, e);
         if (meta.version < MODEL_VERSION && meta.hasOriginal) {
           e.bytes = await store.getOriginal(meta.id);
@@ -475,7 +490,8 @@ export function createDocsWorker(deps = {}) {
       await init();
       const e = files.get(id);
       if (!e) throw new Error(`No file with id ${id}`);
-      for (const k of ["enabled", "shareAnswers", "shareName"]) if (flags && k in flags) e.status.flags[k] = !!flags[k];
+      for (const k of ["enabled", "shareAnswers", "shareName", "allowRows", "allowWhatIf"]) if (flags && k in flags) e.status.flags[k] = !!flags[k];
+      if (flags && "columns" in flags) e.status.flags.columns = cleanColumns(flags.columns);
       if (e.parsed) return store.setFlags(id, e.status.flags);
       return { ...e.status.flags }; // not stored yet; saved with the file
     },
@@ -532,6 +548,21 @@ export function createDocsWorker(deps = {}) {
       return (await getQuery()).run(eligible().map((e) => e.parsed), query, { graph: (id) => graphs.get(id) });
     },
 
+    /**
+     * A peer's question, answered here under the owner's per-file policy (see peer.js). Input {q, from};
+     * returns {answer, citations, refused?, reason?}. Never throws for policy reasons.
+     */
+    async answerPeer(input) {
+      await init();
+      return peer.answer(input);
+    },
+
+    /** Requests peers made, newest first: [{at, from, q, files, outcome}], at most 500. */
+    async peerLog() {
+      await init();
+      return peer.log();
+    },
+
     /** Test and diagnostics helper: resolves when no file is parsing or embedding any more. */
     async idle() {
       await init();
@@ -556,7 +587,7 @@ export function createDocsWorker(deps = {}) {
 
 // ---- message handling -----------------------------------------------------------------------------
 
-const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run"]);
+const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "peerLog"]);
 
 /** Handle one {id, method, args} message; `post` receives the reply. */
 export async function handle(core, msg, post) {

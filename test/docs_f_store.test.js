@@ -71,7 +71,7 @@ test("flags default off and persist across reopen", async () => {
   await s.put(dc());
   let [m] = await s.list();
   assert.deepEqual([m.enabled, m.shareAnswers, m.shareName], [false, false, false]);
-  assert.deepEqual(await s.setFlags(m.id, { shareAnswers: true }), { enabled: false, shareAnswers: true, shareName: false });
+  assert.deepEqual(await s.setFlags(m.id, { shareAnswers: true }), { enabled: false, shareAnswers: true, shareName: false, allowRows: false, allowWhatIf: false, columns: [] });
   s.close();
   s = await openStore({ dbName: name });
   [m] = await s.list();

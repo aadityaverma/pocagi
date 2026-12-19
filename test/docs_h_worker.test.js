@@ -200,7 +200,7 @@ test("flags: default enabled, switch off removes the file from search/cards/reso
   const id = await core.add("a.txt", new TextEncoder().encode("The warranty lasts two years."));
   await core.idle();
   assert.equal((await core.search({ q: "warranty" })).passages.length, 1);
-  assert.deepEqual(await core.setFlags(id, { enabled: false, shareName: true }), { enabled: false, shareAnswers: false, shareName: true });
+  assert.deepEqual(await core.setFlags(id, { enabled: false, shareName: true }), { enabled: false, shareAnswers: false, shareName: true, allowRows: false, allowWhatIf: false, columns: [] });
   assert.equal((await core.search({ q: "warranty" })).passages.length, 0);
   assert.equal((await core.run({ kind: "search", q: "warranty" })).passages.length, 0);
   assert.equal((await core.resolve({ q: "x" })).route, "doc");

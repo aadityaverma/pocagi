@@ -41,7 +41,7 @@ test("the worker starts lazily on first call", async () => {
 
 test("exposes exactly the api.js method list, strings in and out", async () => {
   const c = createClient({ makeWorker: fakeWorkerFactory(), config: {} });
-  assert.deepEqual(Object.keys(c).filter((k) => !k.startsWith("_")).sort(), ["add", "cards", "list", "pickFiles", "preview", "ready", "remove", "resolve", "run", "search", "setFlags"]);
+  assert.deepEqual(Object.keys(c).filter((k) => !k.startsWith("_")).sort(), ["add", "answerPeer", "cards", "list", "peerLog", "pickFiles", "preview", "ready", "remove", "resolve", "run", "search", "setFlags"]);
   const bytes = new TextEncoder().encode("Refunds are paid within 14 days.");
   const id = await c.add("terms.txt", bytes);
   assert.equal(typeof id, "string");
@@ -50,7 +50,7 @@ test("exposes exactly the api.js method list, strings in and out", async () => {
   assert.equal(w[0].name, "terms.txt");
   const s = JSON.parse(await c.search(JSON.stringify({ q: "refunds" })));
   assert.equal(s.passages[0].name, "terms.txt");
-  assert.deepEqual(JSON.parse(await c.setFlags(id, JSON.stringify({ shareName: true }))), { enabled: true, shareAnswers: false, shareName: true });
+  assert.deepEqual(JSON.parse(await c.setFlags(id, JSON.stringify({ shareName: true }))), { enabled: true, shareAnswers: false, shareName: true, allowRows: false, allowWhatIf: false, columns: [] });
   const pv = JSON.parse(await c.preview(JSON.stringify({ id })));
   assert.equal(pv.kind, "text");
   assert.deepEqual(JSON.parse(await c.cards("{}")), []);
