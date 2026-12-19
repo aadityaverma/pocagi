@@ -47,7 +47,7 @@ let relayLog = [];
 test.beforeAll(async () => {
   const bin = findBinary();
   if (!bin) throw new Error("pocagi-relay binary not found; run `cargo build` in relay/ or set POCAGI_RELAY_BIN");
-  proc = spawn(bin, [], { env: { ...process.env, RELAY_PORT: String(RELAY_PORT), RUST_LOG: "info,libp2p_gossipsub=warn" } });
+  proc = spawn(bin, [], { env: { ...process.env, RELAY_PORT: String(RELAY_PORT), RUST_LOG: "info,pocagi_relay=debug,libp2p_gossipsub=warn" } });
   proc.stderr.on("data", (d) => relayLog.push(...String(d).split("\n").filter(Boolean)));
   proc.stdout.on("data", (d) => relayLog.push(...String(d).split("\n").filter(Boolean)));
   const end = Date.now() + 15_000;
