@@ -331,3 +331,16 @@ test("bad input is refused and logged without touching files", async () => {
   assert.equal((await r.peer.answer(null)).refused, true);
   assert.equal(r.touched.length, 0);
 });
+
+test("group_by without an aggregate answers with row counts, small groups dropped", async () => {
+  const a = await rigWithQuery(T({ group_by: ["Region"] })).ask();
+  assert.ok(!a.refused, JSON.stringify(a));
+  assert.match(a.answer, /East: 8/);
+  assert.doesNotMatch(a.answer, /South/);
+});
+
+test("the answer never carries file ids, only name/ref/page/section in citations", async () => {
+  const a = await rigWithQuery(T({ group_by: ["Region"], agg: [{ fn: "sum", col: "Revenue" }] })).ask();
+  for (const c of a.citations) assert.deepEqual(Object.keys(c).filter((k) => !["name", "ref", "page", "section"].includes(k)), []);
+  assert.doesNotMatch(JSON.stringify(a), /wb1/);
+});
