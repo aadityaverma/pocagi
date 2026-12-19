@@ -307,7 +307,7 @@ test("9 [E2E_MODEL=1] one question with SmolLM2-360M loaded: docs_choice grammar
   const end = Date.now() + 600_000;
   let loaded = false;
   while (Date.now() < end && !loaded) {
-    loaded = d.console.some((l) => /model (loaded|ready)|engine ready|loaded SmolLM/i.test(l));
+    loaded = d.console.some((l) => /Model initialized/.test(l));
     await sleep(2000);
   }
   await d.shot(testInfo, "model-loading");

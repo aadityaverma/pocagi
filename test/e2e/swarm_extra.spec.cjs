@@ -12,6 +12,19 @@ const { test, expect } = require("@playwright/test");
 const { ROOM, sleep, DocsPage, SwarmPeer, PORT } = require("./helpers.cjs");
 const path = require("node:path");
 
+// Recent Chrome gates page -> 127.0.0.1 sockets behind Local Network Access checks; test (e) talks to a
+// local libp2p node (as helia.spec.cjs does), so turn them off (test-only flag).
+test.use({
+  launchOptions: {
+    args: [
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--disable-backgrounding-occluded-windows",
+      "--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessChecks",
+    ],
+  },
+});
+
 let peers = [];
 test.afterEach(async () => {
   for (const p of peers) await p.close().catch(() => {});
@@ -21,6 +34,33 @@ const track = (p) => (peers.push(p), p);
 
 const FAST = { plan_first: "0" };
 const CHAT = { docs_embed: "0" };
+
+// ---- (a) the room of this run --------------------------------------------------------------------------
+
+test("a the built signalling bundle joins this run's own room, not the public one", async ({ browser }) => {
+  const d = track(await DocsPage.open(browser, { host: "p1", params: CHAT }));
+  const joined = await d.page.evaluate(async () => {
+    const mod = await import("/signal_trystero.js");
+    const rooms = [];
+    const h = mod.startSignal({
+      me: "aaaa",
+      backends: ["nostr"],
+      loaders: { nostr: async () => ({ joinRoom: (_cfg, room) => { rooms.push(room); throw new Error("stop"); } }) },
+      signLink: async () => "x",
+      verifyLink: async () => null,
+      onMessage() {},
+      onPeer() {},
+    });
+    await new Promise((r) => setTimeout(r, 300));
+    h.close();
+    return { rooms, publicRoom: mod.ROOM_ID, parsed: mod.roomFromSearch(location.search) };
+  });
+  expect(joined.parsed).toBe(ROOM);
+  expect(ROOM).toMatch(/^e2e-[0-9a-f]{12}$/);
+  expect(joined.rooms.length).toBeGreaterThan(0);
+  expect(JSON.stringify(joined.rooms[0])).toContain(ROOM);
+  expect(JSON.stringify(joined.rooms[0])).not.toContain(`"${joined.publicRoom}"`);
+});
 
 // ---- (b) chat "Ask the swarm", answered by a second tab -------------------------------------------
 
@@ -146,8 +186,6 @@ test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B peer to peer, with H
   const relay = await startRelay(["pocagi/shards/v1", `pocagi/signal/${ROOM}`]);
   const contexts = [];
   try {
-    const args = ["--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessChecks"];
-    void args; // the suite's launch options (playwright.config.cjs) are used; see helia.spec.cjs for the LNA flags
     const mk = async (name) => {
       const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
       contexts.push(context);
@@ -168,9 +206,9 @@ test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B peer to peer, with H
     test.skip(!gpu, "no WebGPU adapter in this browser");
     const pb = track(await open(B));
     await pa.click(321, 76); // A: Load model (downloads from Hugging Face, then provides its shards by CID)
-    await pa.waitConsole(/model (loaded|ready)|engine ready/i, 900_000);
+    await pa.waitConsole(/Model initialized/, 900_000);
     await pb.click(321, 76); // B: Load model; the weights can only come from A
-    await pb.waitConsole(/model (loaded|ready)|engine ready/i, 900_000);
+    await pb.waitConsole(/Model initialized/, 900_000);
     const stats = await pb.page.evaluate(() => ({ ...(globalThis.pocagiShardSource?.stats ?? {}) }));
     console.log(`[model transfer] B shard sources: ${JSON.stringify(stats)}`);
     expect(stats.helia + stats.peers, "B got shards from a peer").toBeGreaterThan(0);
