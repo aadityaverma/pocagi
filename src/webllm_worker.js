@@ -69,7 +69,8 @@ async function sharePrefetch(cfg) {
 console.log("Worker started.");
 
 async function handleMessage(event) {
-  const { type, data } = event.data;
+  // `req` travels beside `data` (webllm_bridge.js), never inside it.
+  const { type, data, req = null } = event.data;
   if (type === "share_data") {
     // Resolved out of band: the init handler is awaiting this very reply, so it
     // must not wait behind the serialized pump.
@@ -151,7 +152,7 @@ async function handleMessage(event) {
     } else if (type === "generate") {
       if (!engine) throw new Error("Generator not initialized");
       const { messages, options = {} } = data;
-      activeReq = data.req ?? null;
+      activeReq = req;
 
       let request;
       let context = null;
@@ -185,19 +186,19 @@ async function handleMessage(event) {
       let tokenCount = 0;
       const res = await engine.chat(request, (token) => {
         tokenCount += 1;
-        self.postMessage({ type: "token", req: data.req ?? null, data: token });
+        self.postMessage({ type: "token", req, data: token });
       });
       // elapsedMs and tokens let the runtime derive a tokens/second figure.
       self.postMessage({
         type: "finished",
-        req: data.req ?? null,
+        req,
         data: { elapsedMs: res.elapsedMs, tokens: res.tokens ?? tokenCount, context },
       });
       activeReq = null;
     } else if (type === "interrupt") {
       // Ends the running generation, which then reports "finished" normally.
       // A stale interrupt for a previous request must not kill the new one.
-      if (data.req == null || data.req === activeReq) engine?.interrupt();
+      if (req == null || req === activeReq) engine?.interrupt();
     } else if (type === "unload") {
       if (engine) await engine.unload();
       engine = null;
@@ -218,7 +219,7 @@ async function handleMessage(event) {
     } else {
       errorMsg = `${typeof error}: ${String(error)}`;
     }
-    self.postMessage({ type: "error", req: data?.req ?? null, data: errorMsg });
+    self.postMessage({ type: "error", req: event.data?.req ?? null, data: errorMsg });
   }
 }
 
