@@ -3,14 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 npx esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js --log-level=warning
-# EVAL-ONLY PATCH (not committed to src/): the bridge sends the request id at the top level of the "generate"
-# message, but the worker echoes `data.req` (undefined), so every token and "finished" carries req:null and the
-# bridge drops the tokens (webllm.generate resolves with stats and no text). The fake worker in
-# test/webllm_bridge_queue.test.js reads message.req, which hides it. We patch a copy so the eval can get text.
-sed 's|^  const { type, data } = event.data;$|  let { type, data } = event.data; if (data \&\& typeof data === "object" \&\& event.data.req !== undefined) data = { ...data, req: event.data.req };|' src/webllm_worker.js > src/webllm_worker.evalpatched.js
-grep -q 'event.data.req !== undefined' src/webllm_worker.evalpatched.js || { echo "worker patch did not apply"; exit 1; }
-npx esbuild src/webllm_worker.evalpatched.js --bundle --format=esm --outfile=web_demo/webllm_worker.js --log-level=warning
-rm -f src/webllm_worker.evalpatched.js
+npx esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js --log-level=warning
 node scripts/build_docs.mjs >/dev/null
 npx esbuild src/ui/eval/docs_browser.js --bundle --format=iife --outfile=web_demo/docs_eval.js --log-level=warning
 cp scripts/eval_docs_page.html web_demo/docs_eval.html
