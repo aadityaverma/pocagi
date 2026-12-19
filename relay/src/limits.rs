@@ -14,7 +14,7 @@ pub const MAX_CONNS_PER_PEER: u32 = 4;
 /// Incoming connections still in the transport/noise/yamux handshake.
 pub const MAX_PENDING_INCOMING: u32 = 64;
 /// A connection with no protocol using it is closed after this long (was 600 s).
-pub const IDLE_SECS: u64 = 120;
+pub const IDLE_SECS: u64 = 600;
 /// Ping interval. Cloudflare closes a WebSocket idle for 100 s, so keep this well under.
 pub const PING_SECS: u64 = 25;
 /// Largest floodsub message payload forwarded.
@@ -214,7 +214,7 @@ mod tests {
         assert_eq!(d.max_conns, 500);
         assert_eq!(d.max_conns_per_peer, 4);
         assert_eq!(d.max_pending_incoming, 64);
-        assert_eq!(d.idle, Duration::from_secs(120));
+        assert_eq!(d.idle, Duration::from_secs(600));
         assert!(d.ping <= Duration::from_secs(30));
         assert_eq!(d.max_flood_msg, 64 * 1024);
         let l = Limits::from_lookup(|k| match k {

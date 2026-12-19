@@ -45,7 +45,7 @@ All numbers live in `src/limits.rs`; the defaults are what runs with the stock s
 | established connections, total | 500 | `RELAY_MAX_CONNS` | `libp2p::connection_limits` (first behaviour) |
 | established connections per peer id | 4 | `RELAY_MAX_CONNS_PER_PEER` | same |
 | pending incoming (handshaking) | 64 | `RELAY_MAX_PENDING` | same |
-| idle connection timeout | 120 s (was 600) | `RELAY_IDLE_SECS` | swarm config |
+| idle connection timeout | 600 s (unchanged; the connection limits bound resources) | `RELAY_IDLE_SECS` | swarm config |
 | ping interval | 25 s (Cloudflare drops idle WebSockets at 100 s) | `RELAY_PING_SECS` | ping behaviour |
 | floodsub payload | 64 KiB | `RELAY_MAX_MSG_BYTES` (max 120 KiB) | ingress filter |
 | floodsub per peer | 20 msg/s, burst 100 | `RELAY_FLOOD_RATE`, `RELAY_FLOOD_BURST` | token bucket per propagation source |
@@ -124,4 +124,4 @@ second were dropped and counted.
 
 A connection with no stream in use is closed at the idle timeout even though ping runs (ping does
 not keep a connection alive in libp2p 0.53; checked with the `idle` probe), so a quiet
-floodsub-only browser is dropped after 120 s and must reconnect.
+floodsub-only browser is dropped after the idle timeout (600 s by default, as before) and must reconnect.
