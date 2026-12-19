@@ -13,7 +13,14 @@
 //   pickFiles()             -> JSON string[]    opens the browser file picker, adds each pick, returns ids
 //   list()                  -> JSON FileStatus[]
 //   remove(id)              -> ""
-//   setFlags(id, flagsJson) -> JSON Flags       {enabled?, shareAnswers?, shareName?}
+//   setFlags(id, flagsJson) -> JSON Flags       {enabled?, shareAnswers?, shareName?, allowRows?, allowWhatIf?, columns?}
+//                              shareAnswers: "Answer peers from this file" (consent; off by default; nothing is
+//                              visible to peer questions without it). shareName: the file name may appear in a
+//                              peer's citations (else "a shared file"). allowRows: peers may get raw rows, at most
+//                              20 (default: aggregates only). allowWhatIf: peers may ask what-if questions.
+//                              columns: string[] allowlist; when non-empty only these columns may appear in a
+//                              peer answer, filter, sort key, group key or aggregate (default empty = no limit
+//                              beyond the aggregate rules). allowRows/allowWhatIf/columns default off/empty.
 //   preview(json)           -> JSON Preview     {id, sheet?, range?, page?, name?, block?}
 //                              name: a defined name (grid opens there, `highlight` set);
 //                              block: a Block.id (opens the page holding it)
@@ -21,6 +28,12 @@
 //   search(json)            -> JSON SearchResult {q, files?: id[], k?: number}
 //   resolve(json)           -> JSON Resolution  {q, files?: id[]}
 //   run(json)               -> JSON Result      a Query
+//   answerPeer(json)        -> JSON PeerAnswer  {q, from}: a peer's question, answered HERE under the owner's policy
+//                              (see peer.js). Only files with flags.shareAnswers are considered; code only, no model.
+//                              Returns {answer, citations:[{name, ref?, page?, section?}], refused?, reason?}.
+//                              Never returns an id or a raw row unless allowRows; name is "a shared file" unless
+//                              shareName. Rate-limited per `from` (6/min, 60/day, persisted).
+//   peerLog()               -> JSON PeerLogEntry[]  newest first, last 500: {at, from, q, files, outcome}
 //
 // Only files with flags.enabled take part in cards/search/resolve (all files
 // are enabled by default when added in chat; the swarm switch is separate).
@@ -41,8 +54,9 @@ export const API_VERSION = 1;
  * @property {string} [detail]        e.g. "OCR page 3 of 12", "embedding 400/1500"
  * @property {{info:number, warning:number, error:number}} issues
  * @property {import("./model/types.js").ParseIssue[]} [issueList] first 20, for the panel
- * @property {{enabled:boolean, shareAnswers:boolean, shareName:boolean}} flags
- * @property {{sheets:number, tables:number, formulas:number, matchRate:number|null}} [workbook]
+ * @property {{enabled:boolean, shareAnswers:boolean, shareName:boolean, allowRows:boolean, allowWhatIf:boolean, columns:string[]}} flags
+ * @property {{sheets:number, tables:number, formulas:number, matchRate:number|null, columns:string[]}} [workbook]
+ *   columns: distinct column names across the tables (at most 100), for the peer column allowlist picker
  *   matchRate: formula engine's agreement with Excel's cached values (0..1), null if no formulas
  * @property {{pages?:number, blocks:number, ocrPages?:number}} [document]
  * @property {boolean} semantic       true once embeddings are ready (search is BM25-only before)

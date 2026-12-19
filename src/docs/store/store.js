@@ -64,6 +64,28 @@ function countIssues(issues = []) {
 /**
  * @param {{dbName?: string, quotaBytes?: number, dbVersion?: number}} [opts]
  */
+/** The per-file switches as the API reports them; old records without the newer keys read as off/empty. */
+export function flagsOf(m) {
+  return {
+    enabled: !!m.enabled, shareAnswers: !!m.shareAnswers, shareName: !!m.shareName,
+    allowRows: !!m.allowRows, allowWhatIf: !!m.allowWhatIf,
+    columns: Array.isArray(m.columns) ? m.columns.slice() : [],
+  };
+}
+
+/** A column allowlist: at most 200 distinct non-empty strings of at most 200 characters. */
+export function cleanColumns(v) {
+  if (!Array.isArray(v)) return [];
+  const out = [];
+  for (const x of v) {
+    if (typeof x !== "string") continue;
+    const t = x.trim().slice(0, 200);
+    if (t && !out.includes(t)) out.push(t);
+    if (out.length >= 200) break;
+  }
+  return out;
+}
+
 export async function openStore({ dbName = DB_NAME, quotaBytes = DEFAULT_QUOTA_BYTES, dbVersion = DB_VERSION } = {}) {
   let db = null;
   let opening = null;
@@ -94,6 +116,12 @@ export async function openStore({ dbName = DB_NAME, quotaBytes = DEFAULT_QUOTA_B
     return opening;
   }
   await getDb();
+
+  let kv = null;
+  async function getKv() {
+    kv ||= openDB(`${dbName}-kv`, 1, { upgrade(d) { d.createObjectStore("kv", { keyPath: "key" }); } });
+    return kv;
+  }
 
   async function usedBytes(d) {
     let total = 0;
@@ -150,6 +178,9 @@ export async function openStore({ dbName = DB_NAME, quotaBytes = DEFAULT_QUOTA_B
         enabled: prev ? prev.enabled : false,
         shareAnswers: prev ? prev.shareAnswers : false,
         shareName: prev ? prev.shareName : false,
+        allowRows: prev ? !!prev.allowRows : false,
+        allowWhatIf: prev ? !!prev.allowWhatIf : false,
+        columns: prev && Array.isArray(prev.columns) ? prev.columns : [],
         bodyBytes,
         originalBytes: newOrigSize,
         hasOriginal: keepOriginal ? true : !!orig,
@@ -219,12 +250,28 @@ export async function openStore({ dbName = DB_NAME, quotaBytes = DEFAULT_QUOTA_B
         await tx.done.catch(() => {});
         throw new StoreError(`No stored file with id ${id}`, "not_found");
       }
-      for (const k of ["enabled", "shareAnswers", "shareName"]) {
+      for (const k of ["enabled", "shareAnswers", "shareName", "allowRows", "allowWhatIf"]) {
         if (flags && k in flags) m[k] = !!flags[k];
       }
+      if (flags && "columns" in flags) m.columns = cleanColumns(flags.columns);
       await tx.store.put(m);
       await tx.done;
-      return { enabled: m.enabled, shareAnswers: m.shareAnswers, shareName: m.shareName };
+      return flagsOf(m);
+    },
+
+    /**
+     * Small persistent key/value area (peer request log, rate-limit state). It lives in its own database
+     * `<dbName>-kv`, so the main schema (and its version) is untouched. Values must be structured-cloneable.
+     */
+    async kvGet(key) {
+      const d = await getKv();
+      const row = await d.get("kv", key);
+      return row ? row.value : undefined;
+    },
+
+    async kvPut(key, value) {
+      const d = await getKv();
+      await d.put("kv", { key, value });
     },
 
     /** Our own totals plus the browser's estimate when available. */
