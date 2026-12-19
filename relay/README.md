@@ -107,7 +107,7 @@ Cross-compiled on the Mac with zig as the linker (the VPS has 956 MB RAM and no 
 ## Current artifact
 
     dist/pocagi-relay-x86_64-linux
-    sha256  1ad32b28996dbbe86fb80c4e1edb6d457cbf3592c3817423e60c7bcfdd44b60c
+    sha256  4d6a73d543d17022e6392d3a5d12f27b827c51951a6a1e0d9afd02165bc9809e
     size    5583128 bytes
     target  x86_64-unknown-linux-gnu, glibc 2.31 (highest GLIBC_ symbol used: 2.30)
     built with zig 0.17.0, cargo-zigbuild 0.25.1, libp2p 0.53.2 (Cargo.lock)
