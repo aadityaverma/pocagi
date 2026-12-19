@@ -1,7 +1,7 @@
 // The resolver: code builds the candidate queries, the model (if needed) only chooses.
 // Rules route the question, match its words to tables, columns, values, labels and names, and score each candidate.
 import { getIndex, cellAt } from "./indexer.js";
-import { analyze, SUPER_MAX, SUPER_MIN } from "./analyze.js";
+import { analyze, SUPER_MAX, SUPER_MIN, AT_NUMBER } from "./analyze.js";
 import { tokenize, stem, canon, STOP, CONTROL, termSim, bestSim, coverage, wordNumber, parseLooseNumber } from "./text.js";
 import { datePhrase, serialToISO, MONTHS, monthNumber } from "./dates.js";
 import { whatIfCandidates } from "./whatif.js";
@@ -420,6 +420,80 @@ function columnExplainCandidates(A, idx) {
 
 // ---------------------------------------------------------------- resolve
 
+/** Every word that appears in a workbook (cell text, sheet, table and column names, defined names), stemmed. Built once per index. */
+function vocabOf(idx) {
+  if (idx._vocab) return idx._vocab;
+  const v = new Set();
+  const add = (text) => { for (const t of tokenize(String(text))) v.add(stem(t)); };
+  for (const s of idx.file.workbook?.sheets ?? []) {
+    add(s.name);
+    for (const c of s.cells) if (c.t === "string" && c.v) add(c.v);
+  }
+  for (const n of idx.names) add(n.name);
+  return (idx._vocab = v);
+}
+
+/** Proper nouns in the question that no workbook mentions anywhere ("the Paris region" when there is no Paris). */
+function unknownEntities(A, idxs) {
+  return A.proper.filter((w) => {
+    const t = stem(tokenize(w)[0] ?? "");
+    return t && !idxs.some((idx) => vocabOf(idx).has(t));
+  });
+}
+
+const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Files whose name (with extension) or stem (4+ letters; "_" and "-" read as spaces) the question mentions, and the question without those mentions. */
+export function mentionedFiles(files, q) {
+  let question = String(q ?? "");
+  const hit = [];
+  for (const f of files) {
+    const name = String(f.name ?? "");
+    const stem = name.replace(/\.[^.]+$/, "");
+    if (stem.length < 4) continue;
+    const parts = stem.split(/[\s_\-.]+/).filter(Boolean);
+    const words = parts.map(escRe).join("[\\s_\\-.]+");
+    const ext = escRe(name.slice(stem.length + 1));
+    // "stock.csv" or "sales ledger" name a file; a lone word such as "stock" only does next to a word like file, sheet or workbook
+    const kind = "(?:file|workbook|spreadsheet|sheet|document|doc|report|csv|xlsx|pdf|docx)";
+    const bare = parts.length > 1 ? words : `(?:${kind}\\s+${words}|${words}\\s+${kind})`;
+    const re = new RegExp(`(?<![\\w])(?:${words}\\.${ext}|${bare})(?![\\w])`, "i");
+    if (re.test(question)) { hit.push(f); question = question.replace(re, " "); }
+  }
+  return { files: hit, question: question.replace(/\s+/g, " ").trim() };
+}
+
+/** Stemmed words of each text block of a document, with its nearest heading, built once per file. */
+function blockVocab(file) {
+  if (file._blockVocab) return file._blockVocab;
+  const out = [];
+  let heading = "";
+  for (const b of file.doc?.blocks ?? []) {
+    if (b.kind === "heading") heading = b.text;
+    const set = new Set();
+    for (const t of tokenize(`${heading} ${b.text ?? ""}`)) set.add(stem(t));
+    out.push(set);
+  }
+  Object.defineProperty(file, "_blockVocab", { value: out, enumerable: false, configurable: true });
+  return out;
+}
+
+/** Best share of the question's content words that one passage (block plus its heading) contains. */
+function docCoverage(A, docs) {
+  const terms = A.content.filter((t) => !GENERIC.has(t.raw) && !GENERIC.has(t.c)).map((t) => stem(t.raw));
+  if (terms.length < 2) return 0;
+  let best = 0;
+  for (const f of docs) for (const set of blockVocab(f)) best = Math.max(best, terms.filter((t) => set.has(t)).length / terms.length);
+  return best;
+}
+
+/** How much of the question a spreadsheet candidate accounts for (0..1). */
+function candidateCoverage(c, A) {
+  if (c.qcov != null) return c.qcov;
+  if (c.info?.unexplained != null && A.content.length) return Math.max(0, 1 - c.info.unexplained / A.content.length);
+  return 1;
+}
+
 function schemaHint(idxs) {
   const parts = [];
   for (const idx of idxs) for (const t of idx.tables.slice(0, 6)) parts.push(`${idx.name} / ${t.id} (${t.columns.slice(0, 5).map((c) => c.name).join(", ")})`);
@@ -432,6 +506,13 @@ function schemaHint(idxs) {
  * @returns {import("../api.js").Resolution}
  */
 export function resolve(files, q) {
+  // a file named in the question narrows everything to that file ("total units for North in stock.csv")
+  const named = mentionedFiles(files, q);
+  if (named.files.length && named.files.length < files.length) {
+    const r = resolve(named.files, named.question);
+    for (const c of r.candidates) if (c.query.kind === "search") c.query = { kind: "search", q: String(q) };
+    return r;
+  }
   const A = analyze(q);
   const wbs = files.filter((f) => f.workbook);
   const hasDocs = files.some((f) => !f.workbook);
@@ -448,7 +529,7 @@ export function resolve(files, q) {
     for (const idx of idxs) wi.push(...whatIfCandidates(A, idx));
     wi.sort((a, b) => b.score - a.score);
   }
-  const wiStrong = wi.length && wi[0].score >= 0.5 && /\b(what if|suppose|supposing|assuming|assume|let'?s say|say|if|instead)\b|\bwith an?\b|\bwith the\b/.test(A.low);
+  const wiStrong = wi.length && wi[0].score >= 0.5 && (/\b(what if|suppose|supposing|assuming|assume|let'?s say|say|if|instead)\b|\bwith an?\b|\bwith the\b/.test(A.low) || AT_NUMBER.test(A.low));
 
   let explainC = [], cellC = [], tableC = [];
   if (!wiStrong) {
@@ -471,10 +552,32 @@ export function resolve(files, q) {
     route = list[0]?.query.kind === "table" ? "data" : "cell";
   }
 
+  // a name the question relies on that no spreadsheet contains: say so instead of answering about something else
+  const unknown = wiStrong ? [] : unknownEntities(A, idxs);
+  if (unknown.length) {
+    if (hasDocs) return { route: "doc", candidates: [searchCand(0.7, `"${unknown[0]}" is not in the spreadsheets; search the documents`)], decided: true };
+    return {
+      route: A.explain ? "cell" : "data",
+      candidates: [],
+      decided: false,
+      ask: `I couldn't find "${unknown[0]}" in your spreadsheets, so I can't answer that. Which sheet, column or label do you mean? Available: ${schemaHint(idxs)}`,
+    };
+  }
+
   // documents: a doc-style question that no table or label explains well goes to search
   const best = list[0]?.score ?? 0;
   if (hasDocs && (A.doc || best < 0.45) && !wiStrong && best < (A.doc ? 0.7 : 0.45)) {
     return { route: "doc", candidates: [searchCand(0.7, "question reads like a document question"), ...list.slice(0, 2).map((c) => strip(c))].slice(0, MAX_CANDIDATES), decided: !list.length || best < 0.35 };
+  }
+  // mixed corpus: a cell or table that explains only part of the question must not win over a passage that matches
+  // at least as much of it. A clear gap decides for the document; a tie puts the search first but leaves the choice open.
+  if (hasDocs && !wiStrong && list.length && !A.explain) {
+    const dc = docCoverage(A, files.filter((f) => !f.workbook));
+    const cc = candidateCoverage(list[0], A);
+    if (dc >= 0.5 && cc < 0.6 && dc >= cc && best < 0.55) {
+      const clear = dc >= 0.6 && dc - cc >= 0.2;
+      return { route: "doc", candidates: [searchCand(0.7, "a document passage matches the question at least as well as any table or cell"), ...list.slice(0, 2).map((c) => strip(c))].slice(0, MAX_CANDIDATES), decided: clear };
+    }
   }
   if (!list.length || best < 0.3) {
     const hint = schemaHint(idxs);

@@ -1,0 +1,5363 @@
+{
+ "model": "none",
+ "tag": "baseline",
+ "startedAt": "2026-12-19T16:16:25.957Z",
+ "webgpu": "yes",
+ "files": {
+  "ms": 9124,
+  "files": [
+   {
+    "name": "sales_ledger.xlsx",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 2,
+     "warning": 1,
+     "error": 0
+    }
+   },
+   {
+    "name": "budget_vs_actuals.xlsx",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 2,
+     "warning": 3,
+     "error": 0
+    }
+   },
+   {
+    "name": "loan_model.xlsx",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 2,
+     "warning": 1,
+     "error": 0
+    }
+   },
+   {
+    "name": "inventory.xlsx",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 2,
+     "warning": 0,
+     "error": 0
+    }
+   },
+   {
+    "name": "service_terms.docx",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 0,
+     "warning": 0,
+     "error": 0
+    }
+   },
+   {
+    "name": "service_terms.pdf",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 0,
+     "warning": 0,
+     "error": 0
+    }
+   },
+   {
+    "name": "meeting_notes.docx",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 0,
+     "warning": 0,
+     "error": 0
+    }
+   },
+   {
+    "name": "ops_report_q3.pdf",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 1,
+     "warning": 0,
+     "error": 0
+    }
+   },
+   {
+    "name": "ops_report_p2.png",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 0,
+     "warning": 0,
+     "error": 0
+    }
+   },
+   {
+    "name": "scanned_invoice.pdf",
+    "stage": "ready",
+    "semantic": true,
+    "issues": {
+     "info": 2,
+     "warning": 0,
+     "error": 0
+    }
+   }
+  ]
+ },
+ "results": {
+  "main": [
+   {
+    "id": "data-01",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "₹3,585,495",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Total Revenue: ₹3,585,495.\n3585495\n",
+    "ms": 39,
+    "route": "data",
+    "decided": true,
+    "plain": "Total Revenue: ₹3,585,495.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!F4:F303"
+     }
+    ],
+    "table": {
+     "columns": [
+      "sum(Revenue)"
+     ],
+     "rows": [
+      [
+       "3585495"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "table": "Sales!A3:F303",
+     "agg": [
+      {
+       "fn": "sum",
+       "col": "Revenue"
+      }
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 1
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 35
+     },
+     {
+      "step": "run",
+      "ms": 1
+     }
+    ]
+   },
+   {
+    "id": "data-02",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "₹1,119,926,",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "West region revenue (Summary!B13) = ₹1,119,926, calculated as =SUMIFS(SalesRevenue,SalesRegion,\"West\").\n1119926\n",
+    "ms": 5,
+    "route": "cell",
+    "decided": true,
+    "plain": "West region revenue (Summary!B13) = ₹1,119,926, calculated as =SUMIFS(SalesRevenue,SalesRegion,\"West\").",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B13"
+     }
+    ],
+    "table": {
+     "columns": [
+      "West region revenue"
+     ],
+     "rows": [
+      [
+       "1119926"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "ref": "Summary!B13"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 4
+     },
+     {
+      "step": "run",
+      "ms": 1
+     }
+    ]
+   },
+   {
+    "id": "data-03",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "sum(Revenue) by Product, highest first: Thingamajig ₹1,482,891; Gizmo ₹1,132,799; Gadget ₹757,151.\nThingamajig 1482891\nGizmo 1132799\nGadget 757151\nNote: Showing 3 of 5 groups.; sales_ledger.xlsx had no saved values for 353 formulas; they were recalculated here.; Based on 300 rows.",
+    "ms": 5,
+    "route": "data",
+    "decided": false,
+    "plain": "sum(Revenue) by Product, highest first: Thingamajig ₹1,482,891; Gizmo ₹1,132,799; Gadget ₹757,151.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!C5:C303"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!F5:F303"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Product",
+      "sum(Revenue)"
+     ],
+     "rows": [
+      [
+       "Thingamajig",
+       "1482891"
+      ],
+      [
+       "Gizmo",
+       "1132799"
+      ],
+      [
+       "Gadget",
+       "757151"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "table": "Sales!A3:F303",
+     "group_by": [
+      "Product"
+     ],
+     "agg": [
+      {
+       "fn": "sum",
+       "col": "Revenue"
+      }
+     ],
+     "sort": {
+      "by": "sum(Revenue)",
+      "desc": true
+     },
+     "limit": 3
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 3
+     },
+     {
+      "step": "cards",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 1
+     }
+    ]
+   },
+   {
+    "id": "data-04",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "18,",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Gadget orders in East (Summary!B15) = 18, calculated as =COUNTIFS(SalesRegion,\"East\",SalesProduct,\"Gadget\").\n18\n",
+    "ms": 2,
+    "route": "cell",
+    "decided": true,
+    "plain": "Gadget orders in East (Summary!B15) = 18, calculated as =COUNTIFS(SalesRegion,\"East\",SalesProduct,\"Gadget\").",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B15"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Gadget orders in East"
+     ],
+     "rows": [
+      [
+       "18"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "ref": "Summary!B15"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-05",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "₹15,954.92",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Average Gizmo order value (Summary!B16) = ₹15,954.92, calculated as =AVERAGEIFS(SalesRevenue,SalesProduct,\"Gizmo\").\n15954.9155\n",
+    "ms": 2,
+    "route": "cell",
+    "decided": true,
+    "plain": "Average Gizmo order value (Summary!B16) = ₹15,954.92, calculated as =AVERAGEIFS(SalesRevenue,SalesProduct,\"Gizmo\").",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B16"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Average Gizmo order value"
+     ],
+     "rows": [
+      [
+       "15954.9155"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "ref": "Summary!B16"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 2
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-06",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "₹881,798",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Total Revenue where Date between 2025-01-01 and 2025-03-31: ₹881,798.\n881798\n",
+    "ms": 4,
+    "route": "data",
+    "decided": true,
+    "plain": "Total Revenue where Date between 2025-01-01 and 2025-03-31: ₹881,798.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!A4:A303"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!F4:F85"
+     }
+    ],
+    "table": {
+     "columns": [
+      "sum(Revenue)"
+     ],
+     "rows": [
+      [
+       "881798"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "table": "Sales!A3:F303",
+     "filter": [
+      {
+       "col": "Date",
+       "op": "between",
+       "value": [
+        "2025-01-01",
+        "2025-03-31"
+       ]
+      }
+     ],
+     "agg": [
+      {
+       "fn": "sum",
+       "col": "Revenue"
+      }
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 2
+     },
+     {
+      "step": "run",
+      "ms": 2
+     }
+    ]
+   },
+   {
+    "id": "data-07",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "572",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Total Units where Date between 2025-07-01 and 2025-07-31: 572.\n572\n",
+    "ms": 4,
+    "route": "data",
+    "decided": true,
+    "plain": "Total Units where Date between 2025-07-01 and 2025-07-31: 572.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!A4:A303"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!D141:D168"
+     }
+    ],
+    "table": {
+     "columns": [
+      "sum(Units)"
+     ],
+     "rows": [
+      [
+       "572"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "table": "Sales!A3:F303",
+     "filter": [
+      {
+       "col": "Date",
+       "op": "between",
+       "value": [
+        "2025-07-01",
+        "2025-07-31"
+       ]
+      }
+     ],
+     "agg": [
+      {
+       "fn": "sum",
+       "col": "Units"
+      }
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 3
+     },
+     {
+      "step": "run",
+      "ms": 1
+     }
+    ]
+   },
+   {
+    "id": "data-08",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "22.14%",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "First matching row where Region is North: Region North, Revenue ₹793,897, Share 22.14%.\nNorth 793897 0.2214\n",
+    "ms": 5,
+    "route": "data",
+    "decided": false,
+    "plain": "First matching row where Region is North: Region North, Revenue ₹793,897, Share 22.14%.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!H4:H7"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!I4:J4"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Region",
+      "Revenue",
+      "Share"
+     ],
+     "rows": [
+      [
+       "North",
+       "793897",
+       "0.2214"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "table": "Sales!H3:J7",
+     "filter": [
+      {
+       "col": "Region",
+       "op": "=",
+       "value": "North"
+      }
+     ]
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 2
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 2
+     }
+    ]
+   },
+   {
+    "id": "data-09",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "₹64,038",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Highest Revenue: ₹64,038.\n64038\n",
+    "ms": 2,
+    "route": "data",
+    "decided": false,
+    "plain": "Highest Revenue: ₹64,038.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!F4:F303"
+     }
+    ],
+    "table": {
+     "columns": [
+      "max(Revenue)"
+     ],
+     "rows": [
+      [
+       "64038"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "table": "Sales!A3:F303",
+     "agg": [
+      {
+       "fn": "max",
+       "col": "Revenue"
+      }
+     ]
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 1
+     }
+    ]
+   },
+   {
+    "id": "data-10",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "174",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Total Units where Region is North and Product is Widget: 174.\n174\n",
+    "ms": 2,
+    "route": "data",
+    "decided": true,
+    "plain": "Total Units where Region is North and Product is Widget: 174.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!B4:C303"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Sales!D30:D297"
+     }
+    ],
+    "table": {
+     "columns": [
+      "sum(Units)"
+     ],
+     "rows": [
+      [
+       "174"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "table": "Sales!A3:F303",
+     "filter": [
+      {
+       "col": "Region",
+       "op": "=",
+       "value": "North"
+      },
+      {
+       "col": "Product",
+       "op": "=",
+       "value": "Widget"
+      }
+     ],
+     "agg": [
+      {
+       "fn": "sum",
+       "col": "Units"
+      }
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-11",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "₹23,338,200,",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Total actual (Summary!B5) = ₹23,338,200, calculated as =TotalActual.\n23338200\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Total actual (Summary!B5) = ₹23,338,200, calculated as =TotalActual.",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Summary!B5"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Total actual"
+     ],
+     "rows": [
+      [
+       "23338200"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "ref": "Summary!B5"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-12",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Highest by Variance: Department Engineering, Budget FY ₹7,374,600, Actual FY ₹7,551,900, Variance ₹177,300, Variance % 2.4%, Status Over budget.\nEngineering 7374600 7551900 177300 0.024 Over budget\nNote: Left out the total row so it is not counted twice.; Showing 1 of 6 matching rows.; budget_vs_act",
+    "ms": 1,
+    "route": "data",
+    "decided": true,
+    "plain": "Highest by Variance: Department Engineering, Budget FY ₹7,374,600, Actual FY ₹7,551,900, Variance ₹177,300, Variance % 2.4%, Status Over budget.",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Variance!A2:F2"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Department",
+      "Budget FY",
+      "Actual FY",
+      "Variance",
+      "Variance %",
+      "Status"
+     ],
+     "rows": [
+      [
+       "Engineering",
+       "7374600",
+       "7551900",
+       "177300",
+       "0.024",
+       "Over budget"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "table": "Variance!A1:F8",
+     "sort": {
+      "by": "Variance",
+      "desc": true
+     },
+     "limit": 1
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-13",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "₹447,000,",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Sales actual in March (Summary!B13) = ₹447,000, calculated as =INDEX(Actuals!B4:M9,MATCH(\"Sales\",Actuals!A4:A9,0),MATCH(\"Mar\",Actuals!B3:M3,0)).\n447000\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Sales actual in March (Summary!B13) = ₹447,000, calculated as =INDEX(Actuals!B4:M9,MATCH(\"Sales\",Actuals!A4:A9,0),MATCH(\"Mar\",Actuals!B3:M3,0)).",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Summary!B13"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Sales actual in March"
+     ],
+     "rows": [
+      [
+       "447000"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "ref": "Summary!B13"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-14",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "4,",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Departments over budget (Summary!B7) = 4, calculated as =COUNTIF(Variance!F2:F7,\"Over budget\").\n4\n",
+    "ms": 0,
+    "route": "cell",
+    "decided": true,
+    "plain": "Departments over budget (Summary!B7) = 4, calculated as =COUNTIF(Variance!F2:F7,\"Over budget\").",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Summary!B7"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Departments over budget"
+     ],
+     "rows": [
+      [
+       "4"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "ref": "Summary!B7"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-15",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "₹665,200",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Total Apr:Jun where Department is Marketing: ₹665,200.\n665200\n",
+    "ms": 1,
+    "route": "data",
+    "decided": false,
+    "plain": "Total Apr:Jun where Department is Marketing: ₹665,200.",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Budget!A4:A9"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Budget!E6:G6"
+     }
+    ],
+    "table": {
+     "columns": [
+      "sum(Apr:Jun)"
+     ],
+     "rows": [
+      [
+       "665200"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "table": "Budget!A3:N10",
+     "filter": [
+      {
+       "col": "Department",
+       "op": "=",
+       "value": "Marketing"
+      }
+     ],
+     "agg": [
+      {
+       "fn": "sum",
+       "col": "Apr:Jun"
+      }
+     ]
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-16",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "1.77%",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Total variance % (Summary!B14) = 1.77%, calculated as =Variance!E8.\n0.0177\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Total variance % (Summary!B14) = 1.77%, calculated as =Variance!E8.",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Summary!B14"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Total variance %"
+     ],
+     "rows": [
+      [
+       "0.0177"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "ref": "Summary!B14"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-17",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "₹89,708.33",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Average Jan:Dec where Department is HR: ₹89,708.33.\n89708.3333\n",
+    "ms": 2,
+    "route": "data",
+    "decided": true,
+    "plain": "Average Jan:Dec where Department is HR: ₹89,708.33.",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Actuals!A4:A9"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Actuals!B8:M8"
+     }
+    ],
+    "table": {
+     "columns": [
+      "avg(Jan:Dec)"
+     ],
+     "rows": [
+      [
+       "89708.3333"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "table": "Actuals!A3:N10",
+     "filter": [
+      {
+       "col": "Department",
+       "op": "=",
+       "value": "HR"
+      }
+     ],
+     "agg": [
+      {
+       "fn": "avg",
+       "col": "Jan:Dec"
+      }
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-18",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "18",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Number of rows where Status is Reorder: 18.\n18\n",
+    "ms": 2,
+    "route": "data",
+    "decided": true,
+    "plain": "Number of rows where Status is Reorder: 18.",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Stock!I4:I83"
+     }
+    ],
+    "table": {
+     "columns": [
+      "count"
+     ],
+     "rows": [
+      [
+       "18"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "table": "Stock!A3:J83",
+     "filter": [
+      {
+       "col": "Status",
+       "op": "=",
+       "value": "Reorder"
+      }
+     ],
+     "agg": [
+      {
+       "fn": "count"
+      }
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-19",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "₹646,988",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Total Stock Value where Category is Electrical: ₹646,988.\n646988\n",
+    "ms": 2,
+    "route": "data",
+    "decided": true,
+    "plain": "Total Stock Value where Category is Electrical: ₹646,988.",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Stock!C4:C83"
+     },
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Stock!H5:H80"
+     }
+    ],
+    "table": {
+     "columns": [
+      "sum(Stock Value)"
+     ],
+     "rows": [
+      [
+       "646988"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "table": "Stock!A3:J83",
+     "filter": [
+      {
+       "col": "Category",
+       "op": "=",
+       "value": "Electrical"
+      }
+     ],
+     "agg": [
+      {
+       "fn": "sum",
+       "col": "Stock Value"
+      }
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-20",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "sum(Stock Value) by Item, highest first: Pliers ₹1,146,270.\nPliers 1146270\nNote: Showing 1 of 80 groups.; inventory.xlsx had no saved values for 253 formulas; they were recalculated here.; Based on 80 rows.",
+    "ms": 1,
+    "route": "data",
+    "decided": false,
+    "plain": "sum(Stock Value) by Item, highest first: Pliers ₹1,146,270.",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Stock!B42"
+     },
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Stock!H42"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Item",
+      "sum(Stock Value)"
+     ],
+     "rows": [
+      [
+       "Pliers",
+       "1146270"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "table": "Stock!A3:J83",
+     "group_by": [
+      "Item"
+     ],
+     "agg": [
+      {
+       "fn": "sum",
+       "col": "Stock Value"
+      }
+     ],
+     "sort": {
+      "by": "sum(Stock Value)",
+      "desc": true
+     },
+     "limit": 1
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-21",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "₹314.1",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Average Plumbing unit cost (Summary!B9) = ₹314.1, calculated as =AVERAGEIFS(Stock!F4:F83,Stock!C4:C83,\"Plumbing\").\n314.1\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Average Plumbing unit cost (Summary!B9) = ₹314.1, calculated as =AVERAGEIFS(Stock!F4:F83,Stock!C4:C83,\"Plumbing\").",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Summary!B9"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Average Plumbing unit cost"
+     ],
+     "rows": [
+      [
+       "314.1"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "ref": "Summary!B9"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-22",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "5,",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Tools items to reorder (Summary!B8) = 5, calculated as =COUNTIFS(Stock!C4:C83,\"Tools\",Stock!I4:I83,\"Reorder\").\n5\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Tools items to reorder (Summary!B8) = 5, calculated as =COUNTIFS(Stock!C4:C83,\"Tools\",Stock!I4:I83,\"Reorder\").",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Summary!B8"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Tools items to reorder"
+     ],
+     "rows": [
+      [
+       "5"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "ref": "Summary!B8"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-23",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Highest by Lead Days: Supplier ID S05, Name Eastern Distributors, City Kolkata, Lead Days 21.\nS05 Eastern Distributors Kolkata 21\nNote: Showing 1 of 5 matching rows.; inventory.xlsx had no saved values for 253 formulas; they were recalculated here.",
+    "ms": 1,
+    "route": "data",
+    "decided": false,
+    "plain": "Highest by Lead Days: Supplier ID S05, Name Eastern Distributors, City Kolkata, Lead Days 21.",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Suppliers!A8:D8"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Supplier ID",
+      "Name",
+      "City",
+      "Lead Days"
+     ],
+     "rows": [
+      [
+       "S05",
+       "Eastern Distributors",
+       "Kolkata",
+       "21"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "table",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "table": "Suppliers!A3:D8",
+     "sort": {
+      "by": "Lead Days",
+      "desc": true
+     },
+     "limit": 1
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "data-24",
+    "category": "data",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "₹3,862,656.02",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Total interest (Summary!B6) = ₹3,862,656.02, calculated as =B5-LoanAmount.\n3862656.0213\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": false,
+    "plain": "Total interest (Summary!B6) = ₹3,862,656.02, calculated as =B5-LoanAmount.",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B6"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Total interest"
+     ],
+     "rows": [
+      [
+       "3862656.0213"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "ref": "Summary!B6"
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 1
+     }
+    ]
+   },
+   {
+    "id": "data-25",
+    "category": "data",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "₹418,383.99",
+    "citedQuote": null,
+    "citedAny": false,
+    "outcome": "answered",
+    "answerShown": "Interest in year 1 (Summary!B11) = ₹418,383.99, calculated as =SUM(Schedule!E2:E13).\n418383.9941\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Interest in year 1 (Summary!B11) = ₹418,383.99, calculated as =SUM(Schedule!E2:E13).",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B11"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Interest in year 1"
+     ],
+     "rows": [
+      [
+       "418383.9941"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "ref": "Summary!B11"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-01",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹179,274.75",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Commission payable (Summary!B11) = ₹179,274.75, calculated as =ROUND(B7*B3,2).\n179274.75\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Commission payable (Summary!B11) = ₹179,274.75, calculated as =ROUND(B7*B3,2).",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B11"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Commission payable"
+     ],
+     "rows": [
+      [
+       "179274.75"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "ref": "Summary!B11"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-02",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Commission payable (Summary!B11) = ₹179,274.75, calculated as =ROUND(B7*B3,2). Inputs: Summary!B7 (Total revenue) = ₹3,585,495 [=SUM(SalesRevenue)]; Summary!B3 (Commission rate) = 5%.\nSummary!B7 Total revenue ₹3,585,495 =SUM(SalesRevenue)\nSummary!B3 Commission rate 5% \nNote: sales_ledger.xlsx had no",
+    "ms": 2,
+    "route": "cell",
+    "decided": true,
+    "plain": "Commission payable (Summary!B11) = ₹179,274.75, calculated as =ROUND(B7*B3,2). Inputs: Summary!B7 (Total revenue) = ₹3,585,495 [=SUM(SalesRevenue)]; Summary!B3 (Commission rate) = 5%.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B11"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B7"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B3"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "value",
+      "formula"
+     ],
+     "rows": [
+      [
+       "Summary!B7",
+       "Total revenue",
+       "₹3,585,495",
+       "=SUM(SalesRevenue)"
+      ],
+      [
+       "Summary!B3",
+       "Commission rate",
+       "5%",
+       ""
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "explain",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "ref": "Summary!B11"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-03",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹49,236.98",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Monthly EMI (Summary!B4) = ₹49,236.98, calculated as =PMT(B3,TenureYears*12,-LoanAmount).\n49236.9779\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Monthly EMI (Summary!B4) = ₹49,236.98, calculated as =PMT(B3,TenureYears*12,-LoanAmount).",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B4"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Monthly EMI"
+     ],
+     "rows": [
+      [
+       "49236.9779"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "ref": "Summary!B4"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-04",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "EMI (Schedule!D2) = ₹49,236.98, calculated as =Summary!$B$4. Inputs: Summary!B4 (Monthly EMI) = ₹49,236.98 [=PMT(B3,TenureYears*12,-LoanAmount)].\nSummary!B4 Monthly EMI ₹49,236.98 =PMT(B3,TenureYears*12,-LoanAmount)\nNote: loan_model.xlsx had no saved values for 230 formulas; they were recalculated h",
+    "ms": 1,
+    "route": "cell",
+    "decided": false,
+    "plain": "EMI (Schedule!D2) = ₹49,236.98, calculated as =Summary!$B$4. Inputs: Summary!B4 (Monthly EMI) = ₹49,236.98 [=PMT(B3,TenureYears*12,-LoanAmount)].",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Schedule!D2"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B4"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "value",
+      "formula"
+     ],
+     "rows": [
+      [
+       "Summary!B4",
+       "Monthly EMI",
+       "₹49,236.98",
+       "=PMT(B3,TenureYears*12,-LoanAmount)"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "explain",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "ref": "Schedule!D2"
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-05",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Loan end date (Summary!B9) = 2040-04-30, calculated as =EOMONTH(StartDate,TenureYears*12).\n2040-04-30\nNote: loan_model.xlsx had no saved values for 230 formulas; they were recalculated here.",
+    "ms": 0,
+    "route": "cell",
+    "decided": true,
+    "plain": "Loan end date (Summary!B9) = 2040-04-30, calculated as =EOMONTH(StartDate,TenureYears*12).",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B9"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Loan end date"
+     ],
+     "rows": [
+      [
+       "2040-04-30"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "ref": "Summary!B9"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-06",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Variance % (Engineering) (Variance!E2) = 2.4%, calculated as =IFERROR(D2/B2,0). Inputs: Variance!D2 (Variance (Engineering)) = ₹177,300 [=C2-B2]; Variance!B2 (Budget FY (Engineering)) = ₹7,374,600 [=Budget!N4].\nVariance!D2 Variance (Engineering) ₹177,300 =C2-B2\nVariance!B2 Budget FY (Engineering) ₹7",
+    "ms": 1,
+    "route": "cell",
+    "decided": false,
+    "plain": "Variance % (Engineering) (Variance!E2) = 2.4%, calculated as =IFERROR(D2/B2,0). Inputs: Variance!D2 (Variance (Engineering)) = ₹177,300 [=C2-B2]; Variance!B2 (Budget FY (Engineering)) = ₹7,374,600 [=Budget!N4].",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Variance!E2"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Variance!D2"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Variance!B2"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "value",
+      "formula"
+     ],
+     "rows": [
+      [
+       "Variance!D2",
+       "Variance (Engineering)",
+       "₹177,300",
+       "=C2-B2"
+      ],
+      [
+       "Variance!B2",
+       "Budget FY (Engineering)",
+       "₹7,374,600",
+       "=Budget!N4"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "explain",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "ref": "Variance!E2"
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-07",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Status (SKU1001) (Stock!I4) = OK, calculated as =IF(D4<=E4*SafetyFactor,\"Reorder\",\"OK\"). Inputs: Stock!E4 (Reorder Level (SKU1001)) = 25; Stock!D4 (Qty (SKU1001)) = 157; Summary!B3 (Safety factor) = 1. Named cells: SafetyFactor = Summary!B3 (Safety factor).\nStock!E4 Reorder Level (SKU1001) 25 \nStock",
+    "ms": 2,
+    "route": "cell",
+    "decided": false,
+    "plain": "Status (SKU1001) (Stock!I4) = OK, calculated as =IF(D4<=E4*SafetyFactor,\"Reorder\",\"OK\"). Inputs: Stock!E4 (Reorder Level (SKU1001)) = 25; Stock!D4 (Qty (SKU1001)) = 157; Summary!B3 (Safety factor) = 1. Named cells: SafetyFactor = Summary!B3 (Safety factor).",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Stock!I4"
+     },
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Stock!E4"
+     },
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Stock!D4"
+     },
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Summary!B3"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "value",
+      "formula"
+     ],
+     "rows": [
+      [
+       "Stock!E4",
+       "Reorder Level (SKU1001)",
+       "25",
+       ""
+      ],
+      [
+       "Stock!D4",
+       "Qty (SKU1001)",
+       "157",
+       ""
+      ],
+      [
+       "Summary!B3",
+       "Safety factor",
+       "1",
+       ""
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "explain",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "ref": "Stock!I4"
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-08",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "91.94%",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Target achievement (Summary!B12) = 91.94%, calculated as =B7/B4.\n0.9194\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Target achievement (Summary!B12) = 91.94%, calculated as =B7/B4.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B12"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Target achievement"
+     ],
+     "rows": [
+      [
+       "0.9194"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "ref": "Summary!B12"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-09",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "14,",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Lead days, supplier S03 (Summary!B11) = 14, calculated as =XLOOKUP(\"S03\",Suppliers!A4:A8,Suppliers!D4:D8).\n14\n",
+    "ms": 1,
+    "route": "cell",
+    "decided": true,
+    "plain": "Lead days, supplier S03 (Summary!B11) = 14, calculated as =XLOOKUP(\"S03\",Suppliers!A4:A8,Suppliers!D4:D8).",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Summary!B11"
+     }
+    ],
+    "table": {
+     "columns": [
+      "Lead days, supplier S03"
+     ],
+     "rows": [
+      [
+       "14"
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "cell",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "ref": "Summary!B11"
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "cell-10",
+    "category": "cell",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "coverage": 1,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "Gross margin (Summary!B21) = ₹1,433,868, calculated as =SUM(Calc!E2:E6). Inputs: Calc!E2:E6 (Margin): 5 filled cells, e.g. ₹60,008, ₹302,741, ₹452,159.\nCalc!E2:E6 Margin (Widget) 5 cells \nNote: sales_ledger.xlsx had no saved values for 353 formulas; they were recalculated here.",
+    "ms": 4,
+    "route": "cell",
+    "decided": false,
+    "plain": "Gross margin (Summary!B21) = ₹1,433,868, calculated as =SUM(Calc!E2:E6). Inputs: Calc!E2:E6 (Margin): 5 filled cells, e.g. ₹60,008, ₹302,741, ₹452,159.",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B21"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Calc!E2:E6"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "value",
+      "formula"
+     ],
+     "rows": [
+      [
+       "Calc!E2:E6",
+       "Margin (Widget)",
+       "5 cells",
+       ""
+      ]
+     ]
+    },
+    "whatif": null,
+    "query": {
+     "kind": "explain",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "ref": "Summary!B21"
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "cards",
+      "ms": 2
+     },
+     {
+      "step": "run",
+      "ms": 0
+     }
+    ]
+   },
+   {
+    "id": "whatif-loan-rate-9",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹50,713.33",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Annual interest rate (Inputs!B4) = 9% (was 8.5%): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹50,713.33 (change +1,476.35).\n\n{\"Summary!B4\":{\"t\":\"number\",\"v\":50713.329208089046}}",
+    "ms": 26,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Annual interest rate (Inputs!B4) = 9% (was 8.5%): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹50,713.33 (change +1,476.35).",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Inputs!B4"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B4"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B4",
+       "Monthly EMI",
+       "₹49,236.98",
+       "₹50,713.33",
+       "1,476.35"
+      ],
+      [
+       "Summary!B5",
+       "Total payable",
+       "₹8,862,656.02",
+       "₹9,128,399.26",
+       "265,743.24"
+      ],
+      [
+       "Summary!B6",
+       "Total interest",
+       "₹3,862,656.02",
+       "₹4,128,399.26",
+       "265,743.24"
+      ],
+      [
+       "Summary!B11",
+       "Interest in year 1",
+       "₹418,383.99",
+       "₹443,293.09",
+       "24,909.1"
+      ],
+      [
+       "Schedule!G37",
+       "Closing",
+       "₹4,435,541.74",
+       "₹4,456,235.61",
+       "20,693.87"
+      ],
+      [
+       "Summary!B10",
+       "Balance after 36 months",
+       "₹4,435,541.74",
+       "₹4,456,235.61",
+       "20,693.87"
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B4": {
+       "t": "number",
+       "v": 49236.97789627968
+      }
+     },
+     "after": {
+      "Summary!B4": {
+       "t": "number",
+       "v": 50713.329208089046
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B5",
+       "before": {
+        "t": "number",
+        "v": 8862656.021330342
+       },
+       "after": {
+        "t": "number",
+        "v": 9128399.257456029
+       },
+       "delta": 265743.23612568714
+      },
+      {
+       "cell": "Summary!B6",
+       "before": {
+        "t": "number",
+        "v": 3862656.0213303417
+       },
+       "after": {
+        "t": "number",
+        "v": 4128399.257456029
+       },
+       "delta": 265743.23612568714
+      },
+      {
+       "cell": "Summary!B11",
+       "before": {
+        "t": "number",
+        "v": 418383.99414778175
+       },
+       "after": {
+        "t": "number",
+        "v": 443293.0943749057
+       },
+       "delta": 24909.10022712394
+      },
+      {
+       "cell": "Schedule!G37",
+       "before": {
+        "t": "number",
+        "v": 4435541.740352869
+       },
+       "after": {
+        "t": "number",
+        "v": 4456235.614070278
+       },
+       "delta": 20693.873717408627
+      },
+      {
+       "cell": "Summary!B10",
+       "before": {
+        "t": "number",
+        "v": 4435541.740352869
+       },
+       "after": {
+        "t": "number",
+        "v": 4456235.614070278
+       },
+       "delta": 20693.873717408627
+      },
+      {
+       "cell": "Summary!B14",
+       "before": {
+        "t": "number",
+        "v": 564458.2596471298
+       },
+       "after": {
+        "t": "number",
+        "v": 543764.3859297215
+       },
+       "delta": -20693.873717408278
+      },
+      {
+       "cell": "Schedule!G36",
+       "before": {
+        "t": "number",
+        "v": 4453234.970541148
+       },
+       "after": {
+        "t": "number",
+        "v": 4473398.454866866
+       },
+       "delta": 20163.484325717203
+      },
+      {
+       "cell": "Schedule!C37",
+       "before": {
+        "t": "number",
+        "v": 4453234.970541148
+       },
+       "after": {
+        "t": "number",
+        "v": 4473398.454866866
+       },
+       "delta": 20163.484325717203
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "set": {
+      "Inputs!B4": 0.09
+     },
+     "watch": [
+      "Summary!B4"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 22
+     },
+     {
+      "step": "run",
+      "ms": 4
+     }
+    ]
+   },
+   {
+    "id": "whatif-loan-amount-60l",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹59,084.37",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Loan amount (Inputs!B3) = ₹6,000,000 (was ₹5,000,000): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹59,084.37 (change +9,847.4).\n\n{\"Summary!B4\":{\"t\":\"number\",\"v\":59084.373475535605}}",
+    "ms": 12,
+    "route": "whatif",
+    "decided": false,
+    "plain": "If Loan amount (Inputs!B3) = ₹6,000,000 (was ₹5,000,000): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹59,084.37 (change +9,847.4).",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Inputs!B3"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B4"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B4",
+       "Monthly EMI",
+       "₹49,236.98",
+       "₹59,084.37",
+       "9,847.4"
+      ],
+      [
+       "Summary!B5",
+       "Total payable",
+       "₹8,862,656.02",
+       "₹10,635,187.23",
+       "1,772,531.2"
+      ],
+      [
+       "Schedule!C2",
+       "Opening",
+       "₹5,000,000",
+       "₹6,000,000",
+       "1,000,000"
+      ],
+      [
+       "Schedule!G2",
+       "Closing",
+       "₹4,986,179.69",
+       "₹5,983,415.63",
+       "997,235.94"
+      ],
+      [
+       "Schedule!C3",
+       "Opening",
+       "₹4,986,179.69",
+       "₹5,983,415.63",
+       "997,235.94"
+      ],
+      [
+       "Schedule!G3",
+       "Closing",
+       "₹4,972,261.48",
+       "₹5,966,713.78",
+       "994,452.3"
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B4": {
+       "t": "number",
+       "v": 49236.97789627968
+      }
+     },
+     "after": {
+      "Summary!B4": {
+       "t": "number",
+       "v": 59084.373475535605
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B5",
+       "before": {
+        "t": "number",
+        "v": 8862656.021330342
+       },
+       "after": {
+        "t": "number",
+        "v": 10635187.22559641
+       },
+       "delta": 1772531.2042660676
+      },
+      {
+       "cell": "Schedule!C2",
+       "before": {
+        "t": "number",
+        "v": 5000000
+       },
+       "after": {
+        "t": "number",
+        "v": 6000000
+       },
+       "delta": 1000000
+      },
+      {
+       "cell": "Schedule!G2",
+       "before": {
+        "t": "number",
+        "v": 4986179.688770387
+       },
+       "after": {
+        "t": "number",
+        "v": 5983415.626524464
+       },
+       "delta": 997235.9377540769
+      },
+      {
+       "cell": "Schedule!C3",
+       "before": {
+        "t": "number",
+        "v": 4986179.688770387
+       },
+       "after": {
+        "t": "number",
+        "v": 5983415.626524464
+       },
+       "delta": 997235.9377540769
+      },
+      {
+       "cell": "Schedule!G3",
+       "before": {
+        "t": "number",
+        "v": 4972261.483669564
+       },
+       "after": {
+        "t": "number",
+        "v": 5966713.780403477
+       },
+       "delta": 994452.296733913
+      },
+      {
+       "cell": "Schedule!C4",
+       "before": {
+        "t": "number",
+        "v": 4972261.483669564
+       },
+       "after": {
+        "t": "number",
+        "v": 5966713.780403477
+       },
+       "delta": 994452.296733913
+      },
+      {
+       "cell": "Schedule!G4",
+       "before": {
+        "t": "number",
+        "v": 4958244.69128261
+       },
+       "after": {
+        "t": "number",
+        "v": 5949893.629539133
+       },
+       "delta": 991648.9382565226
+      },
+      {
+       "cell": "Schedule!C5",
+       "before": {
+        "t": "number",
+        "v": 4958244.69128261
+       },
+       "after": {
+        "t": "number",
+        "v": 5949893.629539133
+       },
+       "delta": 991648.9382565226
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "set": {
+      "Inputs!B3": 6000000
+     },
+     "watch": [
+      "Summary!B4"
+     ]
+    },
+    "choice": {
+     "t": "invalid"
+    },
+    "modelCalls": [
+     {
+      "kind": "choice",
+      "error": "no model loaded",
+      "ms": 0
+     },
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 8
+     },
+     {
+      "step": "cards",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 4
+     }
+    ]
+   },
+   {
+    "id": "whatif-loan-tenure-20",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹5,413,878.8",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Tenure (years) (Inputs!B5) = 20 (was 15): Total interest (Summary!B6) goes from ₹3,862,656.02 to ₹5,413,878.8 (change +1,551,222.78).\n\n{\"Summary!B6\":{\"t\":\"number\",\"v\":5413878.80038641}}",
+    "ms": 29,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Tenure (years) (Inputs!B5) = 20 (was 15): Total interest (Summary!B6) goes from ₹3,862,656.02 to ₹5,413,878.8 (change +1,551,222.78).",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Inputs!B5"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B6"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B6",
+       "Total interest",
+       "₹3,862,656.02",
+       "₹5,413,878.8",
+       "1,551,222.78"
+      ],
+      [
+       "Summary!B5",
+       "Total payable",
+       "₹8,862,656.02",
+       "₹10,413,878.8",
+       "1,551,222.78"
+      ],
+      [
+       "Summary!B14",
+       "Principal repaid in 3 years",
+       "₹564,458.26",
+       "₹325,699.58",
+       "-238,758.68"
+      ],
+      [
+       "Schedule!G37",
+       "Closing",
+       "₹4,435,541.74",
+       "₹4,674,300.42",
+       "238,758.68"
+      ],
+      [
+       "Summary!B10",
+       "Balance after 36 months",
+       "₹4,435,541.74",
+       "₹4,674,300.42",
+       "238,758.68"
+      ],
+      [
+       "Schedule!G36",
+       "Closing",
+       "₹4,453,234.97",
+       "₹4,684,509.64",
+       "231,274.67"
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B6": {
+       "t": "number",
+       "v": 3862656.0213303417
+      }
+     },
+     "after": {
+      "Summary!B6": {
+       "t": "number",
+       "v": 5413878.80038641
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B5",
+       "before": {
+        "t": "number",
+        "v": 8862656.021330342
+       },
+       "after": {
+        "t": "number",
+        "v": 10413878.80038641
+       },
+       "delta": 1551222.7790560685
+      },
+      {
+       "cell": "Summary!B6",
+       "before": {
+        "t": "number",
+        "v": 3862656.0213303417
+       },
+       "after": {
+        "t": "number",
+        "v": 5413878.80038641
+       },
+       "delta": 1551222.7790560685
+      },
+      {
+       "cell": "Summary!B14",
+       "before": {
+        "t": "number",
+        "v": 564458.2596471298
+       },
+       "after": {
+        "t": "number",
+        "v": 325699.58052236884
+       },
+       "delta": -238758.67912476097
+      },
+      {
+       "cell": "Schedule!G37",
+       "before": {
+        "t": "number",
+        "v": 4435541.740352869
+       },
+       "after": {
+        "t": "number",
+        "v": 4674300.419477629
+       },
+       "delta": 238758.6791247595
+      },
+      {
+       "cell": "Summary!B10",
+       "before": {
+        "t": "number",
+        "v": 4435541.740352869
+       },
+       "after": {
+        "t": "number",
+        "v": 4674300.419477629
+       },
+       "delta": 238758.6791247595
+      },
+      {
+       "cell": "Schedule!G36",
+       "before": {
+        "t": "number",
+        "v": 4453234.970541148
+       },
+       "after": {
+        "t": "number",
+        "v": 4684509.637877606
+       },
+       "delta": 231274.6673364574
+      },
+      {
+       "cell": "Schedule!C37",
+       "before": {
+        "t": "number",
+        "v": 4453234.970541148
+       },
+       "after": {
+        "t": "number",
+        "v": 4684509.637877606
+       },
+       "delta": 231274.6673364574
+      },
+      {
+       "cell": "Schedule!G35",
+       "before": {
+        "t": "number",
+        "v": 4470803.755171629
+       },
+       "after": {
+        "t": "number",
+        "v": 4694647.049611137
+       },
+       "delta": 223843.29443950858
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "set": {
+      "Inputs!B5": 20
+     },
+     "watch": [
+      "Summary!B6"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 26
+     },
+     {
+      "step": "run",
+      "ms": 3
+     }
+    ]
+   },
+   {
+    "id": "whatif-loan-tenure-10",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹61,992.84",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Tenure (years) (Inputs!B5) = 10 (was 15): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹61,992.84 (change +12,755.87).\n\n{\"Summary!B4\":{\"t\":\"number\",\"v\":61992.84443725558}}",
+    "ms": 19,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Tenure (years) (Inputs!B5) = 10 (was 15): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹61,992.84 (change +12,755.87).",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Inputs!B5"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B4"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B4",
+       "Monthly EMI",
+       "₹49,236.98",
+       "₹61,992.84",
+       "12,755.87"
+      ],
+      [
+       "Summary!B5",
+       "Total payable",
+       "₹8,862,656.02",
+       "₹7,439,141.33",
+       "-1,423,514.69"
+      ],
+      [
+       "Summary!B6",
+       "Total interest",
+       "₹3,862,656.02",
+       "₹2,439,141.33",
+       "-1,423,514.69"
+      ],
+      [
+       "Schedule!G37",
+       "Closing",
+       "₹4,435,541.74",
+       "₹3,914,558.23",
+       "-520,983.51"
+      ],
+      [
+       "Summary!B10",
+       "Balance after 36 months",
+       "₹4,435,541.74",
+       "₹3,914,558.23",
+       "-520,983.51"
+      ],
+      [
+       "Summary!B14",
+       "Principal repaid in 3 years",
+       "₹564,458.26",
+       "₹1,085,441.77",
+       "520,983.51"
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B4": {
+       "t": "number",
+       "v": 49236.97789627968
+      }
+     },
+     "after": {
+      "Summary!B4": {
+       "t": "number",
+       "v": 61992.84443725558
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B5",
+       "before": {
+        "t": "number",
+        "v": 8862656.021330342
+       },
+       "after": {
+        "t": "number",
+        "v": 7439141.33247067
+       },
+       "delta": -1423514.6888596714
+      },
+      {
+       "cell": "Summary!B6",
+       "before": {
+        "t": "number",
+        "v": 3862656.0213303417
+       },
+       "after": {
+        "t": "number",
+        "v": 2439141.3324706703
+       },
+       "delta": -1423514.6888596714
+      },
+      {
+       "cell": "Schedule!G37",
+       "before": {
+        "t": "number",
+        "v": 4435541.740352869
+       },
+       "after": {
+        "t": "number",
+        "v": 3914558.2322114287
+       },
+       "delta": -520983.50814144034
+      },
+      {
+       "cell": "Summary!B10",
+       "before": {
+        "t": "number",
+        "v": 4435541.740352869
+       },
+       "after": {
+        "t": "number",
+        "v": 3914558.2322114287
+       },
+       "delta": -520983.50814144034
+      },
+      {
+       "cell": "Summary!B14",
+       "before": {
+        "t": "number",
+        "v": 564458.2596471298
+       },
+       "after": {
+        "t": "number",
+        "v": 1085441.7677885692
+       },
+       "delta": 520983.5081414394
+      },
+      {
+       "cell": "Schedule!G36",
+       "before": {
+        "t": "number",
+        "v": 4453234.970541148
+       },
+       "after": {
+        "t": "number",
+        "v": 3948581.95447118
+       },
+       "delta": -504653.01606996823
+      },
+      {
+       "cell": "Schedule!C37",
+       "before": {
+        "t": "number",
+        "v": 4453234.970541148
+       },
+       "after": {
+        "t": "number",
+        "v": 3948581.95447118
+       },
+       "delta": -504653.01606996823
+      },
+      {
+       "cell": "Schedule!G35",
+       "before": {
+        "t": "number",
+        "v": 4470803.755171629
+       },
+       "after": {
+        "t": "number",
+        "v": 3982366.370451074
+       },
+       "delta": -488437.3847205546
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "set": {
+      "Inputs!B5": 10
+     },
+     "watch": [
+      "Summary!B4"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 16
+     },
+     {
+      "step": "run",
+      "ms": 3
+     }
+    ]
+   },
+   {
+    "id": "whatif-loan-income",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "49.24%",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Monthly income (Inputs!B8) = ₹100,000 (was ₹150,000): EMI to income ratio (Summary!B8) goes from 32.82% to 49.24% (change +0.16).\nSummary!B8 EMI to income ratio 32.82% 49.24% 0.16\nSummary!B12 Affordability Affordable Stretch \n{\"Summary!B8\":{\"t\":\"number\",\"v\":0.49236977896279677}}",
+    "ms": 8,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Monthly income (Inputs!B8) = ₹100,000 (was ₹150,000): EMI to income ratio (Summary!B8) goes from 32.82% to 49.24% (change +0.16).",
+    "citations": [
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Inputs!B8"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": "Summary!B8"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B8",
+       "EMI to income ratio",
+       "32.82%",
+       "49.24%",
+       "0.16"
+      ],
+      [
+       "Summary!B12",
+       "Affordability",
+       "Affordable",
+       "Stretch",
+       ""
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B8": {
+       "t": "number",
+       "v": 0.32824651930853116
+      }
+     },
+     "after": {
+      "Summary!B8": {
+       "t": "number",
+       "v": 0.49236977896279677
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B8",
+       "before": {
+        "t": "number",
+        "v": 0.32824651930853116
+       },
+       "after": {
+        "t": "number",
+        "v": 0.49236977896279677
+       },
+       "delta": 0.1641232596542656
+      },
+      {
+       "cell": "Summary!B12",
+       "before": {
+        "t": "string",
+        "v": "Affordable"
+       },
+       "after": {
+        "t": "string",
+        "v": "Stretch"
+       },
+       "delta": null
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+     "set": {
+      "Inputs!B8": 100000
+     },
+     "watch": [
+      "Summary!B8"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 5
+     },
+     {
+      "step": "run",
+      "ms": 3
+     }
+    ]
+   },
+   {
+    "id": "whatif-sales-commission-7",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹250,984.65",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Commission rate (Summary!B3) = 7% (was 5%): Commission payable (Summary!B11) goes from ₹179,274.75 to ₹250,984.65 (change +71,709.9).\nSummary!B11 Commission payable ₹179,274.75 ₹250,984.65 71,709.9\n{\"Summary!B11\":{\"t\":\"number\",\"v\":250984.65}}",
+    "ms": 7,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Commission rate (Summary!B3) = 7% (was 5%): Commission payable (Summary!B11) goes from ₹179,274.75 to ₹250,984.65 (change +71,709.9).",
+    "citations": [
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B3"
+     },
+     {
+      "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+      "name": "sales_ledger.xlsx",
+      "ref": "Summary!B11"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B11",
+       "Commission payable",
+       "₹179,274.75",
+       "₹250,984.65",
+       "71,709.9"
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B11": {
+       "t": "number",
+       "v": 179274.75
+      }
+     },
+     "after": {
+      "Summary!B11": {
+       "t": "number",
+       "v": 250984.65
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B11",
+       "before": {
+        "t": "number",
+        "v": 179274.75
+       },
+       "after": {
+        "t": "number",
+        "v": 250984.65
+       },
+       "delta": 71709.9
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "2db3e8e8a3eb1af599bfffab0456b1b8ef711f221778bd9f6202e5b33638c5fb",
+     "set": {
+      "Summary!B3": 0.07
+     },
+     "watch": [
+      "Summary!B11"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 4
+     },
+     {
+      "step": "run",
+      "ms": 3
+     }
+    ]
+   },
+   {
+    "id": "whatif-budget-contingency-5",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹24,080,070",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Contingency % (Summary!B3) = 5% (was 3%): Budget incl. contingency (Summary!B12) goes from ₹23,621,402 to ₹24,080,070 (change +458,668).\nSummary!B12 Budget incl. contingency ₹23,621,402 ₹24,080,070 458,668\n{\"Summary!B12\":{\"t\":\"number\",\"v\":24080070}}",
+    "ms": 8,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Contingency % (Summary!B3) = 5% (was 3%): Budget incl. contingency (Summary!B12) goes from ₹23,621,402 to ₹24,080,070 (change +458,668).",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Summary!B3"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Summary!B12"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B12",
+       "Budget incl. contingency",
+       "₹23,621,402",
+       "₹24,080,070",
+       "458,668"
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B12": {
+       "t": "number",
+       "v": 23621402
+      }
+     },
+     "after": {
+      "Summary!B12": {
+       "t": "number",
+       "v": 24080070
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B12",
+       "before": {
+        "t": "number",
+        "v": 23621402
+       },
+       "after": {
+        "t": "number",
+        "v": 24080070
+       },
+       "delta": 458668
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "set": {
+      "Summary!B3": 0.05
+     },
+     "watch": [
+      "Summary!B12"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 6
+     },
+     {
+      "step": "run",
+      "ms": 2
+     }
+    ]
+   },
+   {
+    "id": "whatif-budget-eng-jan",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "₹23,276,300",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Jan (Engineering) (Budget!B4) = ₹900,000 (was ₹557,100): Total budget (Summary!B4) goes from ₹22,933,400 to ₹23,276,300 (change +342,900).\n\n{\"Summary!B4\":{\"t\":\"number\",\"v\":23276300}}",
+    "ms": 11,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Jan (Engineering) (Budget!B4) = ₹900,000 (was ₹557,100): Total budget (Summary!B4) goes from ₹22,933,400 to ₹23,276,300 (change +342,900).",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Budget!B4"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": "Summary!B4"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B4",
+       "Total budget",
+       "₹22,933,400",
+       "₹23,276,300",
+       "342,900"
+      ],
+      [
+       "Summary!B12",
+       "Budget incl. contingency",
+       "₹23,621,402",
+       "₹23,974,589",
+       "353,187"
+      ],
+      [
+       "Budget!N4",
+       "FY Total (Engineering)",
+       "₹7,374,600",
+       "₹7,717,500",
+       "342,900"
+      ],
+      [
+       "Budget!B10",
+       "Jan (Total)",
+       "₹1,898,200",
+       "₹2,241,100",
+       "342,900"
+      ],
+      [
+       "Budget!N10",
+       "FY Total (Total)",
+       "₹22,933,400",
+       "₹23,276,300",
+       "342,900"
+      ],
+      [
+       "Variance!B2",
+       "Budget FY (Engineering)",
+       "₹7,374,600",
+       "₹7,717,500",
+       "342,900"
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B4": {
+       "t": "number",
+       "v": 22933400
+      }
+     },
+     "after": {
+      "Summary!B4": {
+       "t": "number",
+       "v": 23276300
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B12",
+       "before": {
+        "t": "number",
+        "v": 23621402
+       },
+       "after": {
+        "t": "number",
+        "v": 23974589
+       },
+       "delta": 353187
+      },
+      {
+       "cell": "Budget!N4",
+       "before": {
+        "t": "number",
+        "v": 7374600
+       },
+       "after": {
+        "t": "number",
+        "v": 7717500
+       },
+       "delta": 342900
+      },
+      {
+       "cell": "Budget!B10",
+       "before": {
+        "t": "number",
+        "v": 1898200
+       },
+       "after": {
+        "t": "number",
+        "v": 2241100
+       },
+       "delta": 342900
+      },
+      {
+       "cell": "Budget!N10",
+       "before": {
+        "t": "number",
+        "v": 22933400
+       },
+       "after": {
+        "t": "number",
+        "v": 23276300
+       },
+       "delta": 342900
+      },
+      {
+       "cell": "Variance!B2",
+       "before": {
+        "t": "number",
+        "v": 7374600
+       },
+       "after": {
+        "t": "number",
+        "v": 7717500
+       },
+       "delta": 342900
+      },
+      {
+       "cell": "Summary!B4",
+       "before": {
+        "t": "number",
+        "v": 22933400
+       },
+       "after": {
+        "t": "number",
+        "v": 23276300
+       },
+       "delta": 342900
+      },
+      {
+       "cell": "Variance!D2",
+       "before": {
+        "t": "number",
+        "v": 177300
+       },
+       "after": {
+        "t": "number",
+        "v": -165600
+       },
+       "delta": -342900
+      },
+      {
+       "cell": "Variance!B8",
+       "before": {
+        "t": "number",
+        "v": 22933400
+       },
+       "after": {
+        "t": "number",
+        "v": 23276300
+       },
+       "delta": 342900
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+     "set": {
+      "Budget!B4": 900000
+     },
+     "watch": [
+      "Summary!B4"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 9
+     },
+     {
+      "step": "run",
+      "ms": 2
+     }
+    ]
+   },
+   {
+    "id": "whatif-inv-safety-1.5",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "28",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Safety factor (Summary!B3) = 1.5 (was 1): Items to reorder (Summary!B5) goes from 18 to 28 (change +10).\n\n{\"Summary!B5\":{\"t\":\"number\",\"v\":28}}",
+    "ms": 12,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Safety factor (Summary!B3) = 1.5 (was 1): Items to reorder (Summary!B5) goes from 18 to 28 (change +10).",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Summary!B3"
+     },
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Summary!B5"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B5",
+       "Items to reorder",
+       "18",
+       "28",
+       "10"
+      ],
+      [
+       "Summary!B8",
+       "Tools items to reorder",
+       "5",
+       "7",
+       "2"
+      ],
+      [
+       "Stock!I15",
+       "Status (SKU1012)",
+       "OK",
+       "Reorder",
+       ""
+      ],
+      [
+       "Stock!I17",
+       "Status (SKU1014)",
+       "OK",
+       "Reorder",
+       ""
+      ],
+      [
+       "Stock!I30",
+       "Status (SKU1027)",
+       "OK",
+       "Reorder",
+       ""
+      ],
+      [
+       "Stock!I37",
+       "Status (SKU1034)",
+       "OK",
+       "Reorder",
+       ""
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B5": {
+       "t": "number",
+       "v": 18
+      }
+     },
+     "after": {
+      "Summary!B5": {
+       "t": "number",
+       "v": 28
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B5",
+       "before": {
+        "t": "number",
+        "v": 18
+       },
+       "after": {
+        "t": "number",
+        "v": 28
+       },
+       "delta": 10
+      },
+      {
+       "cell": "Summary!B8",
+       "before": {
+        "t": "number",
+        "v": 5
+       },
+       "after": {
+        "t": "number",
+        "v": 7
+       },
+       "delta": 2
+      },
+      {
+       "cell": "Stock!I15",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I17",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I30",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I37",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I47",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I49",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "set": {
+      "Summary!B3": 1.5
+     },
+     "watch": [
+      "Summary!B5"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 7
+     },
+     {
+      "step": "run",
+      "ms": 5
+     }
+    ]
+   },
+   {
+    "id": "whatif-inv-safety-2",
+    "category": "whatif",
+    "correct": true,
+    "cited": true,
+    "pending": true,
+    "matched": "8",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "If Safety factor (Summary!B3) = 2 (was 1): Tools items to reorder (Summary!B8) goes from 5 to 8 (change +3).\n\n{\"Summary!B8\":{\"t\":\"number\",\"v\":8}}",
+    "ms": 18,
+    "route": "whatif",
+    "decided": true,
+    "plain": "If Safety factor (Summary!B3) = 2 (was 1): Tools items to reorder (Summary!B8) goes from 5 to 8 (change +3).",
+    "citations": [
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Summary!B3"
+     },
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": "Summary!B8"
+     }
+    ],
+    "table": {
+     "columns": [
+      "cell",
+      "label",
+      "before",
+      "after",
+      "change"
+     ],
+     "rows": [
+      [
+       "Summary!B8",
+       "Tools items to reorder",
+       "5",
+       "8",
+       "3"
+      ],
+      [
+       "Summary!B5",
+       "Items to reorder",
+       "18",
+       "33",
+       "15"
+      ],
+      [
+       "Stock!I11",
+       "Status (SKU1008)",
+       "OK",
+       "Reorder",
+       ""
+      ],
+      [
+       "Stock!I15",
+       "Status (SKU1012)",
+       "OK",
+       "Reorder",
+       ""
+      ],
+      [
+       "Stock!I17",
+       "Status (SKU1014)",
+       "OK",
+       "Reorder",
+       ""
+      ],
+      [
+       "Stock!I30",
+       "Status (SKU1027)",
+       "OK",
+       "Reorder",
+       ""
+      ]
+     ]
+    },
+    "whatif": {
+     "before": {
+      "Summary!B8": {
+       "t": "number",
+       "v": 5
+      }
+     },
+     "after": {
+      "Summary!B8": {
+       "t": "number",
+       "v": 8
+      }
+     },
+     "changed": [
+      {
+       "cell": "Summary!B5",
+       "before": {
+        "t": "number",
+        "v": 18
+       },
+       "after": {
+        "t": "number",
+        "v": 33
+       },
+       "delta": 15
+      },
+      {
+       "cell": "Summary!B8",
+       "before": {
+        "t": "number",
+        "v": 5
+       },
+       "after": {
+        "t": "number",
+        "v": 8
+       },
+       "delta": 3
+      },
+      {
+       "cell": "Stock!I11",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I15",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I17",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I30",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I37",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      },
+      {
+       "cell": "Stock!I44",
+       "before": {
+        "t": "string",
+        "v": "OK"
+       },
+       "after": {
+        "t": "string",
+        "v": "Reorder"
+       },
+       "delta": null
+      }
+     ],
+     "cannotRecalc": []
+    },
+    "query": {
+     "kind": "whatif",
+     "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+     "set": {
+      "Summary!B3": 2
+     },
+     "watch": [
+      "Summary!B8"
+     ]
+    },
+    "modelCalls": [
+     {
+      "kind": "narrate",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 12
+     },
+     {
+      "step": "run",
+      "ms": 6
+     }
+    ]
+   },
+   {
+    "id": "doc-01",
+    "category": "document",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "1.5%",
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> 2.2 Fees are invoiced monthly in advance and are payable within 30 days of the invoice date.\n2.3 Late payments accrue interest at 1.5% per month on the overdue amount.\n2.4 On renewal Acme may increase fees by no more than 7% over the previous ",
+    "ms": 27,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> 2.2 Fees are invoiced monthly in advance and are payable within 30 days of the invoice date.\n2.3 Late payments accrue interest at 1.5% per month on the overdue amount.\n2.4 On renewal Acme may increase fees by no more than 7% over the previous term.",
+    "citations": [
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "2. Plans and Fees",
+      "block": "b10"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement > 2. Plans and Fees",
+      "block": "p1-b5"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": null,
+      "page": null,
+      "section": "Summary",
+      "block": "Summary!A1:B16"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "what interest do they charge if we pay late?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 27
+     }
+    ]
+   },
+   {
+    "id": "doc-02",
+    "category": "document",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "500",
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> Plan | Users | Storage (GB) | API calls per month | Price per month (USD) | Support response (hours)\nStarter | 5 | 50 | 10,000 | 49 | 48\nPro | 25 | 500 | 100,000 | 199 | 24\nBusiness | 100 | 2,000 | 1,000,000 | 799 | 8\nEnterprise | 500 | 10,000",
+    "ms": 30,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> Plan | Users | Storage (GB) | API calls per month | Price per month (USD) | Support response (hours)\nStarter | 5 | 50 | 10,000 | 49 | 48\nPro | 25 | 500 | 100,000 | 199 | 24\nBusiness | 100 | 2,000 | 1,000,000 | 799 | 8\nEnterprise | 500 | 10,000 | 10,000,000 | 2,499 | 1",
+    "citations": [
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "2. Plans and Fees",
+      "block": "b9"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement > 2. Plans and Fees",
+      "block": "p1-b5"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "how much storage do I get on the Pro plan?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 30
+     }
+    ]
+   },
+   {
+    "id": "doc-03",
+    "category": "document",
+    "correct": false,
+    "cited": false,
+    "pending": false,
+    "coverage": 0,
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> 2. Plans and Fees\n2.1 The Customer chooses one plan tier. The limits of each tier are set out in Table 1. Table 1: Plan limits Plan Users Storage (GB) API calls per monthPrice per month (USD)Support response (hours) Starter 5 50 10,000 49 48 P",
+    "ms": 25,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> 2. Plans and Fees\n2.1 The Customer chooses one plan tier. The limits of each tier are set out in Table 1. Table 1: Plan limits Plan Users Storage (GB) API calls per monthPrice per month (USD)Support response (hours) Starter 5 50 10,000 49 48 Pro 25 500 100,000 199 24 Business 100",
+    "citations": [
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement > 2. Plans and Fees",
+      "block": "p1-b5"
+     },
+     {
+      "file": "fcfd38ad9291791204ff52541e3b7b6e4eb6dcd2f8e4489acb8a20e61e9225cb",
+      "name": "ops_report_q3.pdf",
+      "ref": null,
+      "page": 2,
+      "section": "Quarterly Operations Report - Q3 2025 > 2. Operations > 2.2 Customer Support",
+      "block": "p2-b4"
+     },
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "2. Plans and Fees",
+      "block": "b9"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "how fast does support respond on the Enterprise tier?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 23
+     }
+    ]
+   },
+   {
+    "id": "doc-04",
+    "category": "document",
+    "correct": true,
+    "cited": false,
+    "pending": false,
+    "matched": "60",
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> 4. Termination\n4.1 Either party may terminate this Agreement for convenience by giving 60 days written notice.\n4.2 Either party may terminate for cause if the other party fails to remedy a material breach within 30 days of written notice.\n4.3 ",
+    "ms": 30,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> 4. Termination\n4.1 Either party may terminate this Agreement for convenience by giving 60 days written notice.\n4.2 Either party may terminate for cause if the other party fails to remedy a material breach within 30 days of written notice.\n4.3 After termination the Customer may ex",
+    "citations": [
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "4. Termination",
+      "block": "b23"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement > 4. Termination",
+      "block": "p1-b13"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": null,
+      "page": null,
+      "section": "Inputs",
+      "block": "Inputs!A3:B8"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "how much notice do I have to give to cancel the contract?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 30
+     }
+    ]
+   },
+   {
+    "id": "doc-05",
+    "category": "document",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "35",
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> 3.1 Customer Data\n3.1.1 The Customer owns all Customer Data. Acme uses it only to provide the Service.\n3.1.2 Acme takes backups every day and keeps each backup for 35 days.\n\n",
+    "ms": 25,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> 3.1 Customer Data\n3.1.1 The Customer owns all Customer Data. Acme uses it only to provide the Service.\n3.1.2 Acme takes backups every day and keeps each backup for 35 days.",
+    "citations": [
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "3. Data and Security > 3.1 Customer Data",
+      "block": "b14"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement > 3. Data and Security > 3.1 Customer Data",
+      "block": "p1-b9"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement > 4. Termination",
+      "block": "p1-b13"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "how long are daily backups kept?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 24
+     }
+    ]
+   },
+   {
+    "id": "doc-06",
+    "category": "document",
+    "correct": false,
+    "cited": false,
+    "pending": false,
+    "matched": null,
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> 5. Liability and Service Levels\n5.1 Acme's total liability is limited to the fees the Customer paid in the 12 months before the claim.\n5.2 If monthly uptime falls below 99.9%, the Customer receives a service credit of 10% of that month's fee. ",
+    "ms": 39,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> 5. Liability and Service Levels\n5.1 Acme's total liability is limited to the fees the Customer paid in the 12 months before the claim.\n5.2 If monthly uptime falls below 99.9%, the Customer receives a service credit of 10% of that month's fee. If uptime falls below 99%, the credit",
+    "citations": [
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "5. Liability and Service Levels",
+      "block": "b27"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 2,
+      "section": "Acme Cloud Services Subscription Agreement > 5. Liability and Service Levels",
+      "block": "p2-b1"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement > 1. Definitions",
+      "block": "p1-b3"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "what service credit do we get if uptime drops under 99%?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 39
+     }
+    ]
+   },
+   {
+    "id": "doc-07",
+    "category": "document",
+    "correct": false,
+    "cited": true,
+    "pending": false,
+    "coverage": 0,
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> Beta launch\nThe team agreed the original launch date of 3 December 2025 is too tight. The beta will open to a cohort of 200 users.\n\n",
+    "ms": 38,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> Beta launch\nThe team agreed the original launch date of 3 December 2025 is too tight. The beta will open to a cohort of 200 users.",
+    "citations": [
+     {
+      "file": "568fbad6509ddfe4d600b5b49a88838620f067cd46d59a70a4fbf6106f5de9e0",
+      "name": "meeting_notes.docx",
+      "ref": null,
+      "page": null,
+      "section": "Discussion > Beta launch",
+      "block": "b15"
+     },
+     {
+      "file": "568fbad6509ddfe4d600b5b49a88838620f067cd46d59a70a4fbf6106f5de9e0",
+      "name": "meeting_notes.docx",
+      "ref": null,
+      "page": null,
+      "section": "Agenda",
+      "block": "b8"
+     },
+     {
+      "file": "568fbad6509ddfe4d600b5b49a88838620f067cd46d59a70a4fbf6106f5de9e0",
+      "name": "meeting_notes.docx",
+      "ref": null,
+      "page": null,
+      "section": "Decisions",
+      "block": "b17"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "what's the new launch date that was agreed?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 38
+     }
+    ]
+   },
+   {
+    "id": "doc-08",
+    "category": "document",
+    "correct": false,
+    "cited": true,
+    "pending": false,
+    "coverage": 0.5,
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> Login rewrite\nTom reported that the new login flow passes all unit tests, but a bug on Safari still logs users out after 15 minutes. Luis will re-run the full regression suite once the fix lands.\n\n",
+    "ms": 32,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> Login rewrite\nTom reported that the new login flow passes all unit tests, but a bug on Safari still logs users out after 15 minutes. Luis will re-run the full regression suite once the fix lands.",
+    "citations": [
+     {
+      "file": "568fbad6509ddfe4d600b5b49a88838620f067cd46d59a70a4fbf6106f5de9e0",
+      "name": "meeting_notes.docx",
+      "ref": null,
+      "page": null,
+      "section": "Discussion > Login rewrite",
+      "block": "b13"
+     },
+     {
+      "file": "568fbad6509ddfe4d600b5b49a88838620f067cd46d59a70a4fbf6106f5de9e0",
+      "name": "meeting_notes.docx",
+      "ref": null,
+      "page": null,
+      "section": "Action Items",
+      "block": "b22"
+     },
+     {
+      "file": "568fbad6509ddfe4d600b5b49a88838620f067cd46d59a70a4fbf6106f5de9e0",
+      "name": "meeting_notes.docx",
+      "ref": null,
+      "page": null,
+      "section": "Agenda",
+      "block": "b8"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "who is fixing the login bug and by when?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 32
+     }
+    ]
+   },
+   {
+    "id": "doc-09",
+    "category": "document",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "12,000",
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved.\n\n",
+    "ms": 32,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved.",
+    "citations": [
+     {
+      "file": "568fbad6509ddfe4d600b5b49a88838620f067cd46d59a70a4fbf6106f5de9e0",
+      "name": "meeting_notes.docx",
+      "ref": null,
+      "page": null,
+      "section": "Decisions",
+      "block": "b17"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": null,
+      "page": null,
+      "section": "Budget",
+      "block": "Budget!A13:C19"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": null,
+      "page": null,
+      "section": "Variance",
+      "block": "Variance!A1:F8"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "how much extra budget did they approve?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 32
+     }
+    ]
+   },
+   {
+    "id": "doc-10",
+    "category": "document",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "3.4",
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> 2.2 Customer Support\nSupport handled 12,340 tickets. The average first response time was 3.4 hours and customer satisfaction was 4.6 out of 5.\n\n",
+    "ms": 39,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> 2.2 Customer Support\nSupport handled 12,340 tickets. The average first response time was 3.4 hours and customer satisfaction was 4.6 out of 5.",
+    "citations": [
+     {
+      "file": "fcfd38ad9291791204ff52541e3b7b6e4eb6dcd2f8e4489acb8a20e61e9225cb",
+      "name": "ops_report_q3.pdf",
+      "ref": null,
+      "page": 2,
+      "section": "Quarterly Operations Report - Q3 2025 > 2. Operations > 2.2 Customer Support",
+      "block": "p2-b4"
+     },
+     {
+      "file": "52b3b454d86c4c6adad42de26519672bb1f166fb73b3523917ce83f54b10b631",
+      "name": "ops_report_p2.png",
+      "ref": null,
+      "page": 1,
+      "section": null,
+      "block": "p1-b1"
+     },
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "2. Plans and Fees",
+      "block": "b9"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "what was the average first response time for support?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 39
+     }
+    ]
+   },
+   {
+    "id": "doc-11",
+    "category": "document",
+    "correct": true,
+    "cited": true,
+    "pending": false,
+    "matched": "85",
+    "citedQuote": true,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> 3.3 South\nSouth opened a new site in Pune with 85 staff and processed its first orders in August.\n\n",
+    "ms": 26,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> 3.3 South\nSouth opened a new site in Pune with 85 staff and processed its first orders in August.",
+    "citations": [
+     {
+      "file": "fcfd38ad9291791204ff52541e3b7b6e4eb6dcd2f8e4489acb8a20e61e9225cb",
+      "name": "ops_report_q3.pdf",
+      "ref": null,
+      "page": 3,
+      "section": "Quarterly Operations Report - Q3 2025 > 3. Regional Review > 3.3 South",
+      "block": "p3-b6"
+     },
+     {
+      "file": "cefe4b1c3b427005234d0fb0312476872e459c218dc1c9bf39780550d23b747c",
+      "name": "inventory.xlsx",
+      "ref": null,
+      "page": null,
+      "section": "Suppliers",
+      "block": "Suppliers!A3:D8"
+     },
+     {
+      "file": "1df40f00edc78a88b7c81378ae29648704b58d7d7c320c0ee25898ca71b3a393",
+      "name": "scanned_invoice.pdf",
+      "ref": null,
+      "page": 1,
+      "section": null,
+      "block": "p1-b1"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "how many people did the new Pune site start with?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 25
+     }
+    ]
+   },
+   {
+    "id": "doc-12",
+    "category": "document",
+    "correct": false,
+    "cited": true,
+    "pending": false,
+    "matched": null,
+    "citedQuote": null,
+    "citedAny": true,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> BRIGHT SUPPLIES PVT LTD\n14 Industrial Estate, Pune 411019\nINVOICE No. INV-2025-0417\nInvoice date: 18 September 2025\nDue date: 18 October 2025\nBill to: Kestrel Hospitality LLP\nItem Qty Amount Cleaning supplies 40 18,400 Paper towels 25 7,250 Ha",
+    "ms": 39,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> BRIGHT SUPPLIES PVT LTD\n14 Industrial Estate, Pune 411019\nINVOICE No. INV-2025-0417\nInvoice date: 18 September 2025\nDue date: 18 October 2025\nBill to: Kestrel Hospitality LLP\nItem Qty Amount Cleaning supplies 40 18,400 Paper towels 25 7,250 Hand sanitiser 5L 12 9,600 Subtotal 35,",
+    "citations": [
+     {
+      "file": "1df40f00edc78a88b7c81378ae29648704b58d7d7c320c0ee25898ca71b3a393",
+      "name": "scanned_invoice.pdf",
+      "ref": null,
+      "page": 1,
+      "section": null,
+      "block": "p1-b1"
+     },
+     {
+      "file": "0235004342489b40281041f15b2fa592ef46bf862b2a9f0e71e416b0a91b7c4a",
+      "name": "loan_model.xlsx",
+      "ref": null,
+      "page": null,
+      "section": "Summary",
+      "block": "Summary!A1:B16"
+     },
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "2. Plans and Fees",
+      "block": "b10"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "what's the total due on the scanned invoice?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 39
+     }
+    ]
+   },
+   {
+    "id": "doc-13",
+    "category": "document",
+    "correct": false,
+    "cited": null,
+    "pending": false,
+    "refused": false,
+    "citedQuote": null,
+    "citedAny": null,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> Acme Cloud Services Subscription Agreement\nThis Agreement is made between Acme Cloud Ltd (\"Acme\") and the customer named in the order form (\"Customer\"). Version 3.2, effective 1 July 2025.\n\n",
+    "ms": 31,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> Acme Cloud Services Subscription Agreement\nThis Agreement is made between Acme Cloud Ltd (\"Acme\") and the customer named in the order form (\"Customer\"). Version 3.2, effective 1 July 2025.",
+    "citations": [
+     {
+      "file": "ff5591f2c25b5f618687a88aa6edc57d4b519d740ad37c4f071443cbba78c9ce",
+      "name": "service_terms.docx",
+      "ref": null,
+      "page": null,
+      "section": "Acme Cloud Services Subscription Agreement",
+      "block": "b1"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement",
+      "block": "p1-b1"
+     },
+     {
+      "file": "a83b03d72da924107909b5ddda5ed84ea28e391ec44cec87763c170c2c0325a3",
+      "name": "service_terms.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Acme Cloud Services Subscription Agreement > 3. Data and Security",
+      "block": "p1-b8"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "who is the CEO of Acme Cloud?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 31
+     }
+    ]
+   },
+   {
+    "id": "doc-14",
+    "category": "document",
+    "correct": false,
+    "cited": null,
+    "pending": false,
+    "refused": false,
+    "citedQuote": null,
+    "citedAny": null,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved.\n\n",
+    "ms": 45,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved.",
+    "citations": [
+     {
+      "file": "568fbad6509ddfe4d600b5b49a88838620f067cd46d59a70a4fbf6106f5de9e0",
+      "name": "meeting_notes.docx",
+      "ref": null,
+      "page": null,
+      "section": "Decisions",
+      "block": "b17"
+     },
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": null,
+      "page": null,
+      "section": "Budget",
+      "block": "Budget!A13:C19"
+     },
+     {
+      "file": "fcfd38ad9291791204ff52541e3b7b6e4eb6dcd2f8e4489acb8a20e61e9225cb",
+      "name": "ops_report_q3.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Quarterly Operations Report - Q3 2025",
+      "block": "p1-b1"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "which office did they approve the extra budget for?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 1
+     },
+     {
+      "step": "run",
+      "ms": 44
+     }
+    ]
+   },
+   {
+    "id": "doc-15",
+    "category": "document",
+    "correct": false,
+    "cited": null,
+    "pending": false,
+    "refused": false,
+    "citedQuote": null,
+    "citedAny": null,
+    "outcome": "answered",
+    "answerShown": "I couldn't write an answer, but this looked relevant:\n\n> Summary!A3:B14 label/value list (12 rows): Contingency % = 3%; Total budget = 22,933,400 (formula); Total actual = 23,338,200 (formula); Total variance = 404,800 (formula); Departments over budget = 4 (formula); Highest spending department = E",
+    "ms": 29,
+    "route": "doc",
+    "decided": true,
+    "plain": "I couldn't write an answer, but this looked relevant:\n\n> Summary!A3:B14 label/value list (12 rows): Contingency % = 3%; Total budget = 22,933,400 (formula); Total actual = 23,338,200 (formula); Total variance = 404,800 (formula); Departments over budget = 4 (formula); Highest spending department = Engineering (formula); Q1 actual spend",
+    "citations": [
+     {
+      "file": "e6b1dc2f53058b9b00aa0be96e6d8804f4d1d61b25719ba22624f23661ee26c2",
+      "name": "budget_vs_actuals.xlsx",
+      "ref": null,
+      "page": null,
+      "section": "Summary",
+      "block": "Summary!A3:B14"
+     },
+     {
+      "file": "fcfd38ad9291791204ff52541e3b7b6e4eb6dcd2f8e4489acb8a20e61e9225cb",
+      "name": "ops_report_q3.pdf",
+      "ref": null,
+      "page": 1,
+      "section": "Quarterly Operations Report - Q3 2025 > 1. Executive Summary",
+      "block": "p1-b3"
+     },
+     {
+      "file": "fcfd38ad9291791204ff52541e3b7b6e4eb6dcd2f8e4489acb8a20e61e9225cb",
+      "name": "ops_report_q3.pdf",
+      "ref": null,
+      "page": 2,
+      "section": "Quarterly Operations Report - Q3 2025 > 2. Operations > 2.1 Warehouse",
+      "block": "p2-b2"
+     }
+    ],
+    "query": {
+     "kind": "search",
+     "q": "what was the marketing spend in the quarter?"
+    },
+    "modelCalls": [
+     {
+      "kind": "answer",
+      "error": "no model loaded",
+      "ms": 0
+     }
+    ],
+    "steps": [
+     {
+      "step": "resolve",
+      "ms": 0
+     },
+     {
+      "step": "run",
+      "ms": 29
+     }
+    ]
+   }
+  ]
+ },
+ "totalS": 10
+}

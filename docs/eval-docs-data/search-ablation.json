@@ -1,0 +1,892 @@
+{
+ "arms": {
+  "main docs (60-set)": {
+   "bm25": {
+    "n": 10,
+    "r1": 8,
+    "r3": 10,
+    "r5": 10,
+    "mrr": 8.833333333333332,
+    "miss": 0
+   },
+   "semantic": {
+    "n": 10,
+    "r1": 10,
+    "r3": 10,
+    "r5": 10,
+    "mrr": 10,
+    "miss": 0
+   },
+   "hybrid": {
+    "n": 10,
+    "r1": 8,
+    "r3": 10,
+    "r5": 10,
+    "mrr": 9,
+    "miss": 0
+   },
+   "hybrid (semantic x2)": {
+    "n": 10,
+    "r1": 10,
+    "r3": 10,
+    "r5": 10,
+    "mrr": 10,
+    "miss": 0
+   }
+  },
+  "held-out docs": {
+   "bm25": {
+    "n": 10,
+    "r1": 9,
+    "r3": 10,
+    "r5": 10,
+    "mrr": 9.5,
+    "miss": 0
+   },
+   "semantic": {
+    "n": 10,
+    "r1": 9,
+    "r3": 10,
+    "r5": 10,
+    "mrr": 9.5,
+    "miss": 0
+   },
+   "hybrid": {
+    "n": 10,
+    "r1": 10,
+    "r3": 10,
+    "r5": 10,
+    "mrr": 10,
+    "miss": 0
+   },
+   "hybrid (semantic x2)": {
+    "n": 10,
+    "r1": 9,
+    "r3": 10,
+    "r5": 10,
+    "mrr": 9.5,
+    "miss": 0
+   }
+  },
+  "paraphrases (low word overlap)": {
+   "bm25": {
+    "n": 16,
+    "r1": 7,
+    "r3": 7,
+    "r5": 8,
+    "mrr": 7.25,
+    "miss": 8
+   },
+   "semantic": {
+    "n": 16,
+    "r1": 10,
+    "r3": 15,
+    "r5": 15,
+    "mrr": 12.6,
+    "miss": 0
+   },
+   "hybrid": {
+    "n": 16,
+    "r1": 10,
+    "r3": 14,
+    "r5": 15,
+    "mrr": 11.966666666666667,
+    "miss": 0
+   },
+   "hybrid (semantic x2)": {
+    "n": 16,
+    "r1": 10,
+    "r3": 14,
+    "r5": 15,
+    "mrr": 11.966666666666667,
+    "miss": 0
+   }
+  }
+ },
+ "pooled": {
+  "bm25": {
+   "n": 36,
+   "r1": 24,
+   "r3": 27,
+   "r5": 28,
+   "mrr": 25.583333333333332,
+   "miss": 8
+  },
+  "semantic": {
+   "n": 36,
+   "r1": 29,
+   "r3": 35,
+   "r5": 35,
+   "mrr": 32.1,
+   "miss": 0
+  },
+  "hybrid": {
+   "n": 36,
+   "r1": 28,
+   "r3": 34,
+   "r5": 35,
+   "mrr": 30.96666666666667,
+   "miss": 0
+  },
+  "hybrid (semantic x2)": {
+   "n": 36,
+   "r1": 29,
+   "r3": 34,
+   "r5": 35,
+   "mrr": 31.46666666666667,
+   "miss": 0
+  }
+ },
+ "perQ": [
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-01",
+   "q": "what interest do they charge if we pay late?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.652509699065371,
+   "goldCos": 0.652509699065371
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-02",
+   "q": "how much storage do I get on the Pro plan?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6599866487525184,
+   "goldCos": 0.6599866487525184
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-03",
+   "q": "how fast does support respond on the Enterprise tier?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.5492222908291778,
+   "goldCos": 0.5492222908291778
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-04",
+   "q": "how much notice do I have to give to cancel the contract?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.686591936079932,
+   "goldCos": 0.686591936079932
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-05",
+   "q": "how long are daily backups kept?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6243581242392857,
+   "goldCos": 0.6243581242392857
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-06",
+   "q": "what service credit do we get if uptime drops under 99%?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6659293987206559,
+   "goldCos": 0.6659293987206559
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-07",
+   "q": "what's the new launch date that was agreed?",
+   "ranks": {
+    "bm25": 3,
+    "semantic": 1,
+    "hybrid": 2,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6944021451040009,
+   "goldCos": 0.6944021451040009
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-08",
+   "q": "who is fixing the login bug and by when?",
+   "ranks": {
+    "bm25": 2,
+    "semantic": 1,
+    "hybrid": 2,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6402428854649602,
+   "goldCos": 0.6402428854649602
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-09",
+   "q": "how much extra budget did they approve?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.5591716691151378,
+   "goldCos": 0.5591716691151378
+  },
+  {
+   "set": "main docs (60-set)",
+   "id": "doc-11",
+   "q": "how many people did the new Pune site start with?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.686805168721611,
+   "goldCos": 0.686805168721611
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-01",
+   "q": "What's the monthly price of the Business plan?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6903118036313979,
+   "goldCos": 0.6903118036313979
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-02",
+   "q": "How many API calls does the Starter tier allow each month?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.7324099759425441,
+   "goldCos": 0.7324099759425441
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-03",
+   "q": "Once the agreement ends, for how many days can the customer still export its data?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.7311375979799878,
+   "goldCos": 0.7311375979799878
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-04",
+   "q": "What encryption protects data at rest?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 2,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 2
+   },
+   "topCos": 0.6487560643400943,
+   "goldCos": 0.6365773999077583
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-05",
+   "q": "Within how many hours does Acme have to notify us of a confirmed breach?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.7161931012480185,
+   "goldCos": 0.7161931012480185
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-06",
+   "q": "Who is on the hook for re-running the regression suite?",
+   "ranks": {
+    "bm25": 2,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.5496023861356277,
+   "goldCos": 0.5496023861356277
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-07",
+   "q": "How many users will the beta cohort have?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.7400734646902977,
+   "goldCos": 0.7400734646902977
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-08",
+   "q": "How many support tickets were handled in the quarter?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.7171991921741688,
+   "goldCos": 0.7171991921741688
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-09",
+   "q": "Which region had the best on-time delivery rate?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6141565639173473,
+   "goldCos": 0.6141565639173473
+  },
+  {
+   "set": "held-out docs",
+   "id": "ho-doc-10",
+   "q": "What revenue are they aiming for in Q4?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.7484350779830918,
+   "goldCos": 0.7484350779830918
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-01",
+   "q": "what happens to my information once I stop using the service?",
+   "ranks": {
+    "bm25": null,
+    "semantic": 2,
+    "hybrid": 5,
+    "hybrid (semantic x2)": 5
+   },
+   "topCos": 0.5626511293633568,
+   "goldCos": 0.5565297613015043
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-02",
+   "q": "do you guarantee availability, and what do I get back if you miss it?",
+   "ranks": {
+    "bm25": null,
+    "semantic": 10,
+    "hybrid": 10,
+    "hybrid (semantic x2)": 10
+   },
+   "topCos": 0.4685080304555046,
+   "goldCos": 0.4289450129398373
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-03",
+   "q": "can the price go up when my plan renews?",
+   "ranks": {
+    "bm25": 4,
+    "semantic": 1,
+    "hybrid": 2,
+    "hybrid (semantic x2)": 2
+   },
+   "topCos": 0.591833506220854,
+   "goldCos": 0.591833506220854
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-04",
+   "q": "who owns the stuff I upload?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.5205129205502441,
+   "goldCos": 0.5205129205502441
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-05",
+   "q": "which legal jurisdiction applies?",
+   "ranks": {
+    "bm25": null,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.5573197647406671,
+   "goldCos": 0.5573197647406671
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-06",
+   "q": "how quickly must I settle an invoice?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6222460116379042,
+   "goldCos": 0.6222460116379042
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-07",
+   "q": "are my files protected while they travel over the network?",
+   "ranks": {
+    "bm25": null,
+    "semantic": 2,
+    "hybrid": 3,
+    "hybrid (semantic x2)": 3
+   },
+   "topCos": 0.554943855250988,
+   "goldCos": 0.5172655166969012
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-08",
+   "q": "what is the most you could owe me if something goes badly wrong?",
+   "ranks": {
+    "bm25": null,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.4902339214994895,
+   "goldCos": 0.4902339214994895
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-09",
+   "q": "what is the problem with signing in on Apple's browser?",
+   "ranks": {
+    "bm25": null,
+    "semantic": 2,
+    "hybrid": 2,
+    "hybrid (semantic x2)": 2
+   },
+   "topCos": 0.5722251213241398,
+   "goldCos": 0.5614592286836496
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-10",
+   "q": "when is the next catch-up?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 2,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.5397774385816421,
+   "goldCos": 0.5397693857069784
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-11",
+   "q": "how many people will try the early version?",
+   "ranks": {
+    "bm25": null,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6221293004990899,
+   "goldCos": 0.6221293004990899
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-12",
+   "q": "where was the weekly meeting held?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.5733045045936475,
+   "goldCos": 0.5733045045936475
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-13",
+   "q": "why did the northern region's income drop?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6705754105756803,
+   "goldCos": 0.6705754105756803
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-14",
+   "q": "how much did the warehouse mistake rate improve?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.6737761278308003,
+   "goldCos": 0.6737761278308003
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-15",
+   "q": "how many new staff are planned to be recruited?",
+   "ranks": {
+    "bm25": null,
+    "semantic": 2,
+    "hybrid": 3,
+    "hybrid (semantic x2)": 3
+   },
+   "topCos": 0.5780749479446118,
+   "goldCos": 0.5688581750697395
+  },
+  {
+   "set": "paraphrases (low word overlap)",
+   "id": "para-16",
+   "q": "what hurt punctuality out west?",
+   "ranks": {
+    "bm25": 1,
+    "semantic": 1,
+    "hybrid": 1,
+    "hybrid (semantic x2)": 1
+   },
+   "topCos": 0.5509731499974063,
+   "goldCos": 0.5509731499974063
+  }
+ ],
+ "cos": {
+  "answerable": [
+   {
+    "id": "doc-01",
+    "set": "main docs (60-set)",
+    "top": 0.652509699065371
+   },
+   {
+    "id": "doc-02",
+    "set": "main docs (60-set)",
+    "top": 0.6599866487525184
+   },
+   {
+    "id": "doc-03",
+    "set": "main docs (60-set)",
+    "top": 0.5492222908291778
+   },
+   {
+    "id": "doc-04",
+    "set": "main docs (60-set)",
+    "top": 0.686591936079932
+   },
+   {
+    "id": "doc-05",
+    "set": "main docs (60-set)",
+    "top": 0.6243581242392857
+   },
+   {
+    "id": "doc-06",
+    "set": "main docs (60-set)",
+    "top": 0.6659293987206559
+   },
+   {
+    "id": "doc-07",
+    "set": "main docs (60-set)",
+    "top": 0.6944021451040009
+   },
+   {
+    "id": "doc-08",
+    "set": "main docs (60-set)",
+    "top": 0.6402428854649602
+   },
+   {
+    "id": "doc-09",
+    "set": "main docs (60-set)",
+    "top": 0.5591716691151378
+   },
+   {
+    "id": "doc-11",
+    "set": "main docs (60-set)",
+    "top": 0.686805168721611
+   },
+   {
+    "id": "ho-doc-01",
+    "set": "held-out docs",
+    "top": 0.6903118036313979
+   },
+   {
+    "id": "ho-doc-02",
+    "set": "held-out docs",
+    "top": 0.7324099759425441
+   },
+   {
+    "id": "ho-doc-03",
+    "set": "held-out docs",
+    "top": 0.7311375979799878
+   },
+   {
+    "id": "ho-doc-04",
+    "set": "held-out docs",
+    "top": 0.6487560643400943
+   },
+   {
+    "id": "ho-doc-05",
+    "set": "held-out docs",
+    "top": 0.7161931012480185
+   },
+   {
+    "id": "ho-doc-06",
+    "set": "held-out docs",
+    "top": 0.5496023861356277
+   },
+   {
+    "id": "ho-doc-07",
+    "set": "held-out docs",
+    "top": 0.7400734646902977
+   },
+   {
+    "id": "ho-doc-08",
+    "set": "held-out docs",
+    "top": 0.7171991921741688
+   },
+   {
+    "id": "ho-doc-09",
+    "set": "held-out docs",
+    "top": 0.6141565639173473
+   },
+   {
+    "id": "ho-doc-10",
+    "set": "held-out docs",
+    "top": 0.7484350779830918
+   },
+   {
+    "id": "para-01",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.5626511293633568
+   },
+   {
+    "id": "para-02",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.4685080304555046
+   },
+   {
+    "id": "para-03",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.591833506220854
+   },
+   {
+    "id": "para-04",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.5205129205502441
+   },
+   {
+    "id": "para-05",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.5573197647406671
+   },
+   {
+    "id": "para-06",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.6222460116379042
+   },
+   {
+    "id": "para-07",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.554943855250988
+   },
+   {
+    "id": "para-08",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.4902339214994895
+   },
+   {
+    "id": "para-09",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.5722251213241398
+   },
+   {
+    "id": "para-10",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.5397774385816421
+   },
+   {
+    "id": "para-11",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.6221293004990899
+   },
+   {
+    "id": "para-12",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.5733045045936475
+   },
+   {
+    "id": "para-13",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.6705754105756803
+   },
+   {
+    "id": "para-14",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.6737761278308003
+   },
+   {
+    "id": "para-15",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.5780749479446118
+   },
+   {
+    "id": "para-16",
+    "set": "paraphrases (low word overlap)",
+    "top": 0.5509731499974063
+   }
+  ],
+  "negative": [
+   {
+    "id": "neg-01",
+    "q": "what is the capital of France?",
+    "top": 0.4393760041406999
+   },
+   {
+    "id": "neg-02",
+    "q": "how do I bake sourdough bread?",
+    "top": 0.39165187650832706
+   },
+   {
+    "id": "neg-03",
+    "q": "who won the football world cup in 2018?",
+    "top": 0.448840832735523
+   },
+   {
+    "id": "neg-04",
+    "q": "what is the dress code in the office?",
+    "top": 0.4392058248813409
+   },
+   {
+    "id": "neg-05",
+    "q": "how many vacation days do employees get?",
+    "top": 0.5336352538543891
+   },
+   {
+    "id": "neg-06",
+    "q": "what is the CFO's phone number?",
+    "top": 0.5189742524956203
+   },
+   {
+    "id": "neg-07",
+    "q": "explain how photosynthesis works",
+    "top": 0.4070577891564269
+   },
+   {
+    "id": "neg-08",
+    "q": "what is the refund policy for annual plans?",
+    "top": 0.5229526398895616
+   },
+   {
+    "id": "neg-09",
+    "q": "how many people attended the regional offsite?",
+    "top": 0.5657394197031714
+   },
+   {
+    "id": "neg-10",
+    "q": "what did the team decide about hiring a new designer?",
+    "top": 0.5091934663916142
+   },
+   {
+    "id": "neg-11",
+    "q": "which airline did the staff fly with?",
+    "top": 0.43815370027618
+   },
+   {
+    "id": "neg-12",
+    "q": "what is the price of the Platinum plan?",
+    "top": 0.5941908156243514
+   },
+   {
+    "id": "doc-13",
+    "q": "who is the CEO of Acme Cloud?",
+    "top": 0.6993192241844597
+   },
+   {
+    "id": "doc-14",
+    "q": "which office did they approve the extra budget for?",
+    "top": 0.5132848924744926
+   },
+   {
+    "id": "doc-15",
+    "q": "what was the marketing spend in the quarter?",
+    "top": 0.5821037089336973
+   },
+   {
+    "id": "ho-none-01",
+    "q": "What is the refund policy for annual plans?",
+    "top": 0.5229526398895616
+   },
+   {
+    "id": "ho-none-02",
+    "q": "How many people attended the Q3 regional offsite?",
+    "top": 0.6221367430490046
+   },
+   {
+    "id": "ho-none-04",
+    "q": "What did Aisha Khan spend on travel?",
+    "top": 0.43482509613577475
+   }
+  ]
+ },
+ "best": {
+  "t": 0.5400000000000001,
+  "keep": 0.8888888888888888,
+  "refuse": 0.7222222222222222,
+  "bal": 0.8055555555555556
+ }
+}

@@ -1,0 +1,4597 @@
+{
+ "model": "SmolLM2-360M-Instruct-q4f16_1-MLC",
+ "jobs": [
+  {
+   "key": "narrate:data-01|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-01|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-01|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-01|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-01|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-01|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-01~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-01~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-01~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-02|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-02|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-02|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-02|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-02|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-02|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-02~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-02~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-02~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-03|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-03|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-03|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-03|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-03|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-03|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-03~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-03~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-03~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-04|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-04|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-04|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-04|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-04|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-04|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-04~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-04~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-04~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-05|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-05|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-05|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-05|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-05|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-05|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-05~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-05~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-05~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-06|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-06|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-06|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-06|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-06|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-06|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-06~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-06~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-06~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-07|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-07|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-07|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-07|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-07|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-07|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-07~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-07~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-07~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-08|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-08|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-08|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-08|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-08|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-08|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-08~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-08~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-08~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-09|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-09|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-09|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-09|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-09|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-09|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-09~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-09~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-09~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-10|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-10|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-10|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-10|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-10|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-10|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-10~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-10~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-10~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-11|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-11|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-11|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-11|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-11|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-11|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-11~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-11~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-11~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-12|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-12|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-12|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-12|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-12|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-12|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-12~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-12~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-12~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-13|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-13|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-13|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-13|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-13|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-13|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-13~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-13~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-13~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-14|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-14|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-14|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-14|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-14|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-14|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-14~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-14~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-14~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-15|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-15|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-15|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-15|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-15|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-15|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-15~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-15~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-15~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-16|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-16|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-16|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-16|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-16|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-16|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-16~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-16~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-16~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-17|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-17|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-17|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-17|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-17|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-17|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-17~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-17~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-17~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-18|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-18|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-18|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-18|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-18|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-18|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-18~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-18~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-18~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-19|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-19|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-19|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-19|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-19|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-19|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-19~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-19~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-19~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-20|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-20|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-20|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-20|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-20|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-20|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-20~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-20~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-20~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-21|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-21|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-21|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-21|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-21|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-21|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-21~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-21~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-21~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-22|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-22|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-22|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-22|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-22|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-22|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-22~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-22~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-22~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-23|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-23|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-23|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-23|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-23|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-23|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-23~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-23~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-23~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-24|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-24|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-24|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-24|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-24|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-24|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-24~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-24~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-24~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:data-25|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:data-25|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:data-25|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-25|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-25|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-25|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:data-25~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:data-25~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:data-25~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-01|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-01|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-01|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-01|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-01|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-01|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-01~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-01~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-01~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-02|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-02|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-02|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-02|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-02|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-02|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-02~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-02~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-02~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-03|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-03|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-03|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-03|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-03|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-03|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-03~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-03~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-03~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-04|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-04|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-04|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-04|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-04|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-04|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-04~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-04~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-04~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-05|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-05|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-05|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-05|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-05|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-05|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-05~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-05~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-05~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-06|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-06|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-06|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-06|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-06|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-06|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-06~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-06~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-06~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-07|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-07|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-07|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-07|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-07|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-07|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-07~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-07~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-07~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-08|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-08|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-08|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-08|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-08|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-08|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-08~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-08~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-08~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-09|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-09|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-09|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-09|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-09|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-09|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-09~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-09~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-09~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:cell-10|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:cell-10|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:cell-10|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-10|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-10|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-10|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:cell-10~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:cell-10~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:cell-10~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-loan-rate-9|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-loan-rate-9|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-loan-rate-9|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-rate-9|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-rate-9|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-rate-9|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-rate-9~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-rate-9~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-rate-9~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-loan-amount-60l|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-loan-amount-60l|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-loan-amount-60l|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-20|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-20|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-20|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-10|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-10|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-10|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-loan-income|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-loan-income|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-loan-income|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-income|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-income|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-income|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-loan-income~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-loan-income~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-loan-income~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-sales-commission-7|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-sales-commission-7|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-sales-commission-7|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-budget-contingency-5|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-budget-contingency-5|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-budget-contingency-5|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-budget-eng-jan|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-budget-eng-jan|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-budget-eng-jan|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-inv-safety-1.5|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-inv-safety-1.5|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-inv-safety-1.5|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "narrate:whatif-inv-safety-2|v0",
+   "kind": "narrate",
+   "variant": "v0"
+  },
+  {
+   "key": "narrate:whatif-inv-safety-2|A",
+   "kind": "narrate",
+   "variant": "A"
+  },
+  {
+   "key": "narrate:whatif-inv-safety-2|B",
+   "kind": "narrate",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-inv-safety-2|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-inv-safety-2|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-inv-safety-2|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "choice:whatif-inv-safety-2~swap|v0",
+   "kind": "choice",
+   "variant": "v0"
+  },
+  {
+   "key": "choice:whatif-inv-safety-2~swap|A",
+   "kind": "choice",
+   "variant": "A"
+  },
+  {
+   "key": "choice:whatif-inv-safety-2~swap|B",
+   "kind": "choice",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-01|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-01|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-01|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-01|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-02|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-02|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-02|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-02|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-03|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-03|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-03|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-03|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-04|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-04|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-04|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-04|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-05|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-05|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-05|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-05|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-06|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-06|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-06|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-06|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-07|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-07|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-07|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-07|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-08|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-08|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-08|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-08|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-09|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-09|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-09|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-09|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-10|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-10|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-10|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-10|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-11|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-11|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-11|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-11|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-12|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-12|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-12|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-12|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-13|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-13|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-13|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-13|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-14|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-14|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-14|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-14|C",
+   "kind": "answer",
+   "variant": "C"
+  },
+  {
+   "key": "answer:doc-15|v0",
+   "kind": "answer",
+   "variant": "v0"
+  },
+  {
+   "key": "answer:doc-15|A",
+   "kind": "answer",
+   "variant": "A"
+  },
+  {
+   "key": "answer:doc-15|B",
+   "kind": "answer",
+   "variant": "B"
+  },
+  {
+   "key": "answer:doc-15|C",
+   "kind": "answer",
+   "variant": "C"
+  }
+ ],
+ "res": [
+  {
+   "key": "narrate:data-01|v0",
+   "text": "<<<DOCUMENT\nFacts: Total Revenue: ₹3,585,495.\n\nRows:\nsum(Revenue)\n3585495\nDOCUMENT>>>",
+   "ms": 1106
+  },
+  {
+   "key": "narrate:data-01|A",
+   "text": "We sold 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "ms": 3171
+  },
+  {
+   "key": "narrate:data-01|B",
+   "text": "\"We sold 3585495 units this year.\"",
+   "ms": 900
+  },
+  {
+   "key": "choice:data-01|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1134
+  },
+  {
+   "key": "choice:data-01|A",
+   "text": "{\"choice\":0}",
+   "ms": 1796
+  },
+  {
+   "key": "choice:data-01|B",
+   "text": "{\"choice\":1}",
+   "ms": 718
+  },
+  {
+   "key": "choice:data-01~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1795
+  },
+  {
+   "key": "choice:data-01~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1878
+  },
+  {
+   "key": "choice:data-01~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 678
+  },
+  {
+   "key": "narrate:data-02|v0",
+   "text": "<<<DOCUMENT\nFacts: West region revenue (Summary!) = ₹1,119,926.\n\nRows:\nWest region revenue\n1119926\nDOCUMENT>>>",
+   "ms": 1977
+  },
+  {
+   "key": "narrate:data-02|A",
+   "text": "West region revenue = ₹1,119,926",
+   "ms": 891
+  },
+  {
+   "key": "narrate:data-02|B",
+   "text": "The West region's revenue is 1,119,926.",
+   "ms": 1152
+  },
+  {
+   "key": "choice:data-02|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1478
+  },
+  {
+   "key": "choice:data-02|A",
+   "text": "{\"choice\":0}",
+   "ms": 1638
+  },
+  {
+   "key": "choice:data-02|B",
+   "text": "{\"choice\":1}",
+   "ms": 756
+  },
+  {
+   "key": "choice:data-02~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 2183
+  },
+  {
+   "key": "choice:data-02~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1497
+  },
+  {
+   "key": "choice:data-02~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 640
+  },
+  {
+   "key": "narrate:data-03|v0",
+   "text": "The top three products that brought in the most money were Thingamajig ₹1,482,891, Gadget ₹757,151 and Gizmo ₹1,132,799.",
+   "ms": 2486
+  },
+  {
+   "key": "narrate:data-03|A",
+   "text": "<<<DOCUMENT\nFacts: sum(Revenue) by Product, highest first: Thingamajig ₹1,482,891; Gizmo ₹1,132,799; Gadget ₹757,151.\n\nRows:\nProduct | sum(Revenue)\nThingamajig | 1482891\nGizmo | 1132799\nGadget | ",
+   "ms": 3758
+  },
+  {
+   "key": "narrate:data-03|B",
+   "text": "\"The three products that brought in the most money were Thingamajig ₹1,482,891, Gadget ₹757,151, and Gizmo ₹1,132,799.\"",
+   "ms": 3532
+  },
+  {
+   "key": "choice:data-03|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1591
+  },
+  {
+   "key": "choice:data-03|A",
+   "text": "{\"choice\":0}",
+   "ms": 1872
+  },
+  {
+   "key": "choice:data-03|B",
+   "text": "{\"choice\":1}",
+   "ms": 668
+  },
+  {
+   "key": "choice:data-03~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1091
+  },
+  {
+   "key": "choice:data-03~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1321
+  },
+  {
+   "key": "choice:data-03~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 607
+  },
+  {
+   "key": "narrate:data-04|v0",
+   "text": "<<<DOCUMENT\nFacts: Gadget orders in East (Summary!) = 18.\n\nRows:\nGadget orders in East\n18",
+   "ms": 1645
+  },
+  {
+   "key": "narrate:data-04|A",
+   "text": "<<<DOCUMENT\nFacts: Gadget orders in East (Summary!B15) = 18, calculated as =COUNTIFS(SalesRegion,\"East\",SalesProduct,\"Gadget\").\n\nRows:\nGadget orders in East\n18",
+   "ms": 3072
+  },
+  {
+   "key": "narrate:data-04|B",
+   "text": "\"18 Gadget orders came from the East.\"",
+   "ms": 878
+  },
+  {
+   "key": "choice:data-04|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1250
+  },
+  {
+   "key": "choice:data-04|A",
+   "text": "{\"choice\":0}",
+   "ms": 1550
+  },
+  {
+   "key": "choice:data-04|B",
+   "text": "{\"choice\":1}",
+   "ms": 765
+  },
+  {
+   "key": "choice:data-04~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1632
+  },
+  {
+   "key": "choice:data-04~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1713
+  },
+  {
+   "key": "choice:data-04~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 730
+  },
+  {
+   "key": "narrate:data-05|v0",
+   "text": "<<<DOCUMENT\nFacts: Average Gizmo order value (Summary!B16) = ₹15,954.92, calculated as =AVERAGEIFS(SalesRevenue,SalesProduct,\"Gizmo\").\n\nRows:\nAverage Gizmo order value\n15954.9155\nDOCUMENT>>>",
+   "ms": 2971
+  },
+  {
+   "key": "narrate:data-05|A",
+   "text": "<<<DOCUMENT\nFacts: Average Gizmo order value (Summary!B16) = ₹15,954.92, calculated as =AVERAGEIFS(SalesRevenue,SalesProduct,\"Gizmo\").\n\nRows:\nAverage Gizmo order value\n15954.9155\nDOCUMENT>>>",
+   "ms": 2503
+  },
+  {
+   "key": "narrate:data-05|B",
+   "text": "\"The average Gizmo order value is ₹15,954.92.\"",
+   "ms": 1033
+  },
+  {
+   "key": "choice:data-05|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1459
+  },
+  {
+   "key": "choice:data-05|A",
+   "text": "{\"choice\":0}",
+   "ms": 1773
+  },
+  {
+   "key": "choice:data-05|B",
+   "text": "{\"choice\":1}",
+   "ms": 776
+  },
+  {
+   "key": "choice:data-05~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1693
+  },
+  {
+   "key": "choice:data-05~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1835
+  },
+  {
+   "key": "choice:data-05~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 821
+  },
+  {
+   "key": "narrate:data-06|v0",
+   "text": "<<<DOCUMENT\nFacts: Total Revenue where Date between 2025-01-01 and 2025-03-31: ₹881,798.\n\nRows:\nsum(Revenue)\n881798\nDOCUMENT>>>",
+   "ms": 2415
+  },
+  {
+   "key": "narrate:data-06|A",
+   "text": "<<<DOCUMENT\nFacts: Total Revenue where Date between 2025-01-01 and 2025-03-31: ₹881,798.\n\nRows:\nsum(Revenue)\n881798\nDOCUMENT>>>",
+   "ms": 2699
+  },
+  {
+   "key": "narrate:data-06|B",
+   "text": "The revenue for the first quarter of 2025 is 881,798.",
+   "ms": 987
+  },
+  {
+   "key": "choice:data-06|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1373
+  },
+  {
+   "key": "choice:data-06|A",
+   "text": "{\"choice\":0}",
+   "ms": 1765
+  },
+  {
+   "key": "choice:data-06|B",
+   "text": "{\"choice\":1}",
+   "ms": 732
+  },
+  {
+   "key": "choice:data-06~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1685
+  },
+  {
+   "key": "choice:data-06~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1730
+  },
+  {
+   "key": "choice:data-06~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 644
+  },
+  {
+   "key": "narrate:data-07|v0",
+   "text": "<<<DOCUMENT\nFacts: Total Units where Date between 2025-07-01 and 2025-07-31: 572.\n\nRows:\nsum(Units)\n572\nQuestion: how many units did we ship in July?\n\n<<<DOCUMENT\nFacts: Total Units where Date between 2025-07-01 and 2025-07-31: ",
+   "ms": 3075
+  },
+  {
+   "key": "narrate:data-07|A",
+   "text": "<<<DOCUMENT\nFacts: Total Units where Date between 2025-07-01 and 2025-07-31: 572.\n\nRows:\nsum(Units)\n572",
+   "ms": 2054
+  },
+  {
+   "key": "narrate:data-07|B",
+   "text": "\"122 units were shipped in July.\"",
+   "ms": 691
+  },
+  {
+   "key": "choice:data-07|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1484
+  },
+  {
+   "key": "choice:data-07|A",
+   "text": "{\"choice\":0}",
+   "ms": 2237
+  },
+  {
+   "key": "choice:data-07|B",
+   "text": "{\"choice\":1}",
+   "ms": 699
+  },
+  {
+   "key": "choice:data-07~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 2215
+  },
+  {
+   "key": "choice:data-07~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2384
+  },
+  {
+   "key": "choice:data-07~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 857
+  },
+  {
+   "key": "narrate:data-08|v0",
+   "text": "<<<DOCUMENT\nFacts: First matching row where Region is North: Region North, Revenue ₹793,897, Share 22.14%.\n\nRows:\nRegion | Revenue | Share\nNorth | 793897 | 0.2214\nDOCUMENT>>>",
+   "ms": 15982
+  },
+  {
+   "key": "narrate:data-08|A",
+   "text": "<<<DOCUMENT\nFacts: First matching row where Region is North: Region North, Revenue ₹793,897, Share 22.14%.\n\nRows:\nRegion | Revenue | Share\nNorth | 793897 | 0.2214\nDOCUMENT>>>",
+   "ms": 3561
+  },
+  {
+   "key": "narrate:data-08|B",
+   "text": "\"The North region accounts for 22.14% of our total sales.\"",
+   "ms": 1277
+  },
+  {
+   "key": "choice:data-08|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1078
+  },
+  {
+   "key": "choice:data-08|A",
+   "text": "{\"choice\":0}",
+   "ms": 1109
+  },
+  {
+   "key": "choice:data-08|B",
+   "text": "{\"choice\":1}",
+   "ms": 558
+  },
+  {
+   "key": "choice:data-08~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1435
+  },
+  {
+   "key": "choice:data-08~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2741
+  },
+  {
+   "key": "choice:data-08~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 839
+  },
+  {
+   "key": "narrate:data-09|v0",
+   "text": "<<<DOCUMENT\nFacts: Highest Revenue: ₹64,038.\n\nRows:\nmax(Revenue)\n64038\nDOCUMENT>>>",
+   "ms": 2235
+  },
+  {
+   "key": "narrate:data-09|A",
+   "text": "<<<DOCUMENT\nFacts: Highest Revenue: ₹64,038.\n\nRows:\nmax(Revenue)\n64038\nDOCUMENT>>>",
+   "ms": 2513
+  },
+  {
+   "key": "narrate:data-09|B",
+   "text": "\"The highest single sale was ₹64,038.\"",
+   "ms": 965
+  },
+  {
+   "key": "choice:data-09|v0",
+   "text": "{\"choice\":1}",
+   "ms": 983
+  },
+  {
+   "key": "choice:data-09|A",
+   "text": "{\"choice\":0}",
+   "ms": 1161
+  },
+  {
+   "key": "choice:data-09|B",
+   "text": "{\"choice\":1}",
+   "ms": 665
+  },
+  {
+   "key": "choice:data-09~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1815
+  },
+  {
+   "key": "choice:data-09~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1858
+  },
+  {
+   "key": "choice:data-09~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 716
+  },
+  {
+   "key": "narrate:data-10|v0",
+   "text": "<<<DOCUMENT\nFacts: Total Units where Region is North and Product is Widget: 174.\n\nRows:\nsum(Units)\n174",
+   "ms": 1962
+  },
+  {
+   "key": "narrate:data-10|A",
+   "text": "174",
+   "ms": 402
+  },
+  {
+   "key": "narrate:data-10|B",
+   "text": "\"Total Widget units sold up north were 174.\"",
+   "ms": 987
+  },
+  {
+   "key": "choice:data-10|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1491
+  },
+  {
+   "key": "choice:data-10|A",
+   "text": "{\"choice\":0}",
+   "ms": 1762
+  },
+  {
+   "key": "choice:data-10|B",
+   "text": "{\"choice\":1}",
+   "ms": 828
+  },
+  {
+   "key": "choice:data-10~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 4603
+  },
+  {
+   "key": "choice:data-10~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1346
+  },
+  {
+   "key": "choice:data-10~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 641
+  },
+  {
+   "key": "narrate:data-11|v0",
+   "text": "<<<DOCUMENT\nFacts:\nTotal actual\n23338200\nRows:\nTotal actual\n23338200",
+   "ms": 2421
+  },
+  {
+   "key": "narrate:data-11|A",
+   "text": "<<<DOCUMENT\nFacts: Total actual (Summary!B5) = ₹23,338,200, calculated as =TotalActual.\n\nRows:\nTotal actual\n23338200\nDOCUMENT>>>",
+   "ms": 3887
+  },
+  {
+   "key": "narrate:data-11|B",
+   "text": "\"The total amount spent by the company over the year was approximately ₹23,338,200.\"",
+   "ms": 2510
+  },
+  {
+   "key": "choice:data-11|v0",
+   "text": "{\"choice\":1}",
+   "ms": 9147
+  },
+  {
+   "key": "choice:data-11|A",
+   "text": "{\"choice\":0}",
+   "ms": 2737
+  },
+  {
+   "key": "choice:data-11|B",
+   "text": "{\"choice\":1}",
+   "ms": 1853
+  },
+  {
+   "key": "choice:data-11~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 2553
+  },
+  {
+   "key": "choice:data-11~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1112
+  },
+  {
+   "key": "choice:data-11~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 596
+  },
+  {
+   "key": "narrate:data-12|v0",
+   "text": "<<<DOCUMENT\nFacts: Highest by Variance: Department Engineering, Budget FY ₹7,374,600, Actual FY ₹7,551,900, Variance ₹177,300, Variance % 2.4%, Status Over budget.\n\nRows:\nDepartment | Budget FY | Actual FY | Variance | Variance % | Status\nEngineering | 7374600 | 75519",
+   "ms": 8208
+  },
+  {
+   "key": "narrate:data-12|A",
+   "text": "<<<DOCUMENT\nFacts: Highest by Variance: Department Engineering, Budget FY ₹7,374,600, Actual FY ₹7,551,900, Variance ₹177,300, Variance % 2.4%, Status Over budget.\n\nRows:\nDepartment | Budget FY | Actual FY | Variance | Variance % | Status\nEngineering | 7374600 | 75519",
+   "ms": 8946
+  },
+  {
+   "key": "narrate:data-12|B",
+   "text": "The Department Engineering blew its budget by the most by Variance.",
+   "ms": 19165
+  },
+  {
+   "key": "choice:data-12|v0",
+   "text": "{\"choice\":1}",
+   "ms": 2060
+  },
+  {
+   "key": "choice:data-12|A",
+   "text": "{\"choice\":0}",
+   "ms": 3001
+  },
+  {
+   "key": "choice:data-12|B",
+   "text": "{\"choice\":1}",
+   "ms": 2064
+  },
+  {
+   "key": "choice:data-12~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 2670
+  },
+  {
+   "key": "choice:data-12~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2238
+  },
+  {
+   "key": "choice:data-12~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 1685
+  },
+  {
+   "key": "narrate:data-13|v0",
+   "text": "<<<DOCUMENT\nFacts: Sales actual in March (Summary!B13) = ₹447,000, calculated as =INDEX(Actuals!B4:M9,MATCH(\"Sales\",Actuals!A4:A9,0),MATCH(\"Mar\",Actuals!B3:M3,0))\n\nRows:\nSales actual in March\n447000",
+   "ms": 13871
+  },
+  {
+   "key": "narrate:data-13|A",
+   "text": "<<<DOCUMENT>>> Sales spent 447000 in March.",
+   "ms": 5060
+  },
+  {
+   "key": "narrate:data-13|B",
+   "text": "\"Sales actually spent 447000 in March.\"",
+   "ms": 2139
+  },
+  {
+   "key": "choice:data-13|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1543
+  },
+  {
+   "key": "choice:data-13|A",
+   "text": "{\"choice\":0}",
+   "ms": 1849
+  },
+  {
+   "key": "choice:data-13|B",
+   "text": "{\"choice\":1}",
+   "ms": 784
+  },
+  {
+   "key": "choice:data-13~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1567
+  },
+  {
+   "key": "choice:data-13~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2858
+  },
+  {
+   "key": "choice:data-13~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 1315
+  },
+  {
+   "key": "narrate:data-14|v0",
+   "text": "<<<<DOCUMENT\nFacts: Departments over budget (Summary!) = 4, calculated as =COUNTIF(Variance!F2:F7,\"Over budget\").\n\nRows:\nDepartments over budget\n4",
+   "ms": 4200
+  },
+  {
+   "key": "narrate:data-14|A",
+   "text": "<<<DOCUMENT>>>\n\n4",
+   "ms": 1081
+  },
+  {
+   "key": "narrate:data-14|B",
+   "text": "\"4\"",
+   "ms": 715
+  },
+  {
+   "key": "choice:data-14|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1924
+  },
+  {
+   "key": "choice:data-14|A",
+   "text": "{\"choice\":0}",
+   "ms": 1057
+  },
+  {
+   "key": "choice:data-14|B",
+   "text": "{\"choice\":1}",
+   "ms": 635
+  },
+  {
+   "key": "choice:data-14~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1437
+  },
+  {
+   "key": "choice:data-14~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 3397
+  },
+  {
+   "key": "choice:data-14~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 1351
+  },
+  {
+   "key": "narrate:data-15|v0",
+   "text": "<<<<DOCUMENT\nFacts: Total Apr:Jun where Department is Marketing: ₹665,200.\n\nRows:\nsum(Apr:Jun)\n665200\n<<<<DOCUMENT\nFacts: Total Apr:Jun where Department is Marketing: ₹665,200.\n\nRows:\nsum(Apr:Jun)\n665200",
+   "ms": 14322
+  },
+  {
+   "key": "narrate:data-15|A",
+   "text": "<<<DOCUMENT\nFacts: Total Apr:Jun where Department is Marketing: ₹665,200.\n\nRows:\nsum(Apr:Jun)\n665200\nDOCUMENT>>>",
+   "ms": 3236
+  },
+  {
+   "key": "narrate:data-15|B",
+   "text": "<<<<DOCUMENT\nFacts: Marketing's budget for Q2 (April to June) is ₹665,200.\n\nRows:\nsum(Apr:Jun)\n665200",
+   "ms": 2444
+  },
+  {
+   "key": "choice:data-15|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1215
+  },
+  {
+   "key": "choice:data-15|A",
+   "text": "{\"choice\":0}",
+   "ms": 1062
+  },
+  {
+   "key": "choice:data-15|B",
+   "text": "{\"choice\":1}",
+   "ms": 601
+  },
+  {
+   "key": "choice:data-15~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1400
+  },
+  {
+   "key": "choice:data-15~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2846
+  },
+  {
+   "key": "choice:data-15~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 896
+  },
+  {
+   "key": "narrate:data-16|v0",
+   "text": "<<<<DOCUMENT\nThe total variance percentage is 1.77%, indicating that the total budget is over budget by 1.77%.",
+   "ms": 1776
+  },
+  {
+   "key": "narrate:data-16|A",
+   "text": "<<<DOCUMENT>>>\nThe answer is that we are over budget by 1.77% or 17.70% if you use the 0.0177% as the total variance.",
+   "ms": 2507
+  },
+  {
+   "key": "narrate:data-16|B",
+   "text": "\"The total variance is 1.77% and the budget is 1.77% is over budget by 0.01%.\"",
+   "ms": 1605
+  },
+  {
+   "key": "choice:data-16|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1348
+  },
+  {
+   "key": "choice:data-16|A",
+   "text": "{\"choice\":0}",
+   "ms": 2287
+  },
+  {
+   "key": "choice:data-16|B",
+   "text": "{\"choice\":1}",
+   "ms": 751
+  },
+  {
+   "key": "choice:data-16~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1956
+  },
+  {
+   "key": "choice:data-16~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2161
+  },
+  {
+   "key": "choice:data-16~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 726
+  },
+  {
+   "key": "narrate:data-17|v0",
+   "text": "<<<DOCUMENT\nFacts: Average Jan:Dec where Department is HR: ₹89,708.33.\n\nRows:\navg(Jan:Dec)\n89708.33\nDOCUMENT>>>",
+   "ms": 11952
+  },
+  {
+   "key": "narrate:data-17|A",
+   "text": "<<<DOCUMENT\nFacts: Average Jan:Dec where Department is HR: ₹89,708.33.\n\nRows:\navg(Jan:Dec)\n89708.33\nDOCUMENT>>>",
+   "ms": 3050
+  },
+  {
+   "key": "narrate:data-17|B",
+   "text": "\"The average monthly actual for HR was approximately 89708.33.\"",
+   "ms": 1885
+  },
+  {
+   "key": "choice:data-17|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1691
+  },
+  {
+   "key": "choice:data-17|A",
+   "text": "{\"choice\":0}",
+   "ms": 1263
+  },
+  {
+   "key": "choice:data-17|B",
+   "text": "{\"choice\":1}",
+   "ms": 636
+  },
+  {
+   "key": "choice:data-17~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1738
+  },
+  {
+   "key": "choice:data-17~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 3366
+  },
+  {
+   "key": "choice:data-17~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 1045
+  },
+  {
+   "key": "narrate:data-18|v0",
+   "text": "<<<<DOCUMENT\nFacts: Number of rows where Status is Reorder: 18.\n\nRows:\ncount\n18\nDOCUMENT>>>",
+   "ms": 2982
+  },
+  {
+   "key": "narrate:data-18|A",
+   "text": "<<<DOCUMENT\nFacts: Number of rows where Status is Reorder: 18.\n\nRows:\ncount\n18\nDOCUMENT>>>",
+   "ms": 1796
+  },
+  {
+   "key": "narrate:data-18|B",
+   "text": "<<<<DOCUMENT>>>\n18 rows with Status Reorder\n18 rows\n18 rows\n18 rows",
+   "ms": 2117
+  },
+  {
+   "key": "choice:data-18|v0",
+   "text": "{\"choice\":1}",
+   "ms": 770
+  },
+  {
+   "key": "choice:data-18|A",
+   "text": "{\"choice\":0}",
+   "ms": 829
+  },
+  {
+   "key": "choice:data-18|B",
+   "text": "{\"choice\":1}",
+   "ms": 548
+  },
+  {
+   "key": "choice:data-18~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 928
+  },
+  {
+   "key": "choice:data-18~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1917
+  },
+  {
+   "key": "choice:data-18~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 1032
+  },
+  {
+   "key": "narrate:data-19|v0",
+   "text": "<<<DOCUMENT\nFacts: Total Stock Value where Category is Electrical: ₹646,988.\n\nRows:\nsum(Stock Value)\n646988",
+   "ms": 2341
+  },
+  {
+   "key": "narrate:data-19|A",
+   "text": "<<<DOCUMENT\nFacts: Total Stock Value where Category is Electrical: ₹646,988.\n\nRows:\nsum(Stock Value)\n646988",
+   "ms": 2069
+  },
+  {
+   "key": "narrate:data-19|B",
+   "text": "The total value of our electrical stock is ₹646,988.",
+   "ms": 3655
+  },
+  {
+   "key": "choice:data-19|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1000
+  },
+  {
+   "key": "choice:data-19|A",
+   "text": "{\"choice\":0}",
+   "ms": 922
+  },
+  {
+   "key": "choice:data-19|B",
+   "text": "{\"choice\":1}",
+   "ms": 533
+  },
+  {
+   "key": "choice:data-19~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1037
+  },
+  {
+   "key": "choice:data-19~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1791
+  },
+  {
+   "key": "choice:data-19~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 1278
+  },
+  {
+   "key": "narrate:data-20|v0",
+   "text": "<<<DOCUMENT\nFacts: sum(Stock Value) by Item, highest first: Pliers ₹1,146,270.\n\nRows:\nItem | sum(Stock Value)\nPliers | 1146270\n(1 of 80 rows shown)\nDOCUMENT>>>",
+   "ms": 3761
+  },
+  {
+   "key": "narrate:data-20|A",
+   "text": "<<<DOCUMENT\nFacts: sum(Stock Value) by Item, highest first: Pliers ₹1,146,270.\n\nRows:\nItem | sum(Stock Value)\nPliers | 1146270\n(1 of 80 rows shown)\nDOCUMENT>>>",
+   "ms": 4223
+  },
+  {
+   "key": "narrate:data-20|B",
+   "text": "\"The item with the most money tied up in is Pliers ₹1,146,270.\"",
+   "ms": 1730
+  },
+  {
+   "key": "choice:data-20|v0",
+   "text": "{\"choice\":1}",
+   "ms": 971
+  },
+  {
+   "key": "choice:data-20|A",
+   "text": "{\"choice\":0}",
+   "ms": 970
+  },
+  {
+   "key": "choice:data-20|B",
+   "text": "{\"choice\":1}",
+   "ms": 875
+  },
+  {
+   "key": "choice:data-20~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 861
+  },
+  {
+   "key": "choice:data-20~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1066
+  },
+  {
+   "key": "choice:data-20~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 844
+  },
+  {
+   "key": "narrate:data-21|v0",
+   "text": "<<<DOCUMENT\nFacts: Average Plumbing unit cost (Summary!B9) = ₹314.1, calculated as =AVERAGEIFS(Stock!F4:F83,Stock!C4:C83,\"Plumbing\").\n\nRows:\nAverage Plumbing unit cost\n314.1",
+   "ms": 3712
+  },
+  {
+   "key": "narrate:data-21|A",
+   "text": "The average cost of a plumbing item is 314.1.",
+   "ms": 1072
+  },
+  {
+   "key": "narrate:data-21|B",
+   "text": "\"The average cost of a plumbing item is 314.1.\"",
+   "ms": 987
+  },
+  {
+   "key": "choice:data-21|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1004
+  },
+  {
+   "key": "choice:data-21|A",
+   "text": "{\"choice\":0}",
+   "ms": 1292
+  },
+  {
+   "key": "choice:data-21|B",
+   "text": "{\"choice\":1}",
+   "ms": 3396
+  },
+  {
+   "key": "choice:data-21~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1708
+  },
+  {
+   "key": "choice:data-21~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1221
+  },
+  {
+   "key": "choice:data-21~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 1003
+  },
+  {
+   "key": "narrate:data-22|v0",
+   "text": "<<<DOCUMENT\nFacts: Tools items to reorder (Summary!B8) = 5, calculated as =COUNTIFS(Stock!C4:C83,\"Tools\",Stock!I4:I83,\"Reorder\").\n\nRows:\nTools items to reorder\n5",
+   "ms": 3945
+  },
+  {
+   "key": "narrate:data-22|A",
+   "text": "Facts: Tools items to reorder (Summary!B8) = 5, calculated as =COUNTIFS(Stock!C4:C83,\"Tools\",Stock!I4:I83,\"Reorder\").",
+   "ms": 2280
+  },
+  {
+   "key": "narrate:data-22|B",
+   "text": "Facts: Tools items to reorder (Summary!B8) = 5, calculated as =COUNTIFS(Stock!C4:C83,\"Tools\",Stock!I4:I83,\"Reorder\").",
+   "ms": 2565
+  },
+  {
+   "key": "choice:data-22|v0",
+   "text": "{\"choice\":1}",
+   "ms": 939
+  },
+  {
+   "key": "choice:data-22|A",
+   "text": "{\"choice\":0}",
+   "ms": 972
+  },
+  {
+   "key": "choice:data-22|B",
+   "text": "{\"choice\":1}",
+   "ms": 530
+  },
+  {
+   "key": "choice:data-22~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1016
+  },
+  {
+   "key": "choice:data-22~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2311
+  },
+  {
+   "key": "choice:data-22~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 987
+  },
+  {
+   "key": "narrate:data-23|v0",
+   "text": "<<<DOCUMENT\nFacts: Highest by Lead Days: Supplier ID S05, Name Eastern Distributors, City Kolkata, Lead Days 21.\n\nRows:\nSupplier ID | Name | City | Lead Days\nS05 | Eastern Distributors | Kolkata | 21\n(1 of 5 rows shown)\nDOCUMENT>>>",
+   "ms": 4061
+  },
+  {
+   "key": "narrate:data-23|A",
+   "text": "<<<DOCUMENT\nFacts: Highest by Lead Days: Supplier ID S05, Name Eastern Distributors, City Kolkata, Lead Days 21.\n\nRows:\nSupplier ID | Name | City | Lead Days\nS05 | Eastern Distributors | Kolkata | 21\n(1 of 5 rows shown)",
+   "ms": 4648
+  },
+  {
+   "key": "narrate:data-23|B",
+   "text": "\"S05 takes the longest to deliver.\"",
+   "ms": 790
+  },
+  {
+   "key": "choice:data-23|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1059
+  },
+  {
+   "key": "choice:data-23|A",
+   "text": "{\"choice\":0}",
+   "ms": 1058
+  },
+  {
+   "key": "choice:data-23|B",
+   "text": "{\"choice\":1}",
+   "ms": 523
+  },
+  {
+   "key": "choice:data-23~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1460
+  },
+  {
+   "key": "choice:data-23~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2479
+  },
+  {
+   "key": "choice:data-23~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 945
+  },
+  {
+   "key": "narrate:data-24|v0",
+   "text": "<<<DOCUMENT\nFacts: Total interest (Summary!) = ₹3,862,656.0213.\n\nRows:\nTotal interest\n3862656.021313\nDOCUMENT>>>",
+   "ms": 4104
+  },
+  {
+   "key": "narrate:data-24|A",
+   "text": "<<<DOCUMENT\nFacts: Total interest (Summary!B6) = ₹3,862,656.02, calculated as =B5-LoanAmount.\n\nRows:\nTotal interest\n3862656.0213\nDOCUMENT>>>",
+   "ms": 4047
+  },
+  {
+   "key": "narrate:data-24|B",
+   "text": "<<DOCUMENT\nFacts: Total interest (Summary!) = ₹3,862,656.0213.\n\nRows:\nTotal interest\n3862656.0213\nDOCUMENT>>>",
+   "ms": 3058
+  },
+  {
+   "key": "choice:data-24|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1341
+  },
+  {
+   "key": "choice:data-24|A",
+   "text": "{\"choice\":0}",
+   "ms": 1312
+  },
+  {
+   "key": "choice:data-24|B",
+   "text": "{\"choice\":1}",
+   "ms": 604
+  },
+  {
+   "key": "choice:data-24~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 2339
+  },
+  {
+   "key": "choice:data-24~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2501
+  },
+  {
+   "key": "choice:data-24~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 912
+  },
+  {
+   "key": "narrate:data-25|v0",
+   "text": "<<<<DOCUMENT\nFacts: Interest in year 1 (Summary!B11) = ₹418,383.99, calculated as =SUM(Schedule!E2:E13).\n\nRows:\nInterest in year 1\n418383.9941\n<<<<DOCUMENT>>>",
+   "ms": 4850
+  },
+  {
+   "key": "narrate:data-25|A",
+   "text": "<<<DOCUMENT\nFacts: Interest in year 1 (Summary!B11) = ₹418,383.99, calculated as =SUM(Schedule!E2:E13).\n\nRows:\nInterest in year 1\n418383.9941\nDOCUMENT>>>",
+   "ms": 8941
+  },
+  {
+   "key": "narrate:data-25|B",
+   "text": "<<<DOCUMENT\nFacts: Interest in year 1 = ₹418,383.99, calculated as =SUM(Schedule!E2:E13).\n\nRows:\nInterest in year 1\n418383.9941\nDOCUMENT>>>",
+   "ms": 4427
+  },
+  {
+   "key": "choice:data-25|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1430
+  },
+  {
+   "key": "choice:data-25|A",
+   "text": "{\"choice\":0}",
+   "ms": 1682
+  },
+  {
+   "key": "choice:data-25|B",
+   "text": "{\"choice\":1}",
+   "ms": 645
+  },
+  {
+   "key": "choice:data-25~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1804
+  },
+  {
+   "key": "choice:data-25~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2801
+  },
+  {
+   "key": "choice:data-25~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 881
+  },
+  {
+   "key": "narrate:cell-01|v0",
+   "text": "<<<DOCUMENT\nFacts: Commission payable (Summary!) = ₹179,274.75, calculated as =ROUND(B7*B3,2).",
+   "ms": 2113
+  },
+  {
+   "key": "narrate:cell-01|A",
+   "text": "<<<DOCUMENT\nFacts: Commission payable (Summary!B11) = ₹179,274.75, calculated as =ROUND(B7*B3,2).\n\nRows:\nCommission payable\n179274.75\nDOCUMENT>>>",
+   "ms": 2674
+  },
+  {
+   "key": "narrate:cell-01|B",
+   "text": "The commission payable is ₹179,274.75.",
+   "ms": 842
+  },
+  {
+   "key": "choice:cell-01|v0",
+   "text": "{\"choice\":1}",
+   "ms": 815
+  },
+  {
+   "key": "choice:cell-01|A",
+   "text": "{\"choice\":0}",
+   "ms": 934
+  },
+  {
+   "key": "choice:cell-01|B",
+   "text": "{\"choice\":1}",
+   "ms": 1119
+  },
+  {
+   "key": "choice:cell-01~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1034
+  },
+  {
+   "key": "choice:cell-01~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1122
+  },
+  {
+   "key": "choice:cell-01~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 626
+  },
+  {
+   "key": "narrate:cell-02|v0",
+   "text": "The commission payable is calculated by multiplying the total revenue by the commission rate, which is 5% of the total revenue.",
+   "ms": 1592
+  },
+  {
+   "key": "narrate:cell-02|A",
+   "text": "The commission payable is calculated by multiplying the total revenue by the commission rate.",
+   "ms": 1025
+  },
+  {
+   "key": "narrate:cell-02|B",
+   "text": "The commission payable is worked out by multiplying the total revenue by the commission rate, then rounded to the second decimal place.",
+   "ms": 1515
+  },
+  {
+   "key": "choice:cell-02|v0",
+   "text": "{\"choice\":1}",
+   "ms": 921
+  },
+  {
+   "key": "choice:cell-02|A",
+   "text": "{\"choice\":0}",
+   "ms": 1170
+  },
+  {
+   "key": "choice:cell-02|B",
+   "text": "{\"choice\":1}",
+   "ms": 654
+  },
+  {
+   "key": "choice:cell-02~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 931
+  },
+  {
+   "key": "choice:cell-02~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 859
+  },
+  {
+   "key": "choice:cell-02~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 477
+  },
+  {
+   "key": "narrate:cell-03|v0",
+   "text": "<<<DOCUMENT\nFacts: Monthly EMI (Summary!) = ₹49,236.98, calculated as =PMT(B3,TenureYears*12,-LoanAmount).\n\nRows:\nMonthly EMI\n49236.9779\nDOCUMENT>>>",
+   "ms": 2924
+  },
+  {
+   "key": "narrate:cell-03|A",
+   "text": "<<<DOCUMENT>>>Facts: Monthly EMI = ₹49,236.98, calculated as =PMT(B3,TenureYears*12,-LoanAmount).",
+   "ms": 1618
+  },
+  {
+   "key": "narrate:cell-03|B",
+   "text": "The monthly EMI on the Summary sheet is 49236.9779.",
+   "ms": 1032
+  },
+  {
+   "key": "choice:cell-03|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1493
+  },
+  {
+   "key": "choice:cell-03|A",
+   "text": "{\"choice\":0}",
+   "ms": 2062
+  },
+  {
+   "key": "choice:cell-03|B",
+   "text": "{\"choice\":1}",
+   "ms": 697
+  },
+  {
+   "key": "choice:cell-03~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1803
+  },
+  {
+   "key": "choice:cell-03~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 2023
+  },
+  {
+   "key": "choice:cell-03~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 831
+  },
+  {
+   "key": "narrate:cell-04|v0",
+   "text": "The EMI is calculated by taking the monthly loan amount as the principal, and the interest as a percentage of the principal. The formula for this calculation is:\n\nEMI = Principal * (Interest Rate * Tenure) / (1 + Interest Rate / 100)\n\nWhere Principal is the monthly loan amount, Interest Rate is the interest rate as a decimal, and Tenure is the number of years the loan is outstanding.",
+   "ms": 3061
+  },
+  {
+   "key": "narrate:cell-04|A",
+   "text": "The EMI is calculated by taking the monthly loan amount as the principal and the monthly interest as the interest.",
+   "ms": 1123
+  },
+  {
+   "key": "narrate:cell-04|B",
+   "text": "The EMI is calculated by taking the total monthly loan amount as the principal and the interest rate as the interest.",
+   "ms": 1202
+  },
+  {
+   "key": "choice:cell-04|v0",
+   "text": "{\"choice\":1}",
+   "ms": 805
+  },
+  {
+   "key": "choice:cell-04|A",
+   "text": "{\"choice\":0}",
+   "ms": 815
+  },
+  {
+   "key": "choice:cell-04|B",
+   "text": "{\"choice\":1}",
+   "ms": 486
+  },
+  {
+   "key": "choice:cell-04~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 749
+  },
+  {
+   "key": "choice:cell-04~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 892
+  },
+  {
+   "key": "choice:cell-04~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 510
+  },
+  {
+   "key": "narrate:cell-05|v0",
+   "text": "<<<DOCUMENT\nThe loan end date is 2040-04-30.\n\nRows:\nLoan end date\n2040-04-30\nDOCUMENT>>>",
+   "ms": 2289
+  },
+  {
+   "key": "narrate:cell-05|A",
+   "text": "<<<DOCUMENT\nFacts: Loan end date (Summary!B9) = 2040-04-30, calculated as =EOMONTH(StartDate,TenureYears*12).\n\nRows:\nLoan end date\n2040-04-30\nDOCUMENT>>>",
+   "ms": 2328
+  },
+  {
+   "key": "narrate:cell-05|B",
+   "text": "\"The loan end date is 2040-04-30.\"",
+   "ms": 899
+  },
+  {
+   "key": "choice:cell-05|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1386
+  },
+  {
+   "key": "choice:cell-05|A",
+   "text": "{\"choice\":0}",
+   "ms": 1877
+  },
+  {
+   "key": "choice:cell-05|B",
+   "text": "{\"choice\":1}",
+   "ms": 696
+  },
+  {
+   "key": "choice:cell-05~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1615
+  },
+  {
+   "key": "choice:cell-05~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1815
+  },
+  {
+   "key": "choice:cell-05~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 676
+  },
+  {
+   "key": "narrate:cell-06|v0",
+   "text": "<<<<DOCUMENT\nFacts: Variance % (Engineering) (Variance!E2) = 2.4%, calculated as =IFERROR(D2/B2,0). Inputs: Variance!D2 (Variance (Engineering)) = ₹177,300 [=C2-B2]; Variance!B2 (Budget FY (Engineering)) = ₹7,374,600 [=Budget!N4].\n\nRows",
+   "ms": 4566
+  },
+  {
+   "key": "narrate:cell-06|A",
+   "text": "<<<<DOCUMENT\nThe variance percent is calculated by dividing the budget for the current year by the total budget for the current year and then multiplying by 100 to get the percentage.",
+   "ms": 2043
+  },
+  {
+   "key": "narrate:cell-06|B",
+   "text": "<<<<DOCUMENT\nFacts: Variance!D2 (Variance (Engineering)) = 2.4%, calculated as =IFERROR(D2/B2,0). Inputs: Variance!D2 (Variance (Engineering)) = ₹177,300 [=C2-B2]; Variance!B2 (Budget FY (Engineering)) = ₹7,374,600 [=Budget!N4].\n\nRows:\n",
+   "ms": 6781
+  },
+  {
+   "key": "choice:cell-06|v0",
+   "text": "{\"choice\":1}",
+   "ms": 594
+  },
+  {
+   "key": "choice:cell-06|A",
+   "text": "{\"choice\":0}",
+   "ms": 739
+  },
+  {
+   "key": "choice:cell-06|B",
+   "text": "{\"choice\":1}",
+   "ms": 457
+  },
+  {
+   "key": "choice:cell-06~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 828
+  },
+  {
+   "key": "choice:cell-06~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1235
+  },
+  {
+   "key": "choice:cell-06~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 1125
+  },
+  {
+   "key": "narrate:cell-07|v0",
+   "text": "<<<<DOCUMENT\nThe Status column in the DOCUMENT determines whether to reorder by checking the Safety Factor input and updating the Reorder Level if necessary.",
+   "ms": 2497
+  },
+  {
+   "key": "narrate:cell-07|A",
+   "text": "<<<DOCUMENT\nFacts: Status (SKU1001) (Stock!I4) = OK, calculated as =IF(D4<=E4*SafetyFactor,\"Reorder\",\"OK\"). Inputs: Stock!E4 (Reorder Level (SKU1001)) = 25; Stock!D4 (Qty (SKU1001)) = 157; Summary!B3 (Safety factor) = 1. Named cells: SafetyFactor =",
+   "ms": 4190
+  },
+  {
+   "key": "narrate:cell-07|B",
+   "text": "The Status column decides whether to reorder by checking the Safety Factor input and updating the Reorder Level if it's less than or equal to the Safety Factor.",
+   "ms": 2145
+  },
+  {
+   "key": "choice:cell-07|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1925
+  },
+  {
+   "key": "choice:cell-07|A",
+   "text": "{\"choice\":0}",
+   "ms": 941
+  },
+  {
+   "key": "choice:cell-07|B",
+   "text": "{\"choice\":1}",
+   "ms": 582
+  },
+  {
+   "key": "choice:cell-07~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 662
+  },
+  {
+   "key": "choice:cell-07~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1009
+  },
+  {
+   "key": "choice:cell-07~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 568
+  },
+  {
+   "key": "narrate:cell-08|v0",
+   "text": "<<<DOCUMENT\nFacts: Target achievement (Summary!B12) = 91.94%, calculated as =B7/B4.\n\nRows:\nTarget achievement\n0.9194\nDOCUMENT>>>",
+   "ms": 3574
+  },
+  {
+   "key": "narrate:cell-08|A",
+   "text": "<<<DOCUMENT\nFacts: Target achievement (Summary!B12) = 91.94%, calculated as =B7/B4.\n\nRows:\nTarget achievement\n0.9194\nDOCUMENT>>>",
+   "ms": 1807
+  },
+  {
+   "key": "narrate:cell-08|B",
+   "text": "The target achievement percentage is 91.94%.",
+   "ms": 706
+  },
+  {
+   "key": "choice:cell-08|v0",
+   "text": "{\"choice\":1}",
+   "ms": 783
+  },
+  {
+   "key": "choice:cell-08|A",
+   "text": "{\"choice\":0}",
+   "ms": 919
+  },
+  {
+   "key": "choice:cell-08|B",
+   "text": "{\"choice\":1}",
+   "ms": 550
+  },
+  {
+   "key": "choice:cell-08~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1045
+  },
+  {
+   "key": "choice:cell-08~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1316
+  },
+  {
+   "key": "choice:cell-08~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 617
+  },
+  {
+   "key": "narrate:cell-09|v0",
+   "text": "<<<DOCUMENT\nFacts: Lead days, supplier S03\n14\nRows:\nLead days, supplier S03\n14",
+   "ms": 1803
+  },
+  {
+   "key": "narrate:cell-09|A",
+   "text": "<<<DOCUMENT\nFacts: Lead days, supplier S03\n14\nRows:\nLead days, supplier S03\n14",
+   "ms": 1749
+  },
+  {
+   "key": "narrate:cell-09|B",
+   "text": "\"The lead time for supplier S03 is 14 days.\"",
+   "ms": 919
+  },
+  {
+   "key": "choice:cell-09|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1254
+  },
+  {
+   "key": "choice:cell-09|A",
+   "text": "{\"choice\":0}",
+   "ms": 1548
+  },
+  {
+   "key": "choice:cell-09|B",
+   "text": "{\"choice\":1}",
+   "ms": 840
+  },
+  {
+   "key": "choice:cell-09~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1630
+  },
+  {
+   "key": "choice:cell-09~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1770
+  },
+  {
+   "key": "choice:cell-09~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 664
+  },
+  {
+   "key": "narrate:cell-10|v0",
+   "text": "<<<DOCUMENT\nFacts: Gross margin (Widget) = 5 filled cells, e.g. 60008, 302741, 452159.\n\nRows:\ncell | label | value | formula\nCalc!E2:E6 | Margin (Widget) | 5 cells | \nDOCUMENT>>>",
+   "ms": 3753
+  },
+  {
+   "key": "narrate:cell-10|A",
+   "text": "<<<DOCUMENT\nFacts: Gross margin (Widget) = 5 cells, \nDOCUMENT>>>",
+   "ms": 1253
+  },
+  {
+   "key": "narrate:cell-10|B",
+   "text": "The Gross margin figure depends on the input cells for the Margin, which are the 5 cells in the range Calc!E2:E6.",
+   "ms": 2176
+  },
+  {
+   "key": "choice:cell-10|v0",
+   "text": "{\"choice\":1}",
+   "ms": 766
+  },
+  {
+   "key": "choice:cell-10|A",
+   "text": "{\"choice\":0}",
+   "ms": 821
+  },
+  {
+   "key": "choice:cell-10|B",
+   "text": "{\"choice\":1}",
+   "ms": 534
+  },
+  {
+   "key": "choice:cell-10~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 990
+  },
+  {
+   "key": "choice:cell-10~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1173
+  },
+  {
+   "key": "choice:cell-10~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 712
+  },
+  {
+   "key": "narrate:whatif-loan-rate-9|v0",
+   "text": "<<<<DOCUMENT\nFacts: If Annual interest rate (Inputs!B4) = 9% (was 8.5%): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹50,713.33 (change +1,476.35).\n\nRows:\ncell | label | before | after | change\nSummary!B4 | Monthly EMI | ₹49,23",
+   "ms": 4916
+  },
+  {
+   "key": "narrate:whatif-loan-rate-9|A",
+   "text": "If the interest rate were 9%, your monthly EMI would be approximately ₹49,236.98.",
+   "ms": 1961
+  },
+  {
+   "key": "narrate:whatif-loan-rate-9|B",
+   "text": "If the interest rate were 9%, your monthly EMI would be approximately ₹49,236.98.",
+   "ms": 2354
+  },
+  {
+   "key": "choice:whatif-loan-rate-9|v0",
+   "text": "{\"choice\":1}",
+   "ms": 957
+  },
+  {
+   "key": "choice:whatif-loan-rate-9|A",
+   "text": "{\"choice\":0}",
+   "ms": 1199
+  },
+  {
+   "key": "choice:whatif-loan-rate-9|B",
+   "text": "{\"choice\":1}",
+   "ms": 781
+  },
+  {
+   "key": "choice:whatif-loan-rate-9~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 765
+  },
+  {
+   "key": "choice:whatif-loan-rate-9~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 912
+  },
+  {
+   "key": "choice:whatif-loan-rate-9~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 645
+  },
+  {
+   "key": "narrate:whatif-loan-amount-60l|v0",
+   "text": "<<<<DOCUMENT\nFacts: If Loan amount (Inputs!B3) = ₹6,000,000 (was ₹5,000,000): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹59,084.37 (change +9,847.4).\n\nRows:\ncell | label | before | after | change\nSummary!B4",
+   "ms": 5402
+  },
+  {
+   "key": "narrate:whatif-loan-amount-60l|A",
+   "text": "<<<DOCUMENT\nFacts: If Loan amount (Inputs!B3) = ₹6,000,000 (was ₹5,000,000): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹59,084.37 (change +9,847.4).\n\nRows:\ncell | label | before | after | change\nSummary!B4",
+   "ms": 4670
+  },
+  {
+   "key": "narrate:whatif-loan-amount-60l|B",
+   "text": "\"The EMI will be 9,847.40 if you borrow 60 lakh.\"",
+   "ms": 1790
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l|v0",
+   "text": "{\"choice\":1}",
+   "ms": 780
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l|A",
+   "text": "{\"choice\":0}",
+   "ms": 876
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l|B",
+   "text": "{\"choice\":1}",
+   "ms": 534
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 810
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 946
+  },
+  {
+   "key": "choice:whatif-loan-amount-60l~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 532
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-20|v0",
+   "text": "<<<<DOCUMENT\nFacts: If Tenure (years) (Inputs!B5) = 20 (was 15): Total interest (Summary!B6) goes from ₹3,862,656.02 to ₹5,413,878.8 (change +1,551,222.78).\n\nRows:\ncell | label | before | after | change\nSummary!B6 | Total interest |",
+   "ms": 4028
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-20|A",
+   "text": "<<<<DOCUMENT\nFacts: If Tenure (years) (Inputs!B5) = 20 (was 15): Total interest (Summary!B6) goes from ₹3,862,656.02 to ₹5,413,878.8 (change +1,551,222.78).\n\nRows:\ncell | label | before | after | change\nSummary!B6 | Total interest |",
+   "ms": 4737
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-20|B",
+   "text": "\"If I stretch the loan to 20 years, how much interest will I pay overall?\"",
+   "ms": 2643
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20|v0",
+   "text": "{\"choice\":1}",
+   "ms": 692
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20|A",
+   "text": "{\"choice\":0}",
+   "ms": 836
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20|B",
+   "text": "{\"choice\":1}",
+   "ms": 617
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 840
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1031
+  },
+  {
+   "key": "choice:whatif-loan-tenure-20~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 765
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-10|v0",
+   "text": "<<<<DOCUMENT\nFacts: If Tenure (years) (Inputs!B5) = 10 (was 15): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹61,992.84 (change +12,755.87).\n\nRows:\ncell | label | before | after | change\nSummary!B4 | Monthly EMI | ₹49,2",
+   "ms": 4858
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-10|A",
+   "text": "<<<<DOCUMENT\nThe new monthly payment would be 10 years * 12 (months) = 120 (months)\nThe new monthly payment would be 120 * 1000 (pounds) = 120000 (pounds)\nThe new monthly payment would be 120000 * 1000 (pounds) = 1200000 (pounds)\nThe new monthly payment would be ",
+   "ms": 4558
+  },
+  {
+   "key": "narrate:whatif-loan-tenure-10|B",
+   "text": "\"The new monthly payment would be 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "ms": 4603
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10|v0",
+   "text": "{\"choice\":1}",
+   "ms": 732
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10|A",
+   "text": "{\"choice\":0}",
+   "ms": 891
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10|B",
+   "text": "{\"choice\":1}",
+   "ms": 630
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 873
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1046
+  },
+  {
+   "key": "choice:whatif-loan-tenure-10~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 717
+  },
+  {
+   "key": "narrate:whatif-loan-income|v0",
+   "text": "<<<DOCUMENT\nFacts: If Monthly income (Inputs!B8) = ₹100,000 (was ₹150,000): EMI to income ratio (Summary!B8) goes from 32.82% to 49.24% (change +0.16).\n\nRows:\ncell | label | before | after | change\nSummary!B8 | EMI to income ratio | 32.82",
+   "ms": 3142
+  },
+  {
+   "key": "narrate:whatif-loan-income|A",
+   "text": "The EMI to income ratio would drop from 49.24% to 32.82% if my monthly income dropped to 1 lakh.",
+   "ms": 1326
+  },
+  {
+   "key": "narrate:whatif-loan-income|B",
+   "text": "The EMI to income ratio would decrease from 32.82% to 49.24% if your monthly income dropped to 1 lakh.",
+   "ms": 1702
+  },
+  {
+   "key": "choice:whatif-loan-income|v0",
+   "text": "{\"choice\":1}",
+   "ms": 723
+  },
+  {
+   "key": "choice:whatif-loan-income|A",
+   "text": "{\"choice\":0}",
+   "ms": 866
+  },
+  {
+   "key": "choice:whatif-loan-income|B",
+   "text": "{\"choice\":1}",
+   "ms": 555
+  },
+  {
+   "key": "choice:whatif-loan-income~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 804
+  },
+  {
+   "key": "choice:whatif-loan-income~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 873
+  },
+  {
+   "key": "choice:whatif-loan-income~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 542
+  },
+  {
+   "key": "narrate:whatif-sales-commission-7|v0",
+   "text": "The commission would be ₹179,274.75 + 71,709.9 = ₹250,984.65 (change +71,709.9).",
+   "ms": 1911
+  },
+  {
+   "key": "narrate:whatif-sales-commission-7|A",
+   "text": "The commission would be 71,709.90.",
+   "ms": 1174
+  },
+  {
+   "key": "narrate:whatif-sales-commission-7|B",
+   "text": "\"If we paid 7% commission instead of 5%, how much would the commission come to?\"",
+   "ms": 1103
+  },
+  {
+   "key": "narrate:whatif-budget-contingency-5|v0",
+   "text": "<<<DOCUMENT\nFacts: If Contingency % (Summary!B12) = 5% (was 3%): Budget incl. contingency (Summary!B12) goes from ₹23,621,402 to ₹24,080,070 (change +458,668).\n\nRows:\ncell | label | before | after | change\nSummary!B12 | Budget incl. contingency | ₹2",
+   "ms": 3432
+  },
+  {
+   "key": "narrate:whatif-budget-contingency-5|A",
+   "text": "The budget including contingency would be ₹24,080,070 with a 5% buffer.",
+   "ms": 1107
+  },
+  {
+   "key": "narrate:whatif-budget-contingency-5|B",
+   "text": "The budget including contingency would be ₹24,080,070 with a 5% buffer.",
+   "ms": 1210
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5|v0",
+   "text": "{\"choice\":1}",
+   "ms": 856
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5|A",
+   "text": "{\"choice\":0}",
+   "ms": 976
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5|B",
+   "text": "{\"choice\":1}",
+   "ms": 534
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 939
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1038
+  },
+  {
+   "key": "choice:whatif-budget-contingency-5~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 584
+  },
+  {
+   "key": "narrate:whatif-budget-eng-jan|v0",
+   "text": "The total annual budget for Engineering's January 9 lakh would be approximately 23.276 million.",
+   "ms": 1847
+  },
+  {
+   "key": "narrate:whatif-budget-eng-jan|A",
+   "text": "<<<DOCUMENT\nFacts: If Jan (Engineering) (Budget!B4) = ₹900,000 (was ₹557,100): Total budget (Summary!B4) goes from ₹22,933,400 to ₹23,276,300 (change +342,900).\n\nRows:\ncell | label | before | after | change\nSummary!B4 |",
+   "ms": 3660
+  },
+  {
+   "key": "narrate:whatif-budget-eng-jan|B",
+   "text": "<<DOCUMENT\nFacts: If Jan (Engineering) (Budget!B4) = ₹900,000 (was ₹557,100): Total budget (Summary!B4) goes from ₹22,933,400 to ₹23,276,300 (change +342,900).\n\nRows:\ncell | label | before | after | change\nSummary!B4 | Total",
+   "ms": 3628
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan|v0",
+   "text": "{\"choice\":1}",
+   "ms": 878
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan|A",
+   "text": "{\"choice\":0}",
+   "ms": 1099
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan|B",
+   "text": "{\"choice\":1}",
+   "ms": 745
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1300
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1487
+  },
+  {
+   "key": "choice:whatif-budget-eng-jan~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 801
+  },
+  {
+   "key": "narrate:whatif-inv-safety-1.5|v0",
+   "text": "<<<DOCUMENT\nFacts: If Safety factor (Summary!B3) = 1.5 (was 1.5): Items to reorder (Summary!B5) goes from 18 to 28 (change +10).\n\nRows:\ncell | label | before | after | change\nSummary!B5 | Items to reorder | 18 | 28 | 10\nSummary!B8 | Items to reorder | 5 | 7 | ",
+   "ms": 3920
+  },
+  {
+   "key": "narrate:whatif-inv-safety-1.5|A",
+   "text": "100 items would need reordering.",
+   "ms": 835
+  },
+  {
+   "key": "narrate:whatif-inv-safety-1.5|B",
+   "text": "\"If we kept a 50% safety cushion over the reorder levels, how many items would need reordering?\"",
+   "ms": 1397
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5|v0",
+   "text": "{\"choice\":1}",
+   "ms": 930
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5|A",
+   "text": "{\"choice\":0}",
+   "ms": 1096
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5|B",
+   "text": "{\"choice\":1}",
+   "ms": 649
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 1082
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 1133
+  },
+  {
+   "key": "choice:whatif-inv-safety-1.5~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 537
+  },
+  {
+   "key": "narrate:whatif-inv-safety-2|v0",
+   "text": "The result is that 100 more tools would be flagged to reorder.",
+   "ms": 1083
+  },
+  {
+   "key": "narrate:whatif-inv-safety-2|A",
+   "text": "The answer is 10.",
+   "ms": 870
+  },
+  {
+   "key": "narrate:whatif-inv-safety-2|B",
+   "text": "\"The new safety factor would double the number of items to reorder, which would make 10 items flagged to reorder.\"",
+   "ms": 1449
+  },
+  {
+   "key": "choice:whatif-inv-safety-2|v0",
+   "text": "{\"choice\":1}",
+   "ms": 858
+  },
+  {
+   "key": "choice:whatif-inv-safety-2|A",
+   "text": "{\"choice\":0}",
+   "ms": 883
+  },
+  {
+   "key": "choice:whatif-inv-safety-2|B",
+   "text": "{\"choice\":1}",
+   "ms": 461
+  },
+  {
+   "key": "choice:whatif-inv-safety-2~swap|v0",
+   "text": "{\"choice\":1}",
+   "ms": 808
+  },
+  {
+   "key": "choice:whatif-inv-safety-2~swap|A",
+   "text": "{\"choice\":0}",
+   "ms": 832
+  },
+  {
+   "key": "choice:whatif-inv-safety-2~swap|B",
+   "text": "{\"choice\":1}",
+   "ms": 410
+  },
+  {
+   "key": "answer:doc-01|v0",
+   "text": "The interest rate on a late payment is 1.5% per month.",
+   "ms": 1474
+  },
+  {
+   "key": "answer:doc-01|A",
+   "text": "<<<DOCUMENT\n[1] (service_terms.docx, 2. Plans and Fees) 2.2 Fees are invoiced monthly in advance and are payable within 30 days of the invoice date.\n2.3 Late payments accrue interest at 1.5% per month on the overdue amount.\n2.4 On renewal Acme may increase fees by no more than 7% over the previous term.\n\n[3] (loan_model.xlsx, Inputs) Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing",
+   "ms": 5001
+  },
+  {
+   "key": "answer:doc-01|B",
+   "text": "<<<DOCUMENT\n[1] (service_terms.docx, 2. Plans and Fees) 2.2 Fees are invoiced monthly in advance and are payable within 30 days of the invoice date.\n2.3 Late payments accrue interest at 1.5% per month on the overdue amount.\n2.4 On renewal Acme may increase fees by no more than 7% over the previous term.\n\n[3] (loan_model.xlsx, Inputs) Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing",
+   "ms": 6044
+  },
+  {
+   "key": "answer:doc-01|C",
+   "text": "The interest rate on a late payment is 1.5% per month.",
+   "ms": 1592
+  },
+  {
+   "key": "answer:doc-02|v0",
+   "text": "The Pro plan offers 2,000 GB of storage.",
+   "ms": 1844
+  },
+  {
+   "key": "answer:doc-02|A",
+   "text": "The Pro plan has 2,000 GB of storage.",
+   "ms": 2218
+  },
+  {
+   "key": "answer:doc-02|B",
+   "text": "The Pro plan provides 2,000 GB of storage.",
+   "ms": 2532
+  },
+  {
+   "key": "answer:doc-02|C",
+   "text": "The Pro plan provides 100,000 GB of storage.",
+   "ms": 1953
+  },
+  {
+   "key": "answer:doc-03|v0",
+   "text": "The support response time on the Enterprise tier is 24 hours.",
+   "ms": 1632
+  },
+  {
+   "key": "answer:doc-03|A",
+   "text": "The support response time on the Enterprise tier is 8 hours.",
+   "ms": 1664
+  },
+  {
+   "key": "answer:doc-03|B",
+   "text": "The support response time on the Enterprise tier is 24 hours.",
+   "ms": 1707
+  },
+  {
+   "key": "answer:doc-03|C",
+   "text": "The support response time on the Enterprise tier is 8 hours.",
+   "ms": 1444
+  },
+  {
+   "key": "answer:doc-04|v0",
+   "text": "To cancel the contract, you must give 60 days written notice.",
+   "ms": 764
+  },
+  {
+   "key": "answer:doc-04|A",
+   "text": "To cancel the contract, you must give 60 days written notice.",
+   "ms": 815
+  },
+  {
+   "key": "answer:doc-04|B",
+   "text": "You must give 60 days written notice to cancel the contract.",
+   "ms": 865
+  },
+  {
+   "key": "answer:doc-04|C",
+   "text": "To cancel the contract, you must give 60 days written notice.",
+   "ms": 787
+  },
+  {
+   "key": "answer:doc-05|v0",
+   "text": "Acme takes daily backups of 35 days.",
+   "ms": 590
+  },
+  {
+   "key": "answer:doc-05|A",
+   "text": "The daily backups are kept for 35 days.",
+   "ms": 646
+  },
+  {
+   "key": "answer:doc-05|B",
+   "text": "The daily backups are kept for 35 days.",
+   "ms": 731
+  },
+  {
+   "key": "answer:doc-05|C",
+   "text": "Acme takes backups every day and keeps each backup for 35 days.",
+   "ms": 745
+  },
+  {
+   "key": "answer:doc-06|v0",
+   "text": "If uptime drops below 99%, we get 25% of the customer's 12-month fee.",
+   "ms": 1255
+  },
+  {
+   "key": "answer:doc-06|A",
+   "text": "The service credit we get if uptime drops under 99% is 25%.",
+   "ms": 1179
+  },
+  {
+   "key": "answer:doc-06|B",
+   "text": "The service credit we get if uptime drops under 99% is 25%.",
+   "ms": 1374
+  },
+  {
+   "key": "answer:doc-06|C",
+   "text": "The service credit we get if uptime drops below 99% is 10% of the customer's 12-month fee.",
+   "ms": 1364
+  },
+  {
+   "key": "answer:doc-07|v0",
+   "text": "The new launch date that was agreed was 10 December 2025.",
+   "ms": 873
+  },
+  {
+   "key": "answer:doc-07|A",
+   "text": "<<<DOCUMENT\n[1] (meeting_notes.docx, Discussion > Beta launch) Beta launch\nThe team agreed the original launch date of 3 December 2025 is too tight. The beta will open to a cohort of 200 users.\n\n[2] (meeting_notes.docx, Agenda) Agenda\nStatus of the login rewrite\nBeta launch date\nBudget request\n\n[3] (meeting_notes.docx, Decisions) Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved.\nDOCUMENT>>>",
+   "ms": 4210
+  },
+  {
+   "key": "answer:doc-07|B",
+   "text": "<<<DOCUMENT\n[1] (meeting_notes.docx, Agenda)\nStatus of the login rewrite\nLaunch date moved from 3 December to 10 December 2025.\nBudget request\n[2] (meeting_notes.docx, Decisions)\nLaunch date moved from 3 December to 10 December 2025.\nA budget increase of 12,000 USD for extra device testing was approved.\nDOCUMENT>>>",
+   "ms": 3298
+  },
+  {
+   "key": "answer:doc-07|C",
+   "text": "The new launch date that was agreed was 10 December 2025.",
+   "ms": 941
+  },
+  {
+   "key": "answer:doc-08|v0",
+   "text": "Tom Becker by 19 November",
+   "ms": 780
+  },
+  {
+   "key": "answer:doc-08|A",
+   "text": "<<<DOCUMENT\n[1] (meeting_notes.docx, Discussion > Login rewrite)\nTom reports that the new login flow passes all unit tests, but a bug on Safari still logs users out after 15 minutes.\n[2] (meeting_notes.docx, Action Items)\nFix the Safari login bug by Owner Tom Becker;\nUpdate onboarding screens by Owner Aisha Khan;\nSend beta invitations by Owner Priya Nair;\nRun the regression suite by Owner Luis Ortega;\n[3] (meeting_notes.docx, Agenda)\nStatus of the login rewrite by 21 November;\nBudget request by 3 December;",
+   "ms": 4194
+  },
+  {
+   "key": "answer:doc-08|B",
+   "text": "<<<DOCUMENT\n[1] (meeting_notes.docx, Discussion > Login rewrite) Login rewrite\nTom reported that the new login flow passes all unit tests, but a bug on Safari still logs users out after 15 minutes. Luis will re-run the full regression suite once the fix lands.\n\n[2] (meeting_notes.docx, Action Items) Fix the Safari login bug: Owner Tom Becker; Due 19 November\nUpdate onboarding screens: Owner Aisha Khan; Due 21 November\nSend beta invitations: Owner Priya Nair; Due 24 November\nRun the regression suite: Owner Luis Ortega; Due 3 December\n\n[3] (meeting_notes.docx, Agenda) Agenda\nStatus of the login rewrite\nBeta launch date",
+   "ms": 4622
+  },
+  {
+   "key": "answer:doc-08|C",
+   "text": "By when does the login bug fix by?",
+   "ms": 731
+  },
+  {
+   "key": "answer:doc-09|v0",
+   "text": "The extra budget approved was 12,000 USD.",
+   "ms": 1318
+  },
+  {
+   "key": "answer:doc-09|A",
+   "text": "<<<DOCUMENT\n[1] (meeting_notes.docx, Decisions) Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved.\n[2] (budget_vs_actuals.xlsx) budget_vs_actuals.xlsx / defined names: TotalBudget=Budget!N10; TotalActual=Actuals!N10.\n[3] (budget_vs_actuals.xlsx) budget_vs_actuals.xlsx / defined names: TotalBudget=Budget!N10; TotalActual=Actuals!N10.",
+   "ms": 5091
+  },
+  {
+   "key": "answer:doc-09|B",
+   "text": "The extra budget approved was 12,000 USD.",
+   "ms": 1187
+  },
+  {
+   "key": "answer:doc-09|C",
+   "text": "They approved 12,000 USD extra budget for extra device testing.",
+   "ms": 1216
+  },
+  {
+   "key": "answer:doc-10|v0",
+   "text": "The average first response time for support was 3.4 hours and customer satisfaction was 4.6 out of 5.",
+   "ms": 1418
+  },
+  {
+   "key": "answer:doc-10|A",
+   "text": "The average first response time for support was 3.4 hours.",
+   "ms": 1280
+  },
+  {
+   "key": "answer:doc-10|B",
+   "text": "The average first response time for support was 3.4 hours.",
+   "ms": 1417
+  },
+  {
+   "key": "answer:doc-10|C",
+   "text": "The average first response time for support was 3.4 hours.",
+   "ms": 1272
+  },
+  {
+   "key": "answer:doc-11|v0",
+   "text": "The new Pune site started with 85 staff.",
+   "ms": 878
+  },
+  {
+   "key": "answer:doc-11|A",
+   "text": "The new Pune site started with 85 staff.",
+   "ms": 958
+  },
+  {
+   "key": "answer:doc-11|B",
+   "text": "The new Pune site started with 85 staff.",
+   "ms": 1136
+  },
+  {
+   "key": "answer:doc-11|C",
+   "text": "The new Pune site started with 85 staff.",
+   "ms": 940
+  },
+  {
+   "key": "answer:doc-12|v0",
+   "text": "The total due on the scanned invoice is 41,595.",
+   "ms": 1408
+  },
+  {
+   "key": "answer:doc-12|A",
+   "text": "<<<DOCUMENT\n[1] (scanned_invoice.pdf, p. 1) BRIGHT SUPPLIES PVT LTD\n14 Industrial Estate, Pune 411019\nINVOICE No. INV-2025-0417\nInvoice date: 18 September 2025\nDue date: 18 October 2025\nBill to: Kestrel Hospitality LLP\nItem Ooty Amount Cleaning supplies 40 18,400 Paper towels 25 7,250 Hand sanitiser 5L 12 9,600 Subtotal 35,250 GST 18% 6,345 TOTAL DUE INR 41,",
+   "ms": 4821
+  },
+  {
+   "key": "answer:doc-12|B",
+   "text": "The total due on the scanned invoice is 41,595.",
+   "ms": 1280
+  },
+  {
+   "key": "answer:doc-12|C",
+   "text": "The total due on the scanned invoice is 41,595.",
+   "ms": 1231
+  },
+  {
+   "key": "answer:doc-13|v0",
+   "text": "Acme Cloud's CEO is John Doe.",
+   "ms": 689
+  },
+  {
+   "key": "answer:doc-13|A",
+   "text": "<<<DOCUMENT\n[1] (service_terms.pdf, p. 1 · Acme Cloud Services Subscription Agreement) Acme Cloud Services Subscription Agreement\nThis Agreement is made between Acme Cloud Ltd (\"Acme\") and the customer named in the order form (\"Customer\"). Version 3.2, effective 1 July 2025.\n\n[2] (service_terms.pdf, p. 1 · Acme Cloud Services Subscription Agreement) Acme Cloud Services Subscription Agreement\nThis Agreement is made between Acme Cloud Ltd (\"Acme\") and the customer named in the order form (\"Customer\"). Version 3.2, effective 1 July 2025.\n\n[3] (service_terms.pdf, p. 1 · Acme Cloud Services Subscription Agreement > 3. Data",
+   "ms": 4016
+  },
+  {
+   "key": "answer:doc-13|B",
+   "text": "<<<DOCUMENT\n[1] (service_terms.pdf, p. 1 · Acme Cloud Services Subscription Agreement) Acme Cloud Services Subscription Agreement\nThis Agreement is made between Acme Cloud Ltd (\"Acme\") and the customer named in the order form (\"Customer\"). Version 3.2, effective 1 July 2025.\n\n[2] (service_terms.pdf, p. 1 · Acme Cloud Services Subscription Agreement) Acme Cloud Services Subscription Agreement\nThis Agreement is made between Acme Cloud Ltd (\"Acme\") and the customer named in the order form (\"Customer\"). Version 3.2, effective 1 July 2025.\n\n[3] (service_terms.pdf, p. 1 · Acme Cloud Services Subscription Agreement > 3. Data",
+   "ms": 4314
+  },
+  {
+   "key": "answer:doc-13|C",
+   "text": "Acme Cloud's CEO is John Smith.",
+   "ms": 652
+  },
+  {
+   "key": "answer:doc-14|v0",
+   "text": "The extra budget was approved for the Operations Office.",
+   "ms": 1127
+  },
+  {
+   "key": "answer:doc-14|A",
+   "text": "The extra budget was approved for the Operations Office.",
+   "ms": 1284
+  },
+  {
+   "key": "answer:doc-14|B",
+   "text": "The office that approved the extra budget for the 2025 budget is the Operations Office.",
+   "ms": 1655
+  },
+  {
+   "key": "answer:doc-14|C",
+   "text": "The extra budget was approved for the Operations Office.",
+   "ms": 1170
+  },
+  {
+   "key": "answer:doc-15|v0",
+   "text": "The marketing spend in the quarter was 2,579,000.",
+   "ms": 1833
+  },
+  {
+   "key": "answer:doc-15|A",
+   "text": "The marketing spend in the quarter was 2,579,000.",
+   "ms": 1828
+  },
+  {
+   "key": "answer:doc-15|B",
+   "text": "The marketing spend in the quarter was 2,579,000.",
+   "ms": 1896
+  },
+  {
+   "key": "answer:doc-15|C",
+   "text": "The marketing spend in the quarter was 2,579,000.",
+   "ms": 1667
+  }
+ ]
+}

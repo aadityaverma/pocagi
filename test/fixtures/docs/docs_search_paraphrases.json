@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "note": "Search-only set for the BM25 vs hybrid ablation and the cosine floor. Each answerable query is phrased with little word overlap with the passage that answers it; `quote` is literal text of the gold passage. `negatives` have no answer in any fixture. Written before looking at any search result; never used to tune search.",
+  "answerable": [
+    {"id": "para-01", "q": "what happens to my information once I stop using the service?", "files": ["service_terms.docx"], "quote": "export its data for 45 days"},
+    {"id": "para-02", "q": "do you guarantee availability, and what do I get back if you miss it?", "files": ["service_terms.docx"], "quote": "service credit of 10%"},
+    {"id": "para-03", "q": "can the price go up when my plan renews?", "files": ["service_terms.docx"], "quote": "increase fees by no more than 7%"},
+    {"id": "para-04", "q": "who owns the stuff I upload?", "files": ["service_terms.docx"], "quote": "The Customer owns all Customer Data"},
+    {"id": "para-05", "q": "which legal jurisdiction applies?", "files": ["service_terms.docx"], "quote": "governed by the laws of the State of Delaware"},
+    {"id": "para-06", "q": "how quickly must I settle an invoice?", "files": ["service_terms.docx"], "quote": "payable within 30 days of the invoice date"},
+    {"id": "para-07", "q": "are my files protected while they travel over the network?", "files": ["service_terms.docx"], "quote": "TLS 1.3 for data in transit"},
+    {"id": "para-08", "q": "what is the most you could owe me if something goes badly wrong?", "files": ["service_terms.docx"], "quote": "total liability is limited to the fees"},
+    {"id": "para-09", "q": "what is the problem with signing in on Apple's browser?", "files": ["meeting_notes.docx"], "quote": "a bug on Safari still logs users out after 15 minutes"},
+    {"id": "para-10", "q": "when is the next catch-up?", "files": ["meeting_notes.docx"], "quote": "Next meeting: 19 November 2025 at 10:00"},
+    {"id": "para-11", "q": "how many people will try the early version?", "files": ["meeting_notes.docx"], "quote": "cohort of 200 users"},
+    {"id": "para-12", "q": "where was the weekly meeting held?", "files": ["meeting_notes.docx"], "quote": "Meeting Room 4"},
+    {"id": "para-13", "q": "why did the northern region's income drop?", "files": ["ops_report_q3.pdf"], "quote": "two large accounts"},
+    {"id": "para-14", "q": "how much did the warehouse mistake rate improve?", "files": ["ops_report_q3.pdf"], "quote": "picking error rate fell to 0.8%"},
+    {"id": "para-15", "q": "how many new staff are planned to be recruited?", "files": ["ops_report_q3.pdf"], "quote": "plans to hire 15 people"},
+    {"id": "para-16", "q": "what hurt punctuality out west?", "files": ["ops_report_q3.pdf"], "quote": "West lost 11 drivers"}
+  ],
+  "negatives": [
+    {"id": "neg-01", "q": "what is the capital of France?", "files": ["service_terms.docx", "meeting_notes.docx", "ops_report_q3.pdf"]},
+    {"id": "neg-02", "q": "how do I bake sourdough bread?", "files": ["service_terms.docx", "meeting_notes.docx", "ops_report_q3.pdf"]},
+    {"id": "neg-03", "q": "who won the football world cup in 2018?", "files": ["service_terms.docx", "meeting_notes.docx", "ops_report_q3.pdf"]},
+    {"id": "neg-04", "q": "what is the dress code in the office?", "files": ["service_terms.docx", "meeting_notes.docx", "ops_report_q3.pdf"]},
+    {"id": "neg-05", "q": "how many vacation days do employees get?", "files": ["service_terms.docx", "meeting_notes.docx", "ops_report_q3.pdf"]},
+    {"id": "neg-06", "q": "what is the CFO's phone number?", "files": ["service_terms.docx", "meeting_notes.docx", "ops_report_q3.pdf"]},
+    {"id": "neg-07", "q": "explain how photosynthesis works", "files": ["service_terms.docx", "meeting_notes.docx", "ops_report_q3.pdf"]},
+    {"id": "neg-08", "q": "what is the refund policy for annual plans?", "files": ["service_terms.docx"]},
+    {"id": "neg-09", "q": "how many people attended the regional offsite?", "files": ["ops_report_q3.pdf"]},
+    {"id": "neg-10", "q": "what did the team decide about hiring a new designer?", "files": ["meeting_notes.docx"]},
+    {"id": "neg-11", "q": "which airline did the staff fly with?", "files": ["service_terms.docx", "meeting_notes.docx", "ops_report_q3.pdf"]},
+    {"id": "neg-12", "q": "what is the price of the Platinum plan?", "files": ["service_terms.docx"]}
+  ]
+}

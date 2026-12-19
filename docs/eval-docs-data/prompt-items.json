@@ -1,0 +1,3875 @@
+[
+ {
+  "key": "narrate:data-01",
+  "kind": "narrate",
+  "qid": "data-01",
+  "input": {
+   "q": "how much did we sell in total this year?",
+   "columns": [
+    "sum(Revenue)"
+   ],
+   "rows": [
+    [
+     "3585495"
+    ]
+   ],
+   "summary": "Total Revenue: ₹3,585,495.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-01",
+  "kind": "choice",
+  "qid": "data-01",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how much did we sell in total this year?",
+   "candidates": [
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 [words→Revenue]"
+    },
+    {
+     "why": "sum(Revenue) on Sales!H3:J7 [words→Revenue]"
+    },
+    {
+     "why": "Total revenue (Summary!B7); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "sum(Revenue) on Calc!A1:E6 [words→Revenue]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-01~swap",
+  "kind": "choice",
+  "qid": "data-01",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how much did we sell in total this year?",
+   "candidates": [
+    {
+     "why": "sum(Revenue) on Sales!H3:J7 [words→Revenue]"
+    },
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 [words→Revenue]"
+    },
+    {
+     "why": "Total revenue (Summary!B7); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "sum(Revenue) on Calc!A1:E6 [words→Revenue]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-02",
+  "kind": "narrate",
+  "qid": "data-02",
+  "input": {
+   "q": "what's the West region's revenue",
+   "columns": [
+    "West region revenue"
+   ],
+   "rows": [
+    [
+     "1119926"
+    ]
+   ],
+   "summary": "West region revenue (Summary!B13) = ₹1,119,926, calculated as =SUMIFS(SalesRevenue,SalesRegion,\"West\").",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-02",
+  "kind": "choice",
+  "qid": "data-02",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "what's the West region's revenue",
+   "candidates": [
+    {
+     "why": "West region revenue (Summary!B13); label covers 100% of its words, explains 100% of the question"
+    },
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 where Region = West [West→Region; words→Revenue]"
+    },
+    {
+     "why": "sum(Revenue) on Sales!H3:J7 where Region = West [West→Region; words→Revenue]"
+    },
+    {
+     "why": "Best region (Summary!B18); label covers 85% of its words, explains 67% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-02~swap",
+  "kind": "choice",
+  "qid": "data-02",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what's the West region's revenue",
+   "candidates": [
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 where Region = West [West→Region; words→Revenue]"
+    },
+    {
+     "why": "West region revenue (Summary!B13); label covers 100% of its words, explains 100% of the question"
+    },
+    {
+     "why": "sum(Revenue) on Sales!H3:J7 where Region = West [West→Region; words→Revenue]"
+    },
+    {
+     "why": "Best region (Summary!B18); label covers 85% of its words, explains 67% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-03",
+  "kind": "narrate",
+  "qid": "data-03",
+  "input": {
+   "q": "which three products brought in the most money?",
+   "columns": [
+    "Product",
+    "sum(Revenue)"
+   ],
+   "rows": [
+    [
+     "Thingamajig",
+     "1482891"
+    ],
+    [
+     "Gizmo",
+     "1132799"
+    ],
+    [
+     "Gadget",
+     "757151"
+    ]
+   ],
+   "summary": "sum(Revenue) by Product, highest first: Thingamajig ₹1,482,891; Gizmo ₹1,132,799; Gadget ₹757,151.",
+   "total": 5
+  }
+ },
+ {
+  "key": "choice:data-03",
+  "kind": "choice",
+  "qid": "data-03",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "which three products brought in the most money?",
+   "candidates": [
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 by Product [words→Revenue; by Product]"
+    },
+    {
+     "why": "rows sorted by Revenue on Sales!H3:J7 [words→Revenue]"
+    },
+    {
+     "why": "rows sorted by Revenue on Calc!A1:E6 [words→Revenue; by Product]"
+    },
+    {
+     "why": "rows sorted by List Price on Lookup!A1:D6 [money→List Price; by Product]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-03~swap",
+  "kind": "choice",
+  "qid": "data-03",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "which three products brought in the most money?",
+   "candidates": [
+    {
+     "why": "rows sorted by Revenue on Sales!H3:J7 [words→Revenue]"
+    },
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 by Product [words→Revenue; by Product]"
+    },
+    {
+     "why": "rows sorted by Revenue on Calc!A1:E6 [words→Revenue; by Product]"
+    },
+    {
+     "why": "rows sorted by List Price on Lookup!A1:D6 [money→List Price; by Product]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-04",
+  "kind": "narrate",
+  "qid": "data-04",
+  "input": {
+   "q": "how many Gadget orders came from the East?",
+   "columns": [
+    "Gadget orders in East"
+   ],
+   "rows": [
+    [
+     "18"
+    ]
+   ],
+   "summary": "Gadget orders in East (Summary!B15) = 18, calculated as =COUNTIFS(SalesRegion,\"East\",SalesProduct,\"Gadget\").",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-04",
+  "kind": "choice",
+  "qid": "data-04",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how many Gadget orders came from the East?",
+   "candidates": [
+    {
+     "why": "Gadget orders in East (Summary!B15); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "count on Sales!A3:F303 where Region = East and Product = Gadget [East→Region; Gadget→Product]"
+    },
+    {
+     "why": "count on Sales!H3:J7 where Region = East [East→Region]"
+    },
+    {
+     "why": "count on Lookup!A1:D6 where Product = Gadget [Gadget→Product]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-04~swap",
+  "kind": "choice",
+  "qid": "data-04",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how many Gadget orders came from the East?",
+   "candidates": [
+    {
+     "why": "count on Sales!A3:F303 where Region = East and Product = Gadget [East→Region; Gadget→Product]"
+    },
+    {
+     "why": "Gadget orders in East (Summary!B15); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "count on Sales!H3:J7 where Region = East [East→Region]"
+    },
+    {
+     "why": "count on Lookup!A1:D6 where Product = Gadget [Gadget→Product]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-05",
+  "kind": "narrate",
+  "qid": "data-05",
+  "input": {
+   "q": "on average, how much is a Gizmo order worth?",
+   "columns": [
+    "Average Gizmo order value"
+   ],
+   "rows": [
+    [
+     "15954.9155"
+    ]
+   ],
+   "summary": "Average Gizmo order value (Summary!B16) = ₹15,954.92, calculated as =AVERAGEIFS(SalesRevenue,SalesProduct,\"Gizmo\").",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-05",
+  "kind": "choice",
+  "qid": "data-05",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "on average, how much is a Gizmo order worth?",
+   "candidates": [
+    {
+     "why": "Average Gizmo order value (Summary!B16); label covers 100% of its words, explains 100% of the question"
+    },
+    {
+     "why": "Average order value (Summary!B10); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "avg(Revenue) on Sales!A3:F303 where Product = Gizmo [Gizmo→Product; money→Revenue]"
+    },
+    {
+     "why": "avg(List Price) on Lookup!A1:D6 where Product = Gizmo [Gizmo→Product; money→List Price]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Lookup!A1:D6, 5 rows. Columns: Product (text); Category (text: Hardware/Electronics/Machinery); List Price (currency INR); Unit Cost (currency INR). Sample: Widget|Hardware|120|72 ; Gadget|Electronics|450|270 ; Gizmo|Electronics|800|480."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-05~swap",
+  "kind": "choice",
+  "qid": "data-05",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "on average, how much is a Gizmo order worth?",
+   "candidates": [
+    {
+     "why": "Average order value (Summary!B10); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Average Gizmo order value (Summary!B16); label covers 100% of its words, explains 100% of the question"
+    },
+    {
+     "why": "avg(Revenue) on Sales!A3:F303 where Product = Gizmo [Gizmo→Product; money→Revenue]"
+    },
+    {
+     "why": "avg(List Price) on Lookup!A1:D6 where Product = Gizmo [Gizmo→Product; money→List Price]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Lookup!A1:D6, 5 rows. Columns: Product (text); Category (text: Hardware/Electronics/Machinery); List Price (currency INR); Unit Cost (currency INR). Sample: Widget|Hardware|120|72 ; Gadget|Electronics|450|270 ; Gizmo|Electronics|800|480."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-06",
+  "kind": "narrate",
+  "qid": "data-06",
+  "input": {
+   "q": "revenue for the first quarter of 2025",
+   "columns": [
+    "sum(Revenue)"
+   ],
+   "rows": [
+    [
+     "881798"
+    ]
+   ],
+   "summary": "Total Revenue where Date between 2025-01-01 and 2025-03-31: ₹881,798.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-06",
+  "kind": "choice",
+  "qid": "data-06",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "revenue for the first quarter of 2025",
+   "candidates": [
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 where Date between 2025-01-01..2025-03-31 [first quarter→Date; words→Revenue]"
+    },
+    {
+     "why": "sum(Revenue) on Sales!H3:J7 [words→Revenue]"
+    },
+    {
+     "why": "Q1 revenue (Summary!B17); label covers 67% of its words, explains 67% of the question"
+    },
+    {
+     "why": "sum(Revenue) on Calc!A1:E6 [words→Revenue]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-06~swap",
+  "kind": "choice",
+  "qid": "data-06",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "revenue for the first quarter of 2025",
+   "candidates": [
+    {
+     "why": "sum(Revenue) on Sales!H3:J7 [words→Revenue]"
+    },
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 where Date between 2025-01-01..2025-03-31 [first quarter→Date; words→Revenue]"
+    },
+    {
+     "why": "Q1 revenue (Summary!B17); label covers 67% of its words, explains 67% of the question"
+    },
+    {
+     "why": "sum(Revenue) on Calc!A1:E6 [words→Revenue]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-07",
+  "kind": "narrate",
+  "qid": "data-07",
+  "input": {
+   "q": "how many units did we ship in July?",
+   "columns": [
+    "sum(Units)"
+   ],
+   "rows": [
+    [
+     "572"
+    ]
+   ],
+   "summary": "Total Units where Date between 2025-07-01 and 2025-07-31: 572.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-07",
+  "kind": "choice",
+  "qid": "data-07",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how many units did we ship in July?",
+   "candidates": [
+    {
+     "why": "sum(Units) on Sales!A3:F303 where Date between 2025-07-01..2025-07-31 [july→Date; words→Units]"
+    },
+    {
+     "why": "Total units (Summary!B8); label covers 50% of its words, explains 67% of the question"
+    },
+    {
+     "why": "sum(Units) on Calc!A1:E6 [words→Units]"
+    },
+    {
+     "why": "count on Sales!H3:J7 []"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Calc!A1:E6, 5 rows. Columns: Product (text); Revenue (currency INR); Units (number); Cost (currency INR); Margin (currency INR). Sample: Widget|150,080|1,251|90,072|60,008 ; Gadget|757,151|1,683|454,410|302,741 ; Gizmo|1,132,799|1,418|680,640|452,159."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-07~swap",
+  "kind": "choice",
+  "qid": "data-07",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how many units did we ship in July?",
+   "candidates": [
+    {
+     "why": "Total units (Summary!B8); label covers 50% of its words, explains 67% of the question"
+    },
+    {
+     "why": "sum(Units) on Sales!A3:F303 where Date between 2025-07-01..2025-07-31 [july→Date; words→Units]"
+    },
+    {
+     "why": "sum(Units) on Calc!A1:E6 [words→Units]"
+    },
+    {
+     "why": "count on Sales!H3:J7 []"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Calc!A1:E6, 5 rows. Columns: Product (text); Revenue (currency INR); Units (number); Cost (currency INR); Margin (currency INR). Sample: Widget|150,080|1,251|90,072|60,008 ; Gadget|757,151|1,683|454,410|302,741 ; Gizmo|1,132,799|1,418|680,640|452,159."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-08",
+  "kind": "narrate",
+  "qid": "data-08",
+  "input": {
+   "q": "what share of our sales comes from the North?",
+   "columns": [
+    "Region",
+    "Revenue",
+    "Share"
+   ],
+   "rows": [
+    [
+     "North",
+     "793897",
+     "0.2214"
+    ]
+   ],
+   "summary": "First matching row where Region is North: Region North, Revenue ₹793,897, Share 22.14%.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-08",
+  "kind": "choice",
+  "qid": "data-08",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "what share of our sales comes from the North?",
+   "candidates": [
+    {
+     "why": "rows on Sales!H3:J7 where Region = North [North→Region; words→Revenue]"
+    },
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 where Region = North [North→Region; words→Revenue]"
+    },
+    {
+     "why": "Target revenue (Summary!B4); label covers 50% of its words, explains 25% of the question"
+    },
+    {
+     "why": "Total revenue (Summary!B7); label covers 50% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%.",
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-08~swap",
+  "kind": "choice",
+  "qid": "data-08",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what share of our sales comes from the North?",
+   "candidates": [
+    {
+     "why": "sum(Revenue) on Sales!A3:F303 where Region = North [North→Region; words→Revenue]"
+    },
+    {
+     "why": "rows on Sales!H3:J7 where Region = North [North→Region; words→Revenue]"
+    },
+    {
+     "why": "Target revenue (Summary!B4); label covers 50% of its words, explains 25% of the question"
+    },
+    {
+     "why": "Total revenue (Summary!B7); label covers 50% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%.",
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-09",
+  "kind": "narrate",
+  "qid": "data-09",
+  "input": {
+   "q": "what was the biggest single sale?",
+   "columns": [
+    "max(Revenue)"
+   ],
+   "rows": [
+    [
+     "64038"
+    ]
+   ],
+   "summary": "Highest Revenue: ₹64,038.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-09",
+  "kind": "choice",
+  "qid": "data-09",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "what was the biggest single sale?",
+   "candidates": [
+    {
+     "why": "max(Revenue) on Sales!A3:F303 [words→Revenue]"
+    },
+    {
+     "why": "max(Revenue) on Sales!H3:J7 [words→Revenue]"
+    },
+    {
+     "why": "Target revenue (Summary!B4); label covers 50% of its words, explains 100% of the question"
+    },
+    {
+     "why": "Total revenue (Summary!B7); label covers 50% of its words, explains 100% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-09~swap",
+  "kind": "choice",
+  "qid": "data-09",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what was the biggest single sale?",
+   "candidates": [
+    {
+     "why": "max(Revenue) on Sales!H3:J7 [words→Revenue]"
+    },
+    {
+     "why": "max(Revenue) on Sales!A3:F303 [words→Revenue]"
+    },
+    {
+     "why": "Target revenue (Summary!B4); label covers 50% of its words, explains 100% of the question"
+    },
+    {
+     "why": "Total revenue (Summary!B7); label covers 50% of its words, explains 100% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-10",
+  "kind": "narrate",
+  "qid": "data-10",
+  "input": {
+   "q": "total Widget units sold up north",
+   "columns": [
+    "sum(Units)"
+   ],
+   "rows": [
+    [
+     "174"
+    ]
+   ],
+   "summary": "Total Units where Region is North and Product is Widget: 174.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-10",
+  "kind": "choice",
+  "qid": "data-10",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "total Widget units sold up north",
+   "candidates": [
+    {
+     "why": "sum(Units) on Sales!A3:F303 where Region = North and Product = Widget [North→Region; Widget→Product; words→Units]"
+    },
+    {
+     "why": "Widget units in North (Summary!B14); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "alternative measure Revenue"
+    },
+    {
+     "why": "sum(Revenue) on Sales!H3:J7 where Region = North [North→Region; words→Revenue]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-10~swap",
+  "kind": "choice",
+  "qid": "data-10",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "total Widget units sold up north",
+   "candidates": [
+    {
+     "why": "Widget units in North (Summary!B14); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "sum(Units) on Sales!A3:F303 where Region = North and Product = Widget [North→Region; Widget→Product; words→Units]"
+    },
+    {
+     "why": "alternative measure Revenue"
+    },
+    {
+     "why": "sum(Revenue) on Sales!H3:J7 where Region = North [North→Region; words→Revenue]"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603.",
+    "sales_ledger.xlsx / Sales!H3:J7, 4 rows. Columns: Region (text); Revenue (currency INR); Share (percent). Sample: North|793,897|22.14% ; South|887,130|24.74% ; East|784,542|21.88%."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-11",
+  "kind": "narrate",
+  "qid": "data-11",
+  "input": {
+   "q": "how much did we actually spend across the whole year?",
+   "columns": [
+    "Total actual"
+   ],
+   "rows": [
+    [
+     "23338200"
+    ]
+   ],
+   "summary": "Total actual (Summary!B5) = ₹23,338,200, calculated as =TotalActual.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-11",
+  "kind": "choice",
+  "qid": "data-11",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how much did we actually spend across the whole year?",
+   "candidates": [
+    {
+     "why": "Total actual (Summary!B5); label covers 100% of its words, explains 40% of the question"
+    },
+    {
+     "why": "TotalActual (Actuals!N10); label covers 100% of its words, explains 40% of the question"
+    },
+    {
+     "why": "sum(FY Total) on Actuals!A3:N10 [words→FY Total]"
+    },
+    {
+     "why": "Q1 actual spend (Summary!B9); label covers 50% of its words, explains 40% of the question"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Actuals!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|548,000|662,500|727,900|761,700|602,400|543,400|590,200|670,300|578,300|612,900|771,500|482,800|7,551,900 ; Sales|451,900|393,300|447,000|363,600|423,500|472,800|404,400|371,000|408,700|363,100|339,200|467,600|4,906,100."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-11~swap",
+  "kind": "choice",
+  "qid": "data-11",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how much did we actually spend across the whole year?",
+   "candidates": [
+    {
+     "why": "TotalActual (Actuals!N10); label covers 100% of its words, explains 40% of the question"
+    },
+    {
+     "why": "Total actual (Summary!B5); label covers 100% of its words, explains 40% of the question"
+    },
+    {
+     "why": "sum(FY Total) on Actuals!A3:N10 [words→FY Total]"
+    },
+    {
+     "why": "Q1 actual spend (Summary!B9); label covers 50% of its words, explains 40% of the question"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Actuals!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|548,000|662,500|727,900|761,700|602,400|543,400|590,200|670,300|578,300|612,900|771,500|482,800|7,551,900 ; Sales|451,900|393,300|447,000|363,600|423,500|472,800|404,400|371,000|408,700|363,100|339,200|467,600|4,906,100."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-12",
+  "kind": "narrate",
+  "qid": "data-12",
+  "input": {
+   "q": "which department blew its budget by the most?",
+   "columns": [
+    "Department",
+    "Budget FY",
+    "Actual FY",
+    "Variance",
+    "Variance %",
+    "Status"
+   ],
+   "rows": [
+    [
+     "Engineering",
+     "7374600",
+     "7551900",
+     "177300",
+     "0.024",
+     "Over budget"
+    ]
+   ],
+   "summary": "Highest by Variance: Department Engineering, Budget FY ₹7,374,600, Actual FY ₹7,551,900, Variance ₹177,300, Variance % 2.4%, Status Over budget.",
+   "total": 6
+  }
+ },
+ {
+  "key": "choice:data-12",
+  "kind": "choice",
+  "qid": "data-12",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "which department blew its budget by the most?",
+   "candidates": [
+    {
+     "why": "rows sorted by Variance on Variance!A1:F8 [words→Variance; by Department]"
+    },
+    {
+     "why": "rows sorted by FY Total on Budget!A3:N10 [matrix→FY Total; by Department]"
+    },
+    {
+     "why": "count on Budget!A13:C19 by Department [by Department]"
+    },
+    {
+     "why": "rows sorted by FY Total on Actuals!A3:N10 [matrix→FY Total; by Department]"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget.",
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-12~swap",
+  "kind": "choice",
+  "qid": "data-12",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "which department blew its budget by the most?",
+   "candidates": [
+    {
+     "why": "rows sorted by FY Total on Budget!A3:N10 [matrix→FY Total; by Department]"
+    },
+    {
+     "why": "rows sorted by Variance on Variance!A1:F8 [words→Variance; by Department]"
+    },
+    {
+     "why": "count on Budget!A13:C19 by Department [by Department]"
+    },
+    {
+     "why": "rows sorted by FY Total on Actuals!A3:N10 [matrix→FY Total; by Department]"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget.",
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-13",
+  "kind": "narrate",
+  "qid": "data-13",
+  "input": {
+   "q": "what did Sales actually spend in March?",
+   "columns": [
+    "Sales actual in March"
+   ],
+   "rows": [
+    [
+     "447000"
+    ]
+   ],
+   "summary": "Sales actual in March (Summary!B13) = ₹447,000, calculated as =INDEX(Actuals!B4:M9,MATCH(\"Sales\",Actuals!A4:A9,0),MATCH(\"Mar\",Actuals!B3:M3,0)).",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-13",
+  "kind": "choice",
+  "qid": "data-13",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "what did Sales actually spend in March?",
+   "candidates": [
+    {
+     "why": "Sales actual in March (Summary!B13); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "sum(Mar) on Actuals!A3:N10 where Department = Sales [Sales→Department; march→Mar]"
+    },
+    {
+     "why": "sum(Mar) on Budget!A3:N10 where Department = Sales [Sales→Department; march→Mar]"
+    },
+    {
+     "why": "Q1 actual spend (Summary!B9); label covers 50% of its words, explains 50% of the question"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Actuals!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|548,000|662,500|727,900|761,700|602,400|543,400|590,200|670,300|578,300|612,900|771,500|482,800|7,551,900 ; Sales|451,900|393,300|447,000|363,600|423,500|472,800|404,400|371,000|408,700|363,100|339,200|467,600|4,906,100."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-13~swap",
+  "kind": "choice",
+  "qid": "data-13",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what did Sales actually spend in March?",
+   "candidates": [
+    {
+     "why": "sum(Mar) on Actuals!A3:N10 where Department = Sales [Sales→Department; march→Mar]"
+    },
+    {
+     "why": "Sales actual in March (Summary!B13); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "sum(Mar) on Budget!A3:N10 where Department = Sales [Sales→Department; march→Mar]"
+    },
+    {
+     "why": "Q1 actual spend (Summary!B9); label covers 50% of its words, explains 50% of the question"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Actuals!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|548,000|662,500|727,900|761,700|602,400|543,400|590,200|670,300|578,300|612,900|771,500|482,800|7,551,900 ; Sales|451,900|393,300|447,000|363,600|423,500|472,800|404,400|371,000|408,700|363,100|339,200|467,600|4,906,100."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-14",
+  "kind": "narrate",
+  "qid": "data-14",
+  "input": {
+   "q": "how many departments went over budget?",
+   "columns": [
+    "Departments over budget"
+   ],
+   "rows": [
+    [
+     "4"
+    ]
+   ],
+   "summary": "Departments over budget (Summary!B7) = 4, calculated as =COUNTIF(Variance!F2:F7,\"Over budget\").",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-14",
+  "kind": "choice",
+  "qid": "data-14",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how many departments went over budget?",
+   "candidates": [
+    {
+     "why": "Departments over budget (Summary!B7); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "count on Variance!A1:F8 where Status = Over budget [Over budget→Status]"
+    },
+    {
+     "why": "sum(FY Total) on Budget!A3:N10 [matrix→FY Total]"
+    },
+    {
+     "why": "count on Budget!A13:C19 []"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-14~swap",
+  "kind": "choice",
+  "qid": "data-14",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how many departments went over budget?",
+   "candidates": [
+    {
+     "why": "count on Variance!A1:F8 where Status = Over budget [Over budget→Status]"
+    },
+    {
+     "why": "Departments over budget (Summary!B7); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "sum(FY Total) on Budget!A3:N10 [matrix→FY Total]"
+    },
+    {
+     "why": "count on Budget!A13:C19 []"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-15",
+  "kind": "narrate",
+  "qid": "data-15",
+  "input": {
+   "q": "what's Marketing's budget for Q2 (April to June)?",
+   "columns": [
+    "sum(Apr:Jun)"
+   ],
+   "rows": [
+    [
+     "665200"
+    ]
+   ],
+   "summary": "Total Apr:Jun where Department is Marketing: ₹665,200.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-15",
+  "kind": "choice",
+  "qid": "data-15",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "what's Marketing's budget for Q2 (April to June)?",
+   "candidates": [
+    {
+     "why": "sum(Apr:Jun) on Budget!A3:N10 where Department = Marketing [Marketing→Department; q2→Apr:Jun]"
+    },
+    {
+     "why": "rows on Budget!A13:C19 where Department = Marketing [Marketing→Department]"
+    },
+    {
+     "why": "sum(Apr:Jun) on Actuals!A3:N10 where Department = Marketing [Marketing→Department; q2→Apr:Jun]"
+    },
+    {
+     "why": "Marketing head (Summary!B10); label covers 50% of its words, explains 20% of the question"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Budget!A13:C19, 6 rows. Columns: Department (text); Head (text); Headcount (number). Sample: Engineering|Ravi Menon|48 ; Sales|Neha Kapoor|31 ; Marketing|Sameer Joshi|14."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-15~swap",
+  "kind": "choice",
+  "qid": "data-15",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what's Marketing's budget for Q2 (April to June)?",
+   "candidates": [
+    {
+     "why": "rows on Budget!A13:C19 where Department = Marketing [Marketing→Department]"
+    },
+    {
+     "why": "sum(Apr:Jun) on Budget!A3:N10 where Department = Marketing [Marketing→Department; q2→Apr:Jun]"
+    },
+    {
+     "why": "sum(Apr:Jun) on Actuals!A3:N10 where Department = Marketing [Marketing→Department; q2→Apr:Jun]"
+    },
+    {
+     "why": "Marketing head (Summary!B10); label covers 50% of its words, explains 20% of the question"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Budget!A13:C19, 6 rows. Columns: Department (text); Head (text); Headcount (number). Sample: Engineering|Ravi Menon|48 ; Sales|Neha Kapoor|31 ; Marketing|Sameer Joshi|14."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-16",
+  "kind": "narrate",
+  "qid": "data-16",
+  "input": {
+   "q": "overall, are we over or under budget, and by what percent?",
+   "columns": [
+    "Total variance %"
+   ],
+   "rows": [
+    [
+     "0.0177"
+    ]
+   ],
+   "summary": "Total variance % (Summary!B14) = 1.77%, calculated as =Variance!E8.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-16",
+  "kind": "choice",
+  "qid": "data-16",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "overall, are we over or under budget, and by what percent?",
+   "candidates": [
+    {
+     "why": "Total variance % (Summary!B14); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "Total budget (Summary!B4); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "Total variance (Summary!B6); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "sum(Variance %) on Variance!A1:F8 where Status = Over budget [Over budget→Status; words→Variance %]"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-16~swap",
+  "kind": "choice",
+  "qid": "data-16",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "overall, are we over or under budget, and by what percent?",
+   "candidates": [
+    {
+     "why": "Total budget (Summary!B4); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "Total variance % (Summary!B14); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "Total variance (Summary!B6); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "sum(Variance %) on Variance!A1:F8 where Status = Over budget [Over budget→Status; words→Variance %]"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700.",
+    "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-17",
+  "kind": "narrate",
+  "qid": "data-17",
+  "input": {
+   "q": "average monthly actual for HR",
+   "columns": [
+    "avg(Jan:Dec)"
+   ],
+   "rows": [
+    [
+     "89708.3333"
+    ]
+   ],
+   "summary": "Average Jan:Dec where Department is HR: ₹89,708.33.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-17",
+  "kind": "choice",
+  "qid": "data-17",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "average monthly actual for HR",
+   "candidates": [
+    {
+     "why": "avg(Jan:Dec) on Actuals!A3:N10 where Department = HR [HR→Department; matrix→Jan:Dec]"
+    },
+    {
+     "why": "avg(Jan:Dec) on Budget!A3:N10 where Department = HR [HR→Department; matrix→Jan:Dec]"
+    },
+    {
+     "why": "avg(Actual FY) on Variance!A1:F8 where Department = HR [HR→Department; words→Actual FY]"
+    },
+    {
+     "why": "Total actual (Summary!B5); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Actuals!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|548,000|662,500|727,900|761,700|602,400|543,400|590,200|670,300|578,300|612,900|771,500|482,800|7,551,900 ; Sales|451,900|393,300|447,000|363,600|423,500|472,800|404,400|371,000|408,700|363,100|339,200|467,600|4,906,100.",
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-17~swap",
+  "kind": "choice",
+  "qid": "data-17",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "average monthly actual for HR",
+   "candidates": [
+    {
+     "why": "avg(Jan:Dec) on Budget!A3:N10 where Department = HR [HR→Department; matrix→Jan:Dec]"
+    },
+    {
+     "why": "avg(Jan:Dec) on Actuals!A3:N10 where Department = HR [HR→Department; matrix→Jan:Dec]"
+    },
+    {
+     "why": "avg(Actual FY) on Variance!A1:F8 where Department = HR [HR→Department; words→Actual FY]"
+    },
+    {
+     "why": "Total actual (Summary!B5); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Actuals!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|548,000|662,500|727,900|761,700|602,400|543,400|590,200|670,300|578,300|612,900|771,500|482,800|7,551,900 ; Sales|451,900|393,300|447,000|363,600|423,500|472,800|404,400|371,000|408,700|363,100|339,200|467,600|4,906,100.",
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-18",
+  "kind": "narrate",
+  "qid": "data-18",
+  "input": {
+   "q": "how many stock items need to be reordered right now?",
+   "columns": [
+    "count"
+   ],
+   "rows": [
+    [
+     "18"
+    ]
+   ],
+   "summary": "Number of rows where Status is Reorder: 18.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-18",
+  "kind": "choice",
+  "qid": "data-18",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how many stock items need to be reordered right now?",
+   "candidates": [
+    {
+     "why": "count on Stock!A3:J83 where Status = Reorder [Reorder→Status]"
+    },
+    {
+     "why": "Items to reorder (Summary!B5); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Tools items to reorder (Summary!B8); label covers 67% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Most valuable item (Summary!B10); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-18~swap",
+  "kind": "choice",
+  "qid": "data-18",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how many stock items need to be reordered right now?",
+   "candidates": [
+    {
+     "why": "Items to reorder (Summary!B5); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "count on Stock!A3:J83 where Status = Reorder [Reorder→Status]"
+    },
+    {
+     "why": "Tools items to reorder (Summary!B8); label covers 67% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Most valuable item (Summary!B10); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-19",
+  "kind": "narrate",
+  "qid": "data-19",
+  "input": {
+   "q": "what is the total value of our electrical stock?",
+   "columns": [
+    "sum(Stock Value)"
+   ],
+   "rows": [
+    [
+     "646988"
+    ]
+   ],
+   "summary": "Total Stock Value where Category is Electrical: ₹646,988.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-19",
+  "kind": "choice",
+  "qid": "data-19",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "what is the total value of our electrical stock?",
+   "candidates": [
+    {
+     "why": "sum(Stock Value) on Stock!A3:J83 where Category = Electrical [Electrical→Category; words→Stock Value]"
+    },
+    {
+     "why": "Electrical stock value (Summary!B7); label covers 100% of its words, explains 100% of the question"
+    },
+    {
+     "why": "Total stock value (Summary!B6); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "rows on Suppliers!A11:B15 where Category = Electrical [Electrical→Category]"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners.",
+    "inventory.xlsx / Suppliers!A11:B15, 4 rows. Columns: Category (text); Markup % (percent). Sample: Electrical|18% ; Plumbing|22% ; Tools|30%."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-19~swap",
+  "kind": "choice",
+  "qid": "data-19",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what is the total value of our electrical stock?",
+   "candidates": [
+    {
+     "why": "Electrical stock value (Summary!B7); label covers 100% of its words, explains 100% of the question"
+    },
+    {
+     "why": "sum(Stock Value) on Stock!A3:J83 where Category = Electrical [Electrical→Category; words→Stock Value]"
+    },
+    {
+     "why": "Total stock value (Summary!B6); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "rows on Suppliers!A11:B15 where Category = Electrical [Electrical→Category]"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners.",
+    "inventory.xlsx / Suppliers!A11:B15, 4 rows. Columns: Category (text); Markup % (percent). Sample: Electrical|18% ; Plumbing|22% ; Tools|30%."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-20",
+  "kind": "narrate",
+  "qid": "data-20",
+  "input": {
+   "q": "which item do we have the most money tied up in?",
+   "columns": [
+    "Item",
+    "sum(Stock Value)"
+   ],
+   "rows": [
+    [
+     "Pliers",
+     "1146270"
+    ]
+   ],
+   "summary": "sum(Stock Value) by Item, highest first: Pliers ₹1,146,270.",
+   "total": 80
+  }
+ },
+ {
+  "key": "choice:data-20",
+  "kind": "choice",
+  "qid": "data-20",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "which item do we have the most money tied up in?",
+   "candidates": [
+    {
+     "why": "sum(Stock Value) on Stock!A3:J83 by Item [money→Stock Value; by Item]"
+    },
+    {
+     "why": "Items to reorder (Summary!B5); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "Most valuable item (Summary!B10); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-20~swap",
+  "kind": "choice",
+  "qid": "data-20",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "which item do we have the most money tied up in?",
+   "candidates": [
+    {
+     "why": "Items to reorder (Summary!B5); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "sum(Stock Value) on Stock!A3:J83 by Item [money→Stock Value; by Item]"
+    },
+    {
+     "why": "Most valuable item (Summary!B10); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-21",
+  "kind": "narrate",
+  "qid": "data-21",
+  "input": {
+   "q": "average cost of a plumbing item",
+   "columns": [
+    "Average Plumbing unit cost"
+   ],
+   "rows": [
+    [
+     "314.1"
+    ]
+   ],
+   "summary": "Average Plumbing unit cost (Summary!B9) = ₹314.1, calculated as =AVERAGEIFS(Stock!F4:F83,Stock!C4:C83,\"Plumbing\").",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-21",
+  "kind": "choice",
+  "qid": "data-21",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "average cost of a plumbing item",
+   "candidates": [
+    {
+     "why": "Average Plumbing unit cost (Summary!B9); label covers 75% of its words, explains 67% of the question"
+    },
+    {
+     "why": "avg(Unit Cost) on Stock!A3:J83 where Category = Plumbing [Plumbing→Category; words→Unit Cost]"
+    },
+    {
+     "why": "Items to reorder (Summary!B5); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "Most valuable item (Summary!B10); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-21~swap",
+  "kind": "choice",
+  "qid": "data-21",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "average cost of a plumbing item",
+   "candidates": [
+    {
+     "why": "avg(Unit Cost) on Stock!A3:J83 where Category = Plumbing [Plumbing→Category; words→Unit Cost]"
+    },
+    {
+     "why": "Average Plumbing unit cost (Summary!B9); label covers 75% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Items to reorder (Summary!B5); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "Most valuable item (Summary!B10); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-22",
+  "kind": "narrate",
+  "qid": "data-22",
+  "input": {
+   "q": "how many tool items are at or below their reorder level?",
+   "columns": [
+    "Tools items to reorder"
+   ],
+   "rows": [
+    [
+     "5"
+    ]
+   ],
+   "summary": "Tools items to reorder (Summary!B8) = 5, calculated as =COUNTIFS(Stock!C4:C83,\"Tools\",Stock!I4:I83,\"Reorder\").",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-22",
+  "kind": "choice",
+  "qid": "data-22",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how many tool items are at or below their reorder level?",
+   "candidates": [
+    {
+     "why": "Tools items to reorder (Summary!B8); label covers 100% of its words, explains 60% of the question"
+    },
+    {
+     "why": "count on Stock!A3:J83 where Category = Tools and Status = Reorder [Tools→Category; Reorder→Status]"
+    },
+    {
+     "why": "Items to reorder (Summary!B5); label covers 100% of its words, explains 40% of the question"
+    },
+    {
+     "why": "Most valuable item (Summary!B10); label covers 50% of its words, explains 20% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-22~swap",
+  "kind": "choice",
+  "qid": "data-22",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how many tool items are at or below their reorder level?",
+   "candidates": [
+    {
+     "why": "count on Stock!A3:J83 where Category = Tools and Status = Reorder [Tools→Category; Reorder→Status]"
+    },
+    {
+     "why": "Tools items to reorder (Summary!B8); label covers 100% of its words, explains 60% of the question"
+    },
+    {
+     "why": "Items to reorder (Summary!B5); label covers 100% of its words, explains 40% of the question"
+    },
+    {
+     "why": "Most valuable item (Summary!B10); label covers 50% of its words, explains 20% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-23",
+  "kind": "narrate",
+  "qid": "data-23",
+  "input": {
+   "q": "which supplier takes the longest to deliver?",
+   "columns": [
+    "Supplier ID",
+    "Name",
+    "City",
+    "Lead Days"
+   ],
+   "rows": [
+    [
+     "S05",
+     "Eastern Distributors",
+     "Kolkata",
+     "21"
+    ]
+   ],
+   "summary": "Highest by Lead Days: Supplier ID S05, Name Eastern Distributors, City Kolkata, Lead Days 21.",
+   "total": 5
+  }
+ },
+ {
+  "key": "choice:data-23",
+  "kind": "choice",
+  "qid": "data-23",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "which supplier takes the longest to deliver?",
+   "candidates": [
+    {
+     "why": "rows sorted by Lead Days on Suppliers!A3:D8 [words→Lead Days]"
+    },
+    {
+     "why": "count on Stock!A3:J83 by Supplier [by Supplier]"
+    },
+    {
+     "why": "Lead days, supplier S03 (Summary!B11); label covers 50% of its words, explains 50% of the question"
+    },
+    {
+     "why": "Slowest supplier (Summary!B15); label covers 50% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Suppliers!A3:D8, 5 rows. Columns: Supplier ID (text); Name (text); City (text: Pune/Mumbai/Nashik/Kolkata); Lead Days (number). Sample: S01|Apex Electricals|Pune|5 ; S02|Bharat Pipes|Mumbai|9 ; S03|Citadel Tools|Nashik|14.",
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-23~swap",
+  "kind": "choice",
+  "qid": "data-23",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "which supplier takes the longest to deliver?",
+   "candidates": [
+    {
+     "why": "count on Stock!A3:J83 by Supplier [by Supplier]"
+    },
+    {
+     "why": "rows sorted by Lead Days on Suppliers!A3:D8 [words→Lead Days]"
+    },
+    {
+     "why": "Lead days, supplier S03 (Summary!B11); label covers 50% of its words, explains 50% of the question"
+    },
+    {
+     "why": "Slowest supplier (Summary!B15); label covers 50% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Suppliers!A3:D8, 5 rows. Columns: Supplier ID (text); Name (text); City (text: Pune/Mumbai/Nashik/Kolkata); Lead Days (number). Sample: S01|Apex Electricals|Pune|5 ; S02|Bharat Pipes|Mumbai|9 ; S03|Citadel Tools|Nashik|14.",
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-24",
+  "kind": "narrate",
+  "qid": "data-24",
+  "input": {
+   "q": "how much interest will I pay over the life of the loan?",
+   "columns": [
+    "Total interest"
+   ],
+   "rows": [
+    [
+     "3862656.0213"
+    ]
+   ],
+   "summary": "Total interest (Summary!B6) = ₹3,862,656.02, calculated as =B5-LoanAmount.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-24",
+  "kind": "choice",
+  "qid": "data-24",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "how much interest will I pay over the life of the loan?",
+   "candidates": [
+    {
+     "why": "Total interest (Summary!B6); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "sum(Interest) on Schedule!A1:G37 [words→Interest]"
+    },
+    {
+     "why": "Loan amount (Inputs!B3); label covers 50% of its words, explains 25% of the question"
+    },
+    {
+     "why": "Total payable (Summary!B5); label covers 50% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000.",
+    "loan_model.xlsx / Schedule!A1:G37, 36 rows. Columns: Month (number); Date (date); Opening (currency INR); EMI (currency INR); Interest (currency INR); Principal (currency INR); Closing (currency INR). Sample: 1|2025-05-01|5,000,000|49,236.98|35,416.67|13,820.31|4,986,179.69 ; 2|2025-06-01|4,986,179.69|49,236.98|35,318.77|13,918.21|4,972,261.48 ; 3|2025-07-01|4,972,261.48|49,236.98|35,220.19|14,016.79|4,958,244.69."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-24~swap",
+  "kind": "choice",
+  "qid": "data-24",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how much interest will I pay over the life of the loan?",
+   "candidates": [
+    {
+     "why": "sum(Interest) on Schedule!A1:G37 [words→Interest]"
+    },
+    {
+     "why": "Total interest (Summary!B6); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "Loan amount (Inputs!B3); label covers 50% of its words, explains 25% of the question"
+    },
+    {
+     "why": "Total payable (Summary!B5); label covers 50% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000.",
+    "loan_model.xlsx / Schedule!A1:G37, 36 rows. Columns: Month (number); Date (date); Opening (currency INR); EMI (currency INR); Interest (currency INR); Principal (currency INR); Closing (currency INR). Sample: 1|2025-05-01|5,000,000|49,236.98|35,416.67|13,820.31|4,986,179.69 ; 2|2025-06-01|4,986,179.69|49,236.98|35,318.77|13,918.21|4,972,261.48 ; 3|2025-07-01|4,972,261.48|49,236.98|35,220.19|14,016.79|4,958,244.69."
+   ]
+  }
+ },
+ {
+  "key": "narrate:data-25",
+  "kind": "narrate",
+  "qid": "data-25",
+  "input": {
+   "q": "how much of my payments in the first year is interest?",
+   "columns": [
+    "Interest in year 1"
+   ],
+   "rows": [
+    [
+     "418383.9941"
+    ]
+   ],
+   "summary": "Interest in year 1 (Summary!B11) = ₹418,383.99, calculated as =SUM(Schedule!E2:E13).",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:data-25",
+  "kind": "choice",
+  "qid": "data-25",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how much of my payments in the first year is interest?",
+   "candidates": [
+    {
+     "why": "Interest in year 1 (Summary!B11); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "Annual interest rate (Inputs!B4); label covers 67% of its words, explains 50% of the question"
+    },
+    {
+     "why": "sum(EMI) on Schedule!A1:G37 [words→EMI]"
+    },
+    {
+     "why": "First EMI date (Summary!B13); label covers 67% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000.",
+    "loan_model.xlsx / Schedule!A1:G37, 36 rows. Columns: Month (number); Date (date); Opening (currency INR); EMI (currency INR); Interest (currency INR); Principal (currency INR); Closing (currency INR). Sample: 1|2025-05-01|5,000,000|49,236.98|35,416.67|13,820.31|4,986,179.69 ; 2|2025-06-01|4,986,179.69|49,236.98|35,318.77|13,918.21|4,972,261.48 ; 3|2025-07-01|4,972,261.48|49,236.98|35,220.19|14,016.79|4,958,244.69."
+   ]
+  }
+ },
+ {
+  "key": "choice:data-25~swap",
+  "kind": "choice",
+  "qid": "data-25",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how much of my payments in the first year is interest?",
+   "candidates": [
+    {
+     "why": "Annual interest rate (Inputs!B4); label covers 67% of its words, explains 50% of the question"
+    },
+    {
+     "why": "Interest in year 1 (Summary!B11); label covers 100% of its words, explains 75% of the question"
+    },
+    {
+     "why": "sum(EMI) on Schedule!A1:G37 [words→EMI]"
+    },
+    {
+     "why": "First EMI date (Summary!B13); label covers 67% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000.",
+    "loan_model.xlsx / Schedule!A1:G37, 36 rows. Columns: Month (number); Date (date); Opening (currency INR); EMI (currency INR); Interest (currency INR); Principal (currency INR); Closing (currency INR). Sample: 1|2025-05-01|5,000,000|49,236.98|35,416.67|13,820.31|4,986,179.69 ; 2|2025-06-01|4,986,179.69|49,236.98|35,318.77|13,918.21|4,972,261.48 ; 3|2025-07-01|4,972,261.48|49,236.98|35,220.19|14,016.79|4,958,244.69."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-01",
+  "kind": "narrate",
+  "qid": "cell-01",
+  "input": {
+   "q": "what is the commission payable in the Summary sheet?",
+   "columns": [
+    "Commission payable"
+   ],
+   "rows": [
+    [
+     "179274.75"
+    ]
+   ],
+   "summary": "Commission payable (Summary!B11) = ₹179,274.75, calculated as =ROUND(B7*B3,2).",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:cell-01",
+  "kind": "choice",
+  "qid": "cell-01",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "what is the commission payable in the Summary sheet?",
+   "candidates": [
+    {
+     "why": "Commission payable (Summary!B11); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Commission rate (Summary!B3); label covers 50% of its words, explains 33% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-01~swap",
+  "kind": "choice",
+  "qid": "cell-01",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what is the commission payable in the Summary sheet?",
+   "candidates": [
+    {
+     "why": "Commission rate (Summary!B3); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "Commission payable (Summary!B11); label covers 100% of its words, explains 67% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-02",
+  "kind": "narrate",
+  "qid": "cell-02",
+  "input": {
+   "q": "how is the commission payable worked out?",
+   "columns": [
+    "cell",
+    "label",
+    "value",
+    "formula"
+   ],
+   "rows": [
+    [
+     "Summary!B7",
+     "Total revenue",
+     "₹3,585,495",
+     "=SUM(SalesRevenue)"
+    ],
+    [
+     "Summary!B3",
+     "Commission rate",
+     "5%",
+     ""
+    ]
+   ],
+   "summary": "Commission payable (Summary!B11) = ₹179,274.75, calculated as =ROUND(B7*B3,2). Inputs: Summary!B7 (Total revenue) = ₹3,585,495 [=SUM(SalesRevenue)]; Summary!B3 (Commission rate) = 5%.",
+   "total": 2
+  }
+ },
+ {
+  "key": "choice:cell-02",
+  "kind": "choice",
+  "qid": "cell-02",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "how is the commission payable worked out?",
+   "candidates": [
+    {
+     "why": "how Commission payable (Summary!B11); label covers 100% of its words, explains 100% of the question"
+    },
+    {
+     "why": "how Commission rate (Summary!B3); label covers 50% of its words, explains 50% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-02~swap",
+  "kind": "choice",
+  "qid": "cell-02",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how is the commission payable worked out?",
+   "candidates": [
+    {
+     "why": "how Commission rate (Summary!B3); label covers 50% of its words, explains 50% of the question"
+    },
+    {
+     "why": "how Commission payable (Summary!B11); label covers 100% of its words, explains 100% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-03",
+  "kind": "narrate",
+  "qid": "cell-03",
+  "input": {
+   "q": "what's the monthly EMI on the Summary sheet?",
+   "columns": [
+    "Monthly EMI"
+   ],
+   "rows": [
+    [
+     "49236.9779"
+    ]
+   ],
+   "summary": "Monthly EMI (Summary!B4) = ₹49,236.98, calculated as =PMT(B3,TenureYears*12,-LoanAmount).",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:cell-03",
+  "kind": "choice",
+  "qid": "cell-03",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "what's the monthly EMI on the Summary sheet?",
+   "candidates": [
+    {
+     "why": "Monthly EMI (Summary!B4); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Monthly rate (Summary!B3); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "Monthly income (Inputs!B8); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "sum(Month) on Schedule!A1:G37 [words→Month]"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000.",
+    "loan_model.xlsx / Schedule!A1:G37, 36 rows. Columns: Month (number); Date (date); Opening (currency INR); EMI (currency INR); Interest (currency INR); Principal (currency INR); Closing (currency INR). Sample: 1|2025-05-01|5,000,000|49,236.98|35,416.67|13,820.31|4,986,179.69 ; 2|2025-06-01|4,986,179.69|49,236.98|35,318.77|13,918.21|4,972,261.48 ; 3|2025-07-01|4,972,261.48|49,236.98|35,220.19|14,016.79|4,958,244.69."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-03~swap",
+  "kind": "choice",
+  "qid": "cell-03",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what's the monthly EMI on the Summary sheet?",
+   "candidates": [
+    {
+     "why": "Monthly rate (Summary!B3); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "Monthly EMI (Summary!B4); label covers 100% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Monthly income (Inputs!B8); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "sum(Month) on Schedule!A1:G37 [words→Month]"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000.",
+    "loan_model.xlsx / Schedule!A1:G37, 36 rows. Columns: Month (number); Date (date); Opening (currency INR); EMI (currency INR); Interest (currency INR); Principal (currency INR); Closing (currency INR). Sample: 1|2025-05-01|5,000,000|49,236.98|35,416.67|13,820.31|4,986,179.69 ; 2|2025-06-01|4,986,179.69|49,236.98|35,318.77|13,918.21|4,972,261.48 ; 3|2025-07-01|4,972,261.48|49,236.98|35,220.19|14,016.79|4,958,244.69."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-04",
+  "kind": "narrate",
+  "qid": "cell-04",
+  "input": {
+   "q": "how is the EMI calculated?",
+   "columns": [
+    "cell",
+    "label",
+    "value",
+    "formula"
+   ],
+   "rows": [
+    [
+     "Summary!B4",
+     "Monthly EMI",
+     "₹49,236.98",
+     "=PMT(B3,TenureYears*12,-LoanAmount)"
+    ]
+   ],
+   "summary": "EMI (Schedule!D2) = ₹49,236.98, calculated as =Summary!$B$4. Inputs: Summary!B4 (Monthly EMI) = ₹49,236.98 [=PMT(B3,TenureYears*12,-LoanAmount)].",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:cell-04",
+  "kind": "choice",
+  "qid": "cell-04",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "how is the EMI calculated?",
+   "candidates": [
+    {
+     "why": "column EMI on Schedule!A1:G37, first formula Schedule!D2"
+    },
+    {
+     "why": "how Monthly EMI (Summary!B4); label covers 50% of its words, explains 100% of the question"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-04~swap",
+  "kind": "choice",
+  "qid": "cell-04",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how is the EMI calculated?",
+   "candidates": [
+    {
+     "why": "how Monthly EMI (Summary!B4); label covers 50% of its words, explains 100% of the question"
+    },
+    {
+     "why": "column EMI on Schedule!A1:G37, first formula Schedule!D2"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-05",
+  "kind": "narrate",
+  "qid": "cell-05",
+  "input": {
+   "q": "when does the loan end?",
+   "columns": [
+    "Loan end date"
+   ],
+   "rows": [
+    [
+     "2040-04-30"
+    ]
+   ],
+   "summary": "Loan end date (Summary!B9) = 2040-04-30, calculated as =EOMONTH(StartDate,TenureYears*12).",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:cell-05",
+  "kind": "choice",
+  "qid": "cell-05",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "when does the loan end?",
+   "candidates": [
+    {
+     "why": "Loan end date (Summary!B9); label covers 67% of its words, explains 100% of the question"
+    },
+    {
+     "why": "sum(Closing) on Schedule!A1:G37 [words→Closing]"
+    },
+    {
+     "why": "Loan amount (Inputs!B3); label covers 50% of its words, explains 50% of the question"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000.",
+    "loan_model.xlsx / Schedule!A1:G37, 36 rows. Columns: Month (number); Date (date); Opening (currency INR); EMI (currency INR); Interest (currency INR); Principal (currency INR); Closing (currency INR). Sample: 1|2025-05-01|5,000,000|49,236.98|35,416.67|13,820.31|4,986,179.69 ; 2|2025-06-01|4,986,179.69|49,236.98|35,318.77|13,918.21|4,972,261.48 ; 3|2025-07-01|4,972,261.48|49,236.98|35,220.19|14,016.79|4,958,244.69."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-05~swap",
+  "kind": "choice",
+  "qid": "cell-05",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "when does the loan end?",
+   "candidates": [
+    {
+     "why": "sum(Closing) on Schedule!A1:G37 [words→Closing]"
+    },
+    {
+     "why": "Loan end date (Summary!B9); label covers 67% of its words, explains 100% of the question"
+    },
+    {
+     "why": "Loan amount (Inputs!B3); label covers 50% of its words, explains 50% of the question"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000.",
+    "loan_model.xlsx / Schedule!A1:G37, 36 rows. Columns: Month (number); Date (date); Opening (currency INR); EMI (currency INR); Interest (currency INR); Principal (currency INR); Closing (currency INR). Sample: 1|2025-05-01|5,000,000|49,236.98|35,416.67|13,820.31|4,986,179.69 ; 2|2025-06-01|4,986,179.69|49,236.98|35,318.77|13,918.21|4,972,261.48 ; 3|2025-07-01|4,972,261.48|49,236.98|35,220.19|14,016.79|4,958,244.69."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-06",
+  "kind": "narrate",
+  "qid": "cell-06",
+  "input": {
+   "q": "how is the variance percent calculated for each department?",
+   "columns": [
+    "cell",
+    "label",
+    "value",
+    "formula"
+   ],
+   "rows": [
+    [
+     "Variance!D2",
+     "Variance (Engineering)",
+     "₹177,300",
+     "=C2-B2"
+    ],
+    [
+     "Variance!B2",
+     "Budget FY (Engineering)",
+     "₹7,374,600",
+     "=Budget!N4"
+    ]
+   ],
+   "summary": "Variance % (Engineering) (Variance!E2) = 2.4%, calculated as =IFERROR(D2/B2,0). Inputs: Variance!D2 (Variance (Engineering)) = ₹177,300 [=C2-B2]; Variance!B2 (Budget FY (Engineering)) = ₹7,374,600 [=Budget!N4].",
+   "total": 2
+  }
+ },
+ {
+  "key": "choice:cell-06",
+  "kind": "choice",
+  "qid": "cell-06",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "how is the variance percent calculated for each department?",
+   "candidates": [
+    {
+     "why": "column Variance % on Variance!A1:F8, first formula Variance!E2"
+    },
+    {
+     "why": "how Total variance % (Summary!B14); label covers 67% of its words, explains 67% of the question"
+    },
+    {
+     "why": "column Department on Variance!A1:F8, first formula Variance!A2"
+    },
+    {
+     "why": "column Variance on Variance!A1:F8, first formula Variance!D2"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-06~swap",
+  "kind": "choice",
+  "qid": "cell-06",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how is the variance percent calculated for each department?",
+   "candidates": [
+    {
+     "why": "how Total variance % (Summary!B14); label covers 67% of its words, explains 67% of the question"
+    },
+    {
+     "why": "column Variance % on Variance!A1:F8, first formula Variance!E2"
+    },
+    {
+     "why": "column Department on Variance!A1:F8, first formula Variance!A2"
+    },
+    {
+     "why": "column Variance on Variance!A1:F8, first formula Variance!D2"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-07",
+  "kind": "narrate",
+  "qid": "cell-07",
+  "input": {
+   "q": "how does the Status column decide whether to reorder?",
+   "columns": [
+    "cell",
+    "label",
+    "value",
+    "formula"
+   ],
+   "rows": [
+    [
+     "Stock!E4",
+     "Reorder Level (SKU1001)",
+     "25",
+     ""
+    ],
+    [
+     "Stock!D4",
+     "Qty (SKU1001)",
+     "157",
+     ""
+    ],
+    [
+     "Summary!B3",
+     "Safety factor",
+     "1",
+     ""
+    ]
+   ],
+   "summary": "Status (SKU1001) (Stock!I4) = OK, calculated as =IF(D4<=E4*SafetyFactor,\"Reorder\",\"OK\"). Inputs: Stock!E4 (Reorder Level (SKU1001)) = 25; Stock!D4 (Qty (SKU1001)) = 157; Summary!B3 (Safety factor) = 1. Named cells: SafetyFactor = Summary!B3 (Safety factor).",
+   "total": 3
+  }
+ },
+ {
+  "key": "choice:cell-07",
+  "kind": "choice",
+  "qid": "cell-07",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "how does the Status column decide whether to reorder?",
+   "candidates": [
+    {
+     "why": "column Status on Stock!A3:J83, first formula Stock!I4"
+    },
+    {
+     "why": "how Items to reorder (Summary!B5); label covers 50% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-07~swap",
+  "kind": "choice",
+  "qid": "cell-07",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "how does the Status column decide whether to reorder?",
+   "candidates": [
+    {
+     "why": "how Items to reorder (Summary!B5); label covers 50% of its words, explains 25% of the question"
+    },
+    {
+     "why": "column Status on Stock!A3:J83, first formula Stock!I4"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-08",
+  "kind": "narrate",
+  "qid": "cell-08",
+  "input": {
+   "q": "what is the target achievement percentage in the summary?",
+   "columns": [
+    "Target achievement"
+   ],
+   "rows": [
+    [
+     "0.9194"
+    ]
+   ],
+   "summary": "Target achievement (Summary!B12) = 91.94%, calculated as =B7/B4.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:cell-08",
+  "kind": "choice",
+  "qid": "cell-08",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "what is the target achievement percentage in the summary?",
+   "candidates": [
+    {
+     "why": "Target achievement (Summary!B12); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "Target revenue (Summary!B4); label covers 50% of its words, explains 25% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-08~swap",
+  "kind": "choice",
+  "qid": "cell-08",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what is the target achievement percentage in the summary?",
+   "candidates": [
+    {
+     "why": "Target revenue (Summary!B4); label covers 50% of its words, explains 25% of the question"
+    },
+    {
+     "why": "Target achievement (Summary!B12); label covers 100% of its words, explains 50% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-09",
+  "kind": "narrate",
+  "qid": "cell-09",
+  "input": {
+   "q": "what is the lead time for supplier S03?",
+   "columns": [
+    "Lead days, supplier S03"
+   ],
+   "rows": [
+    [
+     "14"
+    ]
+   ],
+   "summary": "Lead days, supplier S03 (Summary!B11) = 14, calculated as =XLOOKUP(\"S03\",Suppliers!A4:A8,Suppliers!D4:D8).",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:cell-09",
+  "kind": "choice",
+  "qid": "cell-09",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "what is the lead time for supplier S03?",
+   "candidates": [
+    {
+     "why": "Lead days, supplier S03 (Summary!B11); label covers 50% of its words, explains 67% of the question"
+    },
+    {
+     "why": "sum(Lead Days) on Suppliers!A3:D8 where Supplier ID = S03 [S03→Supplier ID; words→Lead Days]"
+    },
+    {
+     "why": "Slowest supplier (Summary!B15); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "rows on Stock!A3:J83 where Supplier ID = S03 [S03→Supplier ID]"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners.",
+    "inventory.xlsx / Suppliers!A3:D8, 5 rows. Columns: Supplier ID (text); Name (text); City (text: Pune/Mumbai/Nashik/Kolkata); Lead Days (number). Sample: S01|Apex Electricals|Pune|5 ; S02|Bharat Pipes|Mumbai|9 ; S03|Citadel Tools|Nashik|14."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-09~swap",
+  "kind": "choice",
+  "qid": "cell-09",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what is the lead time for supplier S03?",
+   "candidates": [
+    {
+     "why": "sum(Lead Days) on Suppliers!A3:D8 where Supplier ID = S03 [S03→Supplier ID; words→Lead Days]"
+    },
+    {
+     "why": "Lead days, supplier S03 (Summary!B11); label covers 50% of its words, explains 67% of the question"
+    },
+    {
+     "why": "Slowest supplier (Summary!B15); label covers 50% of its words, explains 33% of the question"
+    },
+    {
+     "why": "rows on Stock!A3:J83 where Supplier ID = S03 [S03→Supplier ID]"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners.",
+    "inventory.xlsx / Suppliers!A3:D8, 5 rows. Columns: Supplier ID (text); Name (text); City (text: Pune/Mumbai/Nashik/Kolkata); Lead Days (number). Sample: S01|Apex Electricals|Pune|5 ; S02|Bharat Pipes|Mumbai|9 ; S03|Citadel Tools|Nashik|14."
+   ]
+  }
+ },
+ {
+  "key": "narrate:cell-10",
+  "kind": "narrate",
+  "qid": "cell-10",
+  "input": {
+   "q": "which cells does the Gross margin figure depend on?",
+   "columns": [
+    "cell",
+    "label",
+    "value",
+    "formula"
+   ],
+   "rows": [
+    [
+     "Calc!E2:E6",
+     "Margin (Widget)",
+     "5 cells",
+     ""
+    ]
+   ],
+   "summary": "Gross margin (Summary!B21) = ₹1,433,868, calculated as =SUM(Calc!E2:E6). Inputs: Calc!E2:E6 (Margin): 5 filled cells, e.g. ₹60,008, ₹302,741, ₹452,159.",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:cell-10",
+  "kind": "choice",
+  "qid": "cell-10",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "which cells does the Gross margin figure depend on?",
+   "candidates": [
+    {
+     "why": "how Gross margin (Summary!B21); label covers 100% of its words, explains 50% of the question"
+    },
+    {
+     "why": "column Margin on Calc!A1:E6, first formula Calc!E2"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "choice:cell-10~swap",
+  "kind": "choice",
+  "qid": "cell-10",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "which cells does the Gross margin figure depend on?",
+   "candidates": [
+    {
+     "why": "column Margin on Calc!A1:E6, first formula Calc!E2"
+    },
+    {
+     "why": "how Gross margin (Summary!B21); label covers 100% of its words, explains 50% of the question"
+    }
+   ],
+   "cards": [
+    "sales_ledger.xlsx / Sales!A3:F303, 300 rows. Columns: Date (date); Region (text: West/East/South/North); Product (text: Gadget/Gizmo/Widget/Thingamajig/Doohickey); Units (number); Price (currency INR); Revenue (currency INR). Sample: 2025-01-02|South|Widget|4|121|484 ; 2025-01-03|West|Thingamajig|33|1,633|53,889 ; 2025-01-06|South|Gadget|39|477|18,603."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-loan-rate-9",
+  "kind": "narrate",
+  "qid": "whatif-loan-rate-9",
+  "input": {
+   "q": "if the interest rate were 9%, what would my monthly EMI be?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B4",
+     "Monthly EMI",
+     "₹49,236.98",
+     "₹50,713.33",
+     "1,476.35"
+    ],
+    [
+     "Summary!B5",
+     "Total payable",
+     "₹8,862,656.02",
+     "₹9,128,399.26",
+     "265,743.24"
+    ],
+    [
+     "Summary!B6",
+     "Total interest",
+     "₹3,862,656.02",
+     "₹4,128,399.26",
+     "265,743.24"
+    ],
+    [
+     "Summary!B11",
+     "Interest in year 1",
+     "₹418,383.99",
+     "₹443,293.09",
+     "24,909.1"
+    ],
+    [
+     "Schedule!G37",
+     "Closing",
+     "₹4,435,541.74",
+     "₹4,456,235.61",
+     "20,693.87"
+    ],
+    [
+     "Summary!B10",
+     "Balance after 36 months",
+     "₹4,435,541.74",
+     "₹4,456,235.61",
+     "20,693.87"
+    ]
+   ],
+   "summary": "If Annual interest rate (Inputs!B4) = 9% (was 8.5%): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹50,713.33 (change +1,476.35).",
+   "total": 6
+  }
+ },
+ {
+  "key": "choice:whatif-loan-rate-9",
+  "kind": "choice",
+  "qid": "whatif-loan-rate-9",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "if the interest rate were 9%, what would my monthly EMI be?",
+   "candidates": [
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.09; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.09; watch Monthly rate (Summary!B3)"
+    },
+    {
+     "why": "set Processing fee % (Inputs!B7) to 0.09; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Processing fee % (Inputs!B7) to 0.09; watch Monthly rate (Summary!B3)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-loan-rate-9~swap",
+  "kind": "choice",
+  "qid": "whatif-loan-rate-9",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "if the interest rate were 9%, what would my monthly EMI be?",
+   "candidates": [
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.09; watch Monthly rate (Summary!B3)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.09; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Processing fee % (Inputs!B7) to 0.09; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Processing fee % (Inputs!B7) to 0.09; watch Monthly rate (Summary!B3)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-loan-amount-60l",
+  "kind": "narrate",
+  "qid": "whatif-loan-amount-60l",
+  "input": {
+   "q": "what happens to the EMI if I borrow 60 lakh instead?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B4",
+     "Monthly EMI",
+     "₹49,236.98",
+     "₹59,084.37",
+     "9,847.4"
+    ],
+    [
+     "Summary!B5",
+     "Total payable",
+     "₹8,862,656.02",
+     "₹10,635,187.23",
+     "1,772,531.2"
+    ],
+    [
+     "Schedule!C2",
+     "Opening",
+     "₹5,000,000",
+     "₹6,000,000",
+     "1,000,000"
+    ],
+    [
+     "Schedule!G2",
+     "Closing",
+     "₹4,986,179.69",
+     "₹5,983,415.63",
+     "997,235.94"
+    ],
+    [
+     "Schedule!C3",
+     "Opening",
+     "₹4,986,179.69",
+     "₹5,983,415.63",
+     "997,235.94"
+    ],
+    [
+     "Schedule!G3",
+     "Closing",
+     "₹4,972,261.48",
+     "₹5,966,713.78",
+     "994,452.3"
+    ]
+   ],
+   "summary": "If Loan amount (Inputs!B3) = ₹6,000,000 (was ₹5,000,000): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹59,084.37 (change +9,847.4).",
+   "total": 6
+  }
+ },
+ {
+  "key": "choice:whatif-loan-amount-60l",
+  "kind": "choice",
+  "qid": "whatif-loan-amount-60l",
+  "goldIdx": 0,
+  "decided": false,
+  "input": {
+   "q": "what happens to the EMI if I borrow 60 lakh instead?",
+   "candidates": [
+    {
+     "why": "set Loan amount (Inputs!B3) to 6000000; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Loan amount (Inputs!B3) to 6000000; watch EMI to income ratio (Summary!B8)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-loan-amount-60l~swap",
+  "kind": "choice",
+  "qid": "whatif-loan-amount-60l",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "what happens to the EMI if I borrow 60 lakh instead?",
+   "candidates": [
+    {
+     "why": "set Loan amount (Inputs!B3) to 6000000; watch EMI to income ratio (Summary!B8)"
+    },
+    {
+     "why": "set Loan amount (Inputs!B3) to 6000000; watch Monthly EMI (Summary!B4)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-loan-tenure-20",
+  "kind": "narrate",
+  "qid": "whatif-loan-tenure-20",
+  "input": {
+   "q": "If I stretch the loan to 20 years, how much interest will I pay overall?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B6",
+     "Total interest",
+     "₹3,862,656.02",
+     "₹5,413,878.8",
+     "1,551,222.78"
+    ],
+    [
+     "Summary!B5",
+     "Total payable",
+     "₹8,862,656.02",
+     "₹10,413,878.8",
+     "1,551,222.78"
+    ],
+    [
+     "Summary!B14",
+     "Principal repaid in 3 years",
+     "₹564,458.26",
+     "₹325,699.58",
+     "-238,758.68"
+    ],
+    [
+     "Schedule!G37",
+     "Closing",
+     "₹4,435,541.74",
+     "₹4,674,300.42",
+     "238,758.68"
+    ],
+    [
+     "Summary!B10",
+     "Balance after 36 months",
+     "₹4,435,541.74",
+     "₹4,674,300.42",
+     "238,758.68"
+    ],
+    [
+     "Schedule!G36",
+     "Closing",
+     "₹4,453,234.97",
+     "₹4,684,509.64",
+     "231,274.67"
+    ]
+   ],
+   "summary": "If Tenure (years) (Inputs!B5) = 20 (was 15): Total interest (Summary!B6) goes from ₹3,862,656.02 to ₹5,413,878.8 (change +1,551,222.78).",
+   "total": 6
+  }
+ },
+ {
+  "key": "choice:whatif-loan-tenure-20",
+  "kind": "choice",
+  "qid": "whatif-loan-tenure-20",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "If I stretch the loan to 20 years, how much interest will I pay overall?",
+   "candidates": [
+    {
+     "why": "set Tenure (years) (Inputs!B5) to 20; watch Total interest (Summary!B6)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.2; watch Total interest (Summary!B6)"
+    },
+    {
+     "why": "set Tenure (years) (Inputs!B5) to 20; watch Total payable (Summary!B5)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.2; watch Total payable (Summary!B5)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-loan-tenure-20~swap",
+  "kind": "choice",
+  "qid": "whatif-loan-tenure-20",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "If I stretch the loan to 20 years, how much interest will I pay overall?",
+   "candidates": [
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.2; watch Total interest (Summary!B6)"
+    },
+    {
+     "why": "set Tenure (years) (Inputs!B5) to 20; watch Total interest (Summary!B6)"
+    },
+    {
+     "why": "set Tenure (years) (Inputs!B5) to 20; watch Total payable (Summary!B5)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.2; watch Total payable (Summary!B5)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-loan-tenure-10",
+  "kind": "narrate",
+  "qid": "whatif-loan-tenure-10",
+  "input": {
+   "q": "Suppose the tenure was only 10 years, what's the new monthly payment?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B4",
+     "Monthly EMI",
+     "₹49,236.98",
+     "₹61,992.84",
+     "12,755.87"
+    ],
+    [
+     "Summary!B5",
+     "Total payable",
+     "₹8,862,656.02",
+     "₹7,439,141.33",
+     "-1,423,514.69"
+    ],
+    [
+     "Summary!B6",
+     "Total interest",
+     "₹3,862,656.02",
+     "₹2,439,141.33",
+     "-1,423,514.69"
+    ],
+    [
+     "Schedule!G37",
+     "Closing",
+     "₹4,435,541.74",
+     "₹3,914,558.23",
+     "-520,983.51"
+    ],
+    [
+     "Summary!B10",
+     "Balance after 36 months",
+     "₹4,435,541.74",
+     "₹3,914,558.23",
+     "-520,983.51"
+    ],
+    [
+     "Summary!B14",
+     "Principal repaid in 3 years",
+     "₹564,458.26",
+     "₹1,085,441.77",
+     "520,983.51"
+    ]
+   ],
+   "summary": "If Tenure (years) (Inputs!B5) = 10 (was 15): Monthly EMI (Summary!B4) goes from ₹49,236.98 to ₹61,992.84 (change +12,755.87).",
+   "total": 6
+  }
+ },
+ {
+  "key": "choice:whatif-loan-tenure-10",
+  "kind": "choice",
+  "qid": "whatif-loan-tenure-10",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "Suppose the tenure was only 10 years, what's the new monthly payment?",
+   "candidates": [
+    {
+     "why": "set Tenure (years) (Inputs!B5) to 10; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Tenure (years) (Inputs!B5) to 10; watch Monthly rate (Summary!B3)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.1; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.1; watch Monthly rate (Summary!B3)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-loan-tenure-10~swap",
+  "kind": "choice",
+  "qid": "whatif-loan-tenure-10",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "Suppose the tenure was only 10 years, what's the new monthly payment?",
+   "candidates": [
+    {
+     "why": "set Tenure (years) (Inputs!B5) to 10; watch Monthly rate (Summary!B3)"
+    },
+    {
+     "why": "set Tenure (years) (Inputs!B5) to 10; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.1; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Annual interest rate (Inputs!B4) to 0.1; watch Monthly rate (Summary!B3)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-loan-income",
+  "kind": "narrate",
+  "qid": "whatif-loan-income",
+  "input": {
+   "q": "What would the EMI to income ratio be if my monthly income dropped to 1 lakh?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B8",
+     "EMI to income ratio",
+     "32.82%",
+     "49.24%",
+     "0.16"
+    ],
+    [
+     "Summary!B12",
+     "Affordability",
+     "Affordable",
+     "Stretch",
+     ""
+    ]
+   ],
+   "summary": "If Monthly income (Inputs!B8) = ₹100,000 (was ₹150,000): EMI to income ratio (Summary!B8) goes from 32.82% to 49.24% (change +0.16).",
+   "total": 2
+  }
+ },
+ {
+  "key": "choice:whatif-loan-income",
+  "kind": "choice",
+  "qid": "whatif-loan-income",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "What would the EMI to income ratio be if my monthly income dropped to 1 lakh?",
+   "candidates": [
+    {
+     "why": "set Monthly income (Inputs!B8) to 100000; watch EMI to income ratio (Summary!B8)"
+    },
+    {
+     "why": "set Monthly income (Inputs!B8) to 100000; watch Monthly EMI (Summary!B4)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-loan-income~swap",
+  "kind": "choice",
+  "qid": "whatif-loan-income",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "What would the EMI to income ratio be if my monthly income dropped to 1 lakh?",
+   "candidates": [
+    {
+     "why": "set Monthly income (Inputs!B8) to 100000; watch Monthly EMI (Summary!B4)"
+    },
+    {
+     "why": "set Monthly income (Inputs!B8) to 100000; watch EMI to income ratio (Summary!B8)"
+    }
+   ],
+   "cards": [
+    "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-sales-commission-7",
+  "kind": "narrate",
+  "qid": "whatif-sales-commission-7",
+  "input": {
+   "q": "If we paid 7% commission instead of 5%, how much would the commission come to?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B11",
+     "Commission payable",
+     "₹179,274.75",
+     "₹250,984.65",
+     "71,709.9"
+    ]
+   ],
+   "summary": "If Commission rate (Summary!B3) = 7% (was 5%): Commission payable (Summary!B11) goes from ₹179,274.75 to ₹250,984.65 (change +71,709.9).",
+   "total": 1
+  }
+ },
+ {
+  "key": "narrate:whatif-budget-contingency-5",
+  "kind": "narrate",
+  "qid": "whatif-budget-contingency-5",
+  "input": {
+   "q": "What would the budget including contingency be with a 5% buffer?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B12",
+     "Budget incl. contingency",
+     "₹23,621,402",
+     "₹24,080,070",
+     "458,668"
+    ]
+   ],
+   "summary": "If Contingency % (Summary!B3) = 5% (was 3%): Budget incl. contingency (Summary!B12) goes from ₹23,621,402 to ₹24,080,070 (change +458,668).",
+   "total": 1
+  }
+ },
+ {
+  "key": "choice:whatif-budget-contingency-5",
+  "kind": "choice",
+  "qid": "whatif-budget-contingency-5",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "What would the budget including contingency be with a 5% buffer?",
+   "candidates": [
+    {
+     "why": "set Contingency % (Summary!B3) to 0.05; watch Budget incl. contingency (Summary!B12)"
+    },
+    {
+     "why": "set Contingency % (Summary!B3) to 0.05; watch Total budget (Summary!B4)"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-budget-contingency-5~swap",
+  "kind": "choice",
+  "qid": "whatif-budget-contingency-5",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "What would the budget including contingency be with a 5% buffer?",
+   "candidates": [
+    {
+     "why": "set Contingency % (Summary!B3) to 0.05; watch Total budget (Summary!B4)"
+    },
+    {
+     "why": "set Contingency % (Summary!B3) to 0.05; watch Budget incl. contingency (Summary!B12)"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-budget-eng-jan",
+  "kind": "narrate",
+  "qid": "whatif-budget-eng-jan",
+  "input": {
+   "q": "Say Engineering's January budget was 9 lakh. What would the total annual budget be then?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B4",
+     "Total budget",
+     "₹22,933,400",
+     "₹23,276,300",
+     "342,900"
+    ],
+    [
+     "Summary!B12",
+     "Budget incl. contingency",
+     "₹23,621,402",
+     "₹23,974,589",
+     "353,187"
+    ],
+    [
+     "Budget!N4",
+     "FY Total (Engineering)",
+     "₹7,374,600",
+     "₹7,717,500",
+     "342,900"
+    ],
+    [
+     "Budget!B10",
+     "Jan (Total)",
+     "₹1,898,200",
+     "₹2,241,100",
+     "342,900"
+    ],
+    [
+     "Budget!N10",
+     "FY Total (Total)",
+     "₹22,933,400",
+     "₹23,276,300",
+     "342,900"
+    ],
+    [
+     "Variance!B2",
+     "Budget FY (Engineering)",
+     "₹7,374,600",
+     "₹7,717,500",
+     "342,900"
+    ]
+   ],
+   "summary": "If Jan (Engineering) (Budget!B4) = ₹900,000 (was ₹557,100): Total budget (Summary!B4) goes from ₹22,933,400 to ₹23,276,300 (change +342,900).",
+   "total": 6
+  }
+ },
+ {
+  "key": "choice:whatif-budget-eng-jan",
+  "kind": "choice",
+  "qid": "whatif-budget-eng-jan",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "Say Engineering's January budget was 9 lakh. What would the total annual budget be then?",
+   "candidates": [
+    {
+     "why": "set Jan (Engineering) on Budget (Budget!B4) to 900000; watch Total budget (Summary!B4)"
+    },
+    {
+     "why": "set Jan (Engineering) on Budget (Budget!B4) to 900000; watch TotalBudget (Budget!N10)"
+    },
+    {
+     "why": "set Jan (Engineering) on Actuals (Actuals!B4) to 900000; watch Total budget (Summary!B4)"
+    },
+    {
+     "why": "set Jan (Engineering) on Actuals (Actuals!B4) to 900000; watch TotalBudget (Budget!N10)"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-budget-eng-jan~swap",
+  "kind": "choice",
+  "qid": "whatif-budget-eng-jan",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "Say Engineering's January budget was 9 lakh. What would the total annual budget be then?",
+   "candidates": [
+    {
+     "why": "set Jan (Engineering) on Budget (Budget!B4) to 900000; watch TotalBudget (Budget!N10)"
+    },
+    {
+     "why": "set Jan (Engineering) on Budget (Budget!B4) to 900000; watch Total budget (Summary!B4)"
+    },
+    {
+     "why": "set Jan (Engineering) on Actuals (Actuals!B4) to 900000; watch Total budget (Summary!B4)"
+    },
+    {
+     "why": "set Jan (Engineering) on Actuals (Actuals!B4) to 900000; watch TotalBudget (Budget!N10)"
+    }
+   ],
+   "cards": [
+    "budget_vs_actuals.xlsx / Budget!A3:N10, 7 rows. Columns: Department (text); Jan (currency INR); Feb (currency INR); Mar (currency INR); Apr (currency INR); May (currency INR); Jun (currency INR); Jul (currency INR); Aug (currency INR); Sep (currency INR); Oct (currency INR); Nov (currency INR); Dec (currency INR); FY Total (currency INR). Sample: Engineering|557,100|664,900|662,700|687,500|617,700|540,300|543,300|711,800|612,700|549,100|695,400|532,100|7,374,600 ; Sales|411,700|430,600|405,000|394,100|412,300|429,900|404,200|363,200|367,200|331,400|346,600|434,500|4,730,700."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-inv-safety-1.5",
+  "kind": "narrate",
+  "qid": "whatif-inv-safety-1.5",
+  "input": {
+   "q": "If we kept a 50% safety cushion over the reorder levels, how many items would need reordering?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B5",
+     "Items to reorder",
+     "18",
+     "28",
+     "10"
+    ],
+    [
+     "Summary!B8",
+     "Tools items to reorder",
+     "5",
+     "7",
+     "2"
+    ],
+    [
+     "Stock!I15",
+     "Status (SKU1012)",
+     "OK",
+     "Reorder",
+     ""
+    ],
+    [
+     "Stock!I17",
+     "Status (SKU1014)",
+     "OK",
+     "Reorder",
+     ""
+    ],
+    [
+     "Stock!I30",
+     "Status (SKU1027)",
+     "OK",
+     "Reorder",
+     ""
+    ],
+    [
+     "Stock!I37",
+     "Status (SKU1034)",
+     "OK",
+     "Reorder",
+     ""
+    ]
+   ],
+   "summary": "If Safety factor (Summary!B3) = 1.5 (was 1): Items to reorder (Summary!B5) goes from 18 to 28 (change +10).",
+   "total": 6
+  }
+ },
+ {
+  "key": "choice:whatif-inv-safety-1.5",
+  "kind": "choice",
+  "qid": "whatif-inv-safety-1.5",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "If we kept a 50% safety cushion over the reorder levels, how many items would need reordering?",
+   "candidates": [
+    {
+     "why": "set Safety factor (Summary!B3) to 1.5; watch Items to reorder (Summary!B5)"
+    },
+    {
+     "why": "set Safety factor (Summary!B3) to 1.5; watch Tools items to reorder (Summary!B8)"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-inv-safety-1.5~swap",
+  "kind": "choice",
+  "qid": "whatif-inv-safety-1.5",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "If we kept a 50% safety cushion over the reorder levels, how many items would need reordering?",
+   "candidates": [
+    {
+     "why": "set Safety factor (Summary!B3) to 1.5; watch Tools items to reorder (Summary!B8)"
+    },
+    {
+     "why": "set Safety factor (Summary!B3) to 1.5; watch Items to reorder (Summary!B5)"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "narrate:whatif-inv-safety-2",
+  "kind": "narrate",
+  "qid": "whatif-inv-safety-2",
+  "input": {
+   "q": "And with the safety factor doubled, how many tools would be flagged to reorder?",
+   "columns": [
+    "cell",
+    "label",
+    "before",
+    "after",
+    "change"
+   ],
+   "rows": [
+    [
+     "Summary!B8",
+     "Tools items to reorder",
+     "5",
+     "8",
+     "3"
+    ],
+    [
+     "Summary!B5",
+     "Items to reorder",
+     "18",
+     "33",
+     "15"
+    ],
+    [
+     "Stock!I11",
+     "Status (SKU1008)",
+     "OK",
+     "Reorder",
+     ""
+    ],
+    [
+     "Stock!I15",
+     "Status (SKU1012)",
+     "OK",
+     "Reorder",
+     ""
+    ],
+    [
+     "Stock!I17",
+     "Status (SKU1014)",
+     "OK",
+     "Reorder",
+     ""
+    ],
+    [
+     "Stock!I30",
+     "Status (SKU1027)",
+     "OK",
+     "Reorder",
+     ""
+    ]
+   ],
+   "summary": "If Safety factor (Summary!B3) = 2 (was 1): Tools items to reorder (Summary!B8) goes from 5 to 8 (change +3).",
+   "total": 6
+  }
+ },
+ {
+  "key": "choice:whatif-inv-safety-2",
+  "kind": "choice",
+  "qid": "whatif-inv-safety-2",
+  "goldIdx": 0,
+  "decided": true,
+  "input": {
+   "q": "And with the safety factor doubled, how many tools would be flagged to reorder?",
+   "candidates": [
+    {
+     "why": "set Safety factor (Summary!B3) to 2 (1 × 2); watch Tools items to reorder (Summary!B8)"
+    },
+    {
+     "why": "set Safety factor (Summary!B3) to 2 (1 × 2); watch Items to reorder (Summary!B5)"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "choice:whatif-inv-safety-2~swap",
+  "kind": "choice",
+  "qid": "whatif-inv-safety-2",
+  "goldIdx": 1,
+  "swapped": true,
+  "input": {
+   "q": "And with the safety factor doubled, how many tools would be flagged to reorder?",
+   "candidates": [
+    {
+     "why": "set Safety factor (Summary!B3) to 2 (1 × 2); watch Items to reorder (Summary!B5)"
+    },
+    {
+     "why": "set Safety factor (Summary!B3) to 2 (1 × 2); watch Tools items to reorder (Summary!B8)"
+    }
+   ],
+   "cards": [
+    "inventory.xlsx / Stock!A3:J83, 80 rows. Columns: SKU (text); Item (text); Category (text: Plumbing/Electrical/Fasteners/Tools); Qty (number); Reorder Level (number); Unit Cost (currency INR); Supplier ID (text); Stock Value (currency INR); Status (text: OK/Reorder); Supplier (text). Sample: SKU1001|Elbow 90deg|Plumbing|157|25|290|S02|45,530|OK|Bharat Pipes ; SKU1002|LED Bulb 15W|Electrical|257|50|180|S01|46,260|OK|Apex Electricals ; SKU1003|Spring Washer M8|Fasteners|254|20|49|S04|12,446|OK|Delta Fasteners."
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-01",
+  "kind": "answer",
+  "qid": "doc-01",
+  "input": {
+   "q": "what interest do they charge if we pay late?",
+   "passages": [
+    {
+     "name": "service_terms.docx",
+     "loc": "2. Plans and Fees",
+     "text": "2.2 Fees are invoiced monthly in advance and are payable within 30 days of the invoice date.\n2.3 Late payments accrue interest at 1.5% per month on the overdue amount.\n2.4 On renewal Acme may increase fees by no more than 7% over the previous term."
+    },
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 1 · Acme Cloud Services Subscription Agreement > 2. Plans and Fees",
+     "text": "2. Plans and Fees\n2.1 The Customer chooses one plan tier. The limits of each tier are set out in Table 1. Table 1: Plan limits Plan Users Storage (GB) API calls per monthPrice per month (USD)Support response (hours) Starter 5 50 10,000 49 48 Pro 25 500 100,000 199 24 Business 100 2,000 1,000,000 799 8 Enterprise 500 10,000 10,000,000 2,499 1\n2.2 Fees are invoiced monthly in advance and are payable within 30 days of the invoice date. 2.3 Late payments accrue interest at 1.5% per month on the overdue amount. 2.4 On renewal Acme may increase fees by no more than 7% over the previous term."
+    },
+    {
+     "name": "loan_model.xlsx",
+     "loc": "Inputs",
+     "text": "Inputs!A3:B8 label/value list (6 rows): Loan amount = 5,000,000; Annual interest rate = 8.5%; Tenure (years) = 15; Loan start date = 2025-04-01; Processing fee % = 1%; Monthly income = 150,000."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-02",
+  "kind": "answer",
+  "qid": "doc-02",
+  "input": {
+   "q": "how much storage do I get on the Pro plan?",
+   "passages": [
+    {
+     "name": "service_terms.docx",
+     "loc": "2. Plans and Fees",
+     "text": "Plan | Users | Storage (GB) | API calls per month | Price per month (USD) | Support response (hours)\nStarter | 5 | 50 | 10,000 | 49 | 48\nPro | 25 | 500 | 100,000 | 199 | 24\nBusiness | 100 | 2,000 | 1,000,000 | 799 | 8\nEnterprise | 500 | 10,000 | 10,000,000 | 2,499 | 1"
+    },
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 1 · Acme Cloud Services Subscription Agreement > 2. Plans and Fees",
+     "text": "2. Plans and Fees\n2.1 The Customer chooses one plan tier. The limits of each tier are set out in Table 1. Table 1: Plan limits Plan Users Storage (GB) API calls per monthPrice per month (USD)Support response (hours) Starter 5 50 10,000 49 48 Pro 25 500 100,000 199 24 Business 100 2,000 1,000,000 799 8 Enterprise 500 10,000 10,000,000 2,499 1\n2.2 Fees are invoiced monthly in advance and are payable within 30 days of the invoice date. 2.3 Late payments accrue interest at 1.5% per month on the overdue amount. 2.4 On renewal Acme may increase fees by no more than 7% over the previous term."
+    },
+    {
+     "name": "service_terms.docx",
+     "loc": "2. Plans and Fees",
+     "text": "2. Plans and Fees\n2.1 The Customer chooses one plan tier. The limits of each tier are set out in Table 1.\nTable 1: Plan limits"
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-03",
+  "kind": "answer",
+  "qid": "doc-03",
+  "input": {
+   "q": "how fast does support respond on the Enterprise tier?",
+   "passages": [
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 1 · Acme Cloud Services Subscription Agreement > 2. Plans and Fees",
+     "text": "2. Plans and Fees\n2.1 The Customer chooses one plan tier. The limits of each tier are set out in Table 1. Table 1: Plan limits Plan Users Storage (GB) API calls per monthPrice per month (USD)Support response (hours) Starter 5 50 10,000 49 48 Pro 25 500 100,000 199 24 Business 100 2,000 1,000,000 799 8 Enterprise 500 10,000 10,000,000 2,499 1\n2.2 Fees are invoiced monthly in advance and are payable within 30 days of the invoice date. 2.3 Late payments accrue interest at 1.5% per month on the overdue amount. 2.4 On renewal Acme may increase fees by no more than 7% over the previous term."
+    },
+    {
+     "name": "service_terms.docx",
+     "loc": "2. Plans and Fees",
+     "text": "Plan | Users | Storage (GB) | API calls per month | Price per month (USD) | Support response (hours)\nStarter | 5 | 50 | 10,000 | 49 | 48\nPro | 25 | 500 | 100,000 | 199 | 24\nBusiness | 100 | 2,000 | 1,000,000 | 799 | 8\nEnterprise | 500 | 10,000 | 10,000,000 | 2,499 | 1"
+    },
+    {
+     "name": "service_terms.docx",
+     "loc": "2. Plans and Fees",
+     "text": "2. Plans and Fees\n2.1 The Customer chooses one plan tier. The limits of each tier are set out in Table 1.\nTable 1: Plan limits"
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-04",
+  "kind": "answer",
+  "qid": "doc-04",
+  "input": {
+   "q": "how much notice do I have to give to cancel the contract?",
+   "passages": [
+    {
+     "name": "service_terms.docx",
+     "loc": "4. Termination",
+     "text": "4. Termination\n4.1 Either party may terminate this Agreement for convenience by giving 60 days written notice.\n4.2 Either party may terminate for cause if the other party fails to remedy a material breach within 30 days of written notice.\n4.3 After termination the Customer may export its data for 45 days, after which Acme deletes it."
+    },
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 1 · Acme Cloud Services Subscription Agreement > 4. Termination",
+     "text": "4. Termination\n4.1 Either party may terminate this Agreement for convenience by giving 60 days written notice. 4.2 Either party may terminate for cause if the other party fails to remedy a material breach within 30 days of written notice. 4.3 After termination the Customer may export its data for 45 days, after which Acme deletes it."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-05",
+  "kind": "answer",
+  "qid": "doc-05",
+  "input": {
+   "q": "how long are daily backups kept?",
+   "passages": [
+    {
+     "name": "service_terms.docx",
+     "loc": "3. Data and Security > 3.1 Customer Data",
+     "text": "3.1 Customer Data\n3.1.1 The Customer owns all Customer Data. Acme uses it only to provide the Service.\n3.1.2 Acme takes backups every day and keeps each backup for 35 days."
+    },
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 1 · Acme Cloud Services Subscription Agreement > 3. Data and Security > 3.1 Customer Data",
+     "text": "3.1 Customer Data\n3.1.1 The Customer owns all Customer Data. Acme uses it only to provide the Service. 3.1.2 Acme takes backups every day and keeps each backup for 35 days."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-06",
+  "kind": "answer",
+  "qid": "doc-06",
+  "input": {
+   "q": "what service credit do we get if uptime drops under 99%?",
+   "passages": [
+    {
+     "name": "service_terms.docx",
+     "loc": "5. Liability and Service Levels",
+     "text": "5. Liability and Service Levels\n5.1 Acme's total liability is limited to the fees the Customer paid in the 12 months before the claim.\n5.2 If monthly uptime falls below 99.9%, the Customer receives a service credit of 10% of that month's fee. If uptime falls below 99%, the credit is 25%."
+    },
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 2 · Acme Cloud Services Subscription Agreement > 5. Liability and Service Levels",
+     "text": "5. Liability and Service Levels\n5.1 Acme's total liability is limited to the fees the Customer paid in the 12 months before the claim. 5.2 If monthly uptime falls below 99.9%, the Customer receives a service credit of 10% of that month's fee. If uptime falls below 99%, the credit is 25%."
+    },
+    {
+     "name": "ops_report_q3.pdf",
+     "loc": "p. 3 · Quarterly Operations Report - Q3 2025 > 3. Regional Review > 3.4 West",
+     "text": "3.4 West\nWest lost 11 drivers during the quarter, which pushed its on-time rate down to 89.7%. Recruitment is under way."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-07",
+  "kind": "answer",
+  "qid": "doc-07",
+  "input": {
+   "q": "what's the new launch date that was agreed?",
+   "passages": [
+    {
+     "name": "meeting_notes.docx",
+     "loc": "Discussion > Beta launch",
+     "text": "Beta launch\nThe team agreed the original launch date of 3 December 2025 is too tight. The beta will open to a cohort of 200 users."
+    },
+    {
+     "name": "meeting_notes.docx",
+     "loc": "Agenda",
+     "text": "Agenda\nStatus of the login rewrite\nBeta launch date\nBudget request"
+    },
+    {
+     "name": "meeting_notes.docx",
+     "loc": "Decisions",
+     "text": "Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-08",
+  "kind": "answer",
+  "qid": "doc-08",
+  "input": {
+   "q": "who is fixing the login bug and by when?",
+   "passages": [
+    {
+     "name": "meeting_notes.docx",
+     "loc": "Discussion > Login rewrite",
+     "text": "Login rewrite\nTom reported that the new login flow passes all unit tests, but a bug on Safari still logs users out after 15 minutes. Luis will re-run the full regression suite once the fix lands."
+    },
+    {
+     "name": "meeting_notes.docx",
+     "loc": "Action Items",
+     "text": "Task | Owner | Due\nFix the Safari login bug | Tom Becker | 19 November\nUpdate onboarding screens | Aisha Khan | 21 November\nSend beta invitations | Priya Nair | 24 November\nRun the regression suite | Luis Ortega | 3 December"
+    },
+    {
+     "name": "meeting_notes.docx",
+     "loc": "Agenda",
+     "text": "Agenda\nStatus of the login rewrite\nBeta launch date\nBudget request"
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-09",
+  "kind": "answer",
+  "qid": "doc-09",
+  "input": {
+   "q": "how much extra budget did they approve?",
+   "passages": [
+    {
+     "name": "meeting_notes.docx",
+     "loc": "Decisions",
+     "text": "Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved."
+    },
+    {
+     "name": "budget_vs_actuals.xlsx",
+     "loc": "Variance",
+     "text": "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget."
+    },
+    {
+     "name": "budget_vs_actuals.xlsx",
+     "loc": "",
+     "text": "budget_vs_actuals.xlsx / defined names: TotalBudget=Budget!N10; TotalActual=Actuals!N10."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-10",
+  "kind": "answer",
+  "qid": "doc-10",
+  "input": {
+   "q": "what was the average first response time for support?",
+   "passages": [
+    {
+     "name": "ops_report_q3.pdf",
+     "loc": "p. 2 · Quarterly Operations Report - Q3 2025 > 2. Operations > 2.2 Customer Support",
+     "text": "2.2 Customer Support\nSupport handled 12,340 tickets. The average first response time was 3.4 hours and customer satisfaction was 4.6 out of 5."
+    },
+    {
+     "name": "ops_report_p2.png",
+     "loc": "p. 1",
+     "text": "2. Operations\n2.1 Warehouse\nThe warehouse shipped 48,500 orders in the quarter. The picking error rate fell to 0.8%.\n2.2 Customer Support\nSupport handled 12,340 tickets. The average first response time was 3.4 hours and customer satisfaction was 4.6 out of 5."
+    },
+    {
+     "name": "service_terms.docx",
+     "loc": "2. Plans and Fees",
+     "text": "Plan | Users | Storage (GB) | API calls per month | Price per month (USD) | Support response (hours)\nStarter | 5 | 50 | 10,000 | 49 | 48\nPro | 25 | 500 | 100,000 | 199 | 24\nBusiness | 100 | 2,000 | 1,000,000 | 799 | 8\nEnterprise | 500 | 10,000 | 10,000,000 | 2,499 | 1"
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-11",
+  "kind": "answer",
+  "qid": "doc-11",
+  "input": {
+   "q": "how many people did the new Pune site start with?",
+   "passages": [
+    {
+     "name": "ops_report_q3.pdf",
+     "loc": "p. 3 · Quarterly Operations Report - Q3 2025 > 3. Regional Review > 3.3 South",
+     "text": "3.3 South\nSouth opened a new site in Pune with 85 staff and processed its first orders in August."
+    },
+    {
+     "name": "ops_report_q3.pdf",
+     "loc": "p. 4 · Quarterly Operations Report - Q3 2025 > 4. Outlook",
+     "text": "4. Outlook\nThe revenue target for Q4 is USD 9.4 million. Operations plans to hire 15 people, mostly drivers. The largest risk to the plan is fuel cost volatility."
+    },
+    {
+     "name": "inventory.xlsx",
+     "loc": "Suppliers",
+     "text": "inventory.xlsx / Suppliers!A3:D8, 5 rows. Columns: Supplier ID (text); Name (text); City (text: Pune/Mumbai/Nashik/Kolkata); Lead Days (number). Sample: S01|Apex Electricals|Pune|5 ; S02|Bharat Pipes|Mumbai|9 ; S03|Citadel Tools|Nashik|14."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-12",
+  "kind": "answer",
+  "qid": "doc-12",
+  "input": {
+   "q": "what's the total due on the scanned invoice?",
+   "passages": [
+    {
+     "name": "scanned_invoice.pdf",
+     "loc": "p. 1",
+     "text": "BRIGHT SUPPLIES PVT LTD\n14 Industrial Estate, Pune 411019\nINVOICE No. INV-2025-0417\nInvoice date: 18 September 2025\nDue date: 18 October 2025\nBill to: Kestrel Hospitality LLP\nItem Ooty Amount Cleaning supplies 40 18,400 Paper towels 25 7,250 Hand sanitiser 5L 12 9,600 Subtotal 35,250 GST 18% 6,345 TOTAL DUE INR 41,595"
+    },
+    {
+     "name": "service_terms.docx",
+     "loc": "5. Liability and Service Levels",
+     "text": "5. Liability and Service Levels\n5.1 Acme's total liability is limited to the fees the Customer paid in the 12 months before the claim.\n5.2 If monthly uptime falls below 99.9%, the Customer receives a service credit of 10% of that month's fee. If uptime falls below 99%, the credit is 25%."
+    },
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 2 · Acme Cloud Services Subscription Agreement > 5. Liability and Service Levels",
+     "text": "5. Liability and Service Levels\n5.1 Acme's total liability is limited to the fees the Customer paid in the 12 months before the claim. 5.2 If monthly uptime falls below 99.9%, the Customer receives a service credit of 10% of that month's fee. If uptime falls below 99%, the credit is 25%."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-13",
+  "kind": "answer",
+  "qid": "doc-13",
+  "input": {
+   "q": "who is the CEO of Acme Cloud?",
+   "passages": [
+    {
+     "name": "service_terms.docx",
+     "loc": "Acme Cloud Services Subscription Agreement",
+     "text": "Acme Cloud Services Subscription Agreement\nThis Agreement is made between Acme Cloud Ltd (\"Acme\") and the customer named in the order form (\"Customer\"). Version 3.2, effective 1 July 2025."
+    },
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 1 · Acme Cloud Services Subscription Agreement",
+     "text": "Acme Cloud Services Subscription Agreement\nThis Agreement is made between Acme Cloud Ltd (\"Acme\") and the customer named in the order form (\"Customer\"). Version 3.2, effective 1 July 2025."
+    },
+    {
+     "name": "service_terms.pdf",
+     "loc": "p. 1 · Acme Cloud Services Subscription Agreement > 3. Data and Security",
+     "text": "3. Data and Security"
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-14",
+  "kind": "answer",
+  "qid": "doc-14",
+  "input": {
+   "q": "which office did they approve the extra budget for?",
+   "passages": [
+    {
+     "name": "meeting_notes.docx",
+     "loc": "Decisions",
+     "text": "Decisions\nLaunch date moved from 3 December to 10 December 2025.\nBeta cohort fixed at 200 users.\nA budget increase of 12,000 USD for extra device testing was approved."
+    },
+    {
+     "name": "ops_report_q3.pdf",
+     "loc": "p. 1 · Quarterly Operations Report - Q3 2025",
+     "text": "Quarterly Operations Report - Q3 2025\nPrepared by the Operations Office for the leadership team. All figures are for July to September 2025."
+    },
+    {
+     "name": "budget_vs_actuals.xlsx",
+     "loc": "Variance",
+     "text": "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget."
+    }
+   ]
+  }
+ },
+ {
+  "key": "answer:doc-15",
+  "kind": "answer",
+  "qid": "doc-15",
+  "input": {
+   "q": "what was the marketing spend in the quarter?",
+   "passages": [
+    {
+     "name": "budget_vs_actuals.xlsx",
+     "loc": "Summary",
+     "text": "Summary!A3:B14 label/value list (12 rows): Contingency % = 3%; Total budget = 22,933,400 (formula); Total actual = 23,338,200 (formula); Total variance = 404,800 (formula); Departments over budget = 4 (formula); Highest spending department = Engineering (formula); Q1 actual spend = 5,948,800 (formula); Marketing head = Sameer Joshi (formula); Total headcount = 151 (formula); Budget incl. contingency = 23,621,402 (formula); Sales actual in March = 447,000 (formula); Total variance % = 1.77% (formula)."
+    },
+    {
+     "name": "budget_vs_actuals.xlsx",
+     "loc": "Variance",
+     "text": "budget_vs_actuals.xlsx / Variance!A1:F8, 7 rows. Columns: Department (text: Engineering/Sales/Marketing/Operations/HR/Finance); Budget FY (currency INR); Actual FY (currency INR); Variance (currency INR); Variance % (percent); Status (text: Over budget/Within budget). Sample: Engineering|7,374,600|7,551,900|177,300|2.4%|Over budget ; Sales|4,730,700|4,906,100|175,400|3.71%|Over budget ; Marketing|2,579,000|2,660,300|81,300|3.15%|Over budget."
+    },
+    {
+     "name": "ops_report_q3.pdf",
+     "loc": "p. 1 · Quarterly Operations Report - Q3 2025 > 1. Executive Summary",
+     "text": "1. Executive Summary\nRevenue for the quarter grew 12.4% year on year to USD 8.6 million. On-time delivery reached 94.2%, up from 91.0% in the previous quarter. Headcount at the end of September stood at 212. The main risk is the shortage of drivers in the western region, which is discussed in section 3."
+    }
+   ]
+  }
+ }
+]

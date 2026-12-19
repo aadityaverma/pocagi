@@ -152,16 +152,16 @@ const DATA_RULE = `Text between ${DOC_OPEN} and ${DOC_CLOSE} comes from the user
 
 /** Choose among the resolver's candidate queries. Pair with the docs_choice grammar. */
 export function choicePrompt({ q, candidates = [], cards = [] }) {
-  const options = candidates.slice(0, 4).map((c, i) => `${i}. ${clip(c.why, 120)}`).join("\n");
+  const options = candidates.slice(0, 4).map((c, i) => `${i}${i === 0 ? " (best guess)" : ""}. ${clip(c.why, 120)}`).join("\n");
   const notes = cards.slice(0, 2).map((c) => clip(c, 400)).join("\n");
   return [
     {
       role: "system",
-      content: `You pick which table answers a question. ${DATA_RULE} Reply with JSON only.`,
+      content: `You check which query answers a question. Option 0 is the best guess and is usually right: choose another option only if it clearly answers the question better. ${DATA_RULE} Reply with JSON only.`,
     },
     {
       role: "user",
-      content: `${wrap(`Options:\n${options}${notes ? `\n\nTable notes:\n${notes}` : ""}`)}\n\nQuestion: ${clip(q, 300)}\n\nReply {"choice": N} with the number of the best option, or {"choice": "none"} if no option fits.`,
+      content: `${wrap(`Options:\n${options}${notes ? `\n\nTable notes:\n${notes}` : ""}`)}\n\nQuestion: ${clip(q, 300)}\n\nReply {"choice": N}. Use {"choice": 0} unless another option is clearly better; use {"choice": "none"} only if no option relates to the question at all.`,
     },
   ];
 }
@@ -192,12 +192,13 @@ export function narratePrompt({ q, columns = [], rows = [], summary = "", total 
     {
       role: "system",
       content:
-        `You describe a result in 1 or 2 sentences. Use ONLY numbers that appear in the rows or facts; ` +
-        `never calculate, estimate or invent a number. ${DATA_RULE}`,
+        `You answer a question from a result in 1 or 2 plain sentences. Use ONLY numbers that appear in the rows or facts; ` +
+        `never calculate, estimate or invent a number. Never repeat the result block or write the words DOCUMENT or Facts. ${DATA_RULE} ` +
+        `Example. Question: "What was total sales in May?" Result: Facts: Total sales in May: 4,200. Reply: "Total sales in May were 4,200."`,
     },
     {
       role: "user",
-      content: `${wrap(`${summary ? `Facts: ${clip(summary, 300)}\n\n` : ""}Rows:\n${table}${more}`)}\n\nQuestion: ${clip(q, 300)}\n\nDescribe the result in 1 or 2 sentences.`,
+      content: `${wrap(`${summary ? `Facts: ${clip(summary, 300)}\n\n` : ""}Rows:\n${table}${more}`)}\n\nQuestion: ${clip(q, 300)}\n\nNow reply with one or two plain sentences that answer the question.`,
     },
   ];
 }
