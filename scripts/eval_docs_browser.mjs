@@ -16,6 +16,7 @@ const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ?
 const model = arg("model", "SmolLM2-360M-Instruct-q4f16_1-MLC");
 const port = arg("port", "8811");
 const tag = arg("tag", "run");
+const MIXED = process.argv.includes("--mixed");
 const sets = String(arg("sets", "main,heldout")).split(",");
 const only = arg("only", null)?.split(",");
 const { chromium } = await import(path.join(os.homedir(), "pocagi-wt/.pw/node_modules/playwright/index.mjs"));
@@ -49,7 +50,7 @@ try {
     if (only) qs = qs.filter((q) => only.includes(q.id));
     // a warm-up question keeps the first-use costs (grammar matcher, first prefill) out of the latency numbers
     if (useModel && set === sets[0]) await page.evaluate(() => window.docsEval.run([{ id: "warm", question: "what is the total revenue?", files: ["sales_ledger.xlsx"], gold: {} }], { useModel: true }));
-    const raw = await page.evaluate(([q, u]) => window.docsEval.run(q, { useModel: u }), [qs.map(({ id, question, files }) => ({ id, question, files })), useModel]);
+    const raw = await page.evaluate(([q, u, m]) => window.docsEval.run(q, { useModel: u, mixed: m }), [qs.map(({ id, question, files }) => ({ id, question, files })), useModel, MIXED]);
     out.results[set] = raw.map(({ id, rec }) => {
       const q = qs.find((x) => x.id === id);
       return { ...L.scoreRecord(q, rec), id, category: q.category, pending: !!q.gold_pending, ms: rec.totalMs, route: rec.route, decided: rec.decided, plain: rec.plain, citations: rec.citations, table: rec.table, whatif: rec.whatif, query: rec.query, choice: rec.choice, modelCalls: rec.modelCalls, steps: rec.steps, error: rec.error };

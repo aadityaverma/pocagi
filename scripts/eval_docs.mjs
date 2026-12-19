@@ -15,11 +15,11 @@ fs.mkdirSync(OUT, { recursive: true });
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : (process.argv[i + 1] ?? true); };
 const mode = process.argv[2];
 
-export async function runSet(core, ids, byId, questions, model = null) {
+export async function runSet(core, ids, byId, questions, model = null, mixed = false) {
   const io = L.makeIo(core, ids, model);
   const out = [];
   for (const q of questions) {
-    const files = q.files.map((n) => ids[n]);
+    const files = mixed ? Object.values(ids) : q.files.map((n) => ids[n]); // mixed: every fixture enabled at once, like a real user
     const t0 = performance.now();
     const rec = await runDocsTurn(q.question, files, io);
     rec.totalMs = Math.round(performance.now() - t0);
@@ -30,12 +30,13 @@ export async function runSet(core, ids, byId, questions, model = null) {
 
 if (mode === "nomodel") {
   const tag = arg("tag", "baseline");
+  const mixed = process.argv.includes("--mixed");
   const { core, ids, byId } = await L.loadCorpus({ embedder: null, log: console.error });
   // block id -> text, for the quote-citation check (the search units hold every block's text)
   const res = {};
   for (const [set, file] of [["main", "docs_questions.json"], ["heldout", "docs_questions_heldout.json"]]) {
     const qs = L.loadQuestions(file);
-    const rows = await runSet(core, ids, byId, qs, null);
+    const rows = await runSet(core, ids, byId, qs, null, mixed);
     res[set] = rows.map(({ q, rec }) => ({ ...L.scoreRecord(q, rec), id: q.id, category: q.category, pending: !!q.gold_pending, ms: rec.totalMs, route: rec.route, decided: rec.decided, outcome: rec.outcome, plain: rec.plain, citations: rec.citations, table: rec.table, whatif: rec.whatif, query: rec.query, candidates: rec.candidates?.slice(0, 4).map((c) => ({ why: c.why, score: c.score })), modelCalls: rec.modelCalls?.length ?? 0, passages: rec.passages }));
   }
   fs.writeFileSync(path.join(OUT, `nomodel-${tag}.json`), JSON.stringify(res, null, 1));

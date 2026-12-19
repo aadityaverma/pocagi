@@ -61,11 +61,12 @@ function makeIo(useModel) {
   };
 }
 
-async function run(questions, { useModel = true } = {}) {
+async function run(questions, opts = {}) {
+  const { useModel = true } = opts;
   const io = makeIo(useModel);
   const out = [];
   for (const q of questions) {
-    const files = q.files.map((n) => ids[n]);
+    const files = opts.mixed ? Object.values(ids) : q.files.map((n) => ids[n]);
     const t0 = performance.now();
     let rec;
     try {
