@@ -2,6 +2,7 @@
 const path = require("node:path");
 const os = require("node:os");
 const { defineConfig } = require("@playwright/test");
+require("./test/e2e/helpers.cjs"); // picks this run's signalling room (E2E_ROOM) before workers start
 
 const root =
   process.env.POCAGI_ROOT ||

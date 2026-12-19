@@ -2,13 +2,14 @@
 // own browser context, so each gets its own sessionStorage peer id. State is read
 // from the `#snap=<json>` hash the WASM app writes in test mode, not from pixels.
 const { test, expect } = require("@playwright/test");
+const { ROOM } = require("./helpers.cjs");
 
 const PORT = process.env.E2E_PORT || 8787;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // `anchor=swarm` first is no longer required (backlog 1.6, see test 6), kept for continuity.
 function query(params) {
-  const q = new URLSearchParams({ anchor: "swarm", test: "1", ...params });
+  const q = new URLSearchParams({ anchor: "swarm", test: "1", room: ROOM, ...params });
   return "?" + q.toString();
 }
 

@@ -6,7 +6,9 @@
   "scripts": {
     "build:signal": "esbuild src/signal_trystero.js --bundle --format=esm --outfile=web_demo/signal_trystero.js",
     "build:helia": "esbuild src/helia_node.js --bundle --format=esm --minify --outfile=web_demo/helia_node.js",
-    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal && npm run build:helia",
+    "build:docs": "node scripts/build_docs.mjs",
+    "build:ocr-assets": "node scripts/copy_ocr_assets.mjs",
+    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal && npm run build:helia && npm run build:docs",
     "test": "node --test test/*.test.js",
     "build:eval": "esbuild src/ui/eval/browser.js --bundle --format=iife --outfile=web_demo/ui_eval.js && esbuild src/ui/eval/worker.js --bundle --format=esm --outfile=web_demo/ui_eval_worker.js",
     "test:e2e": "bash test/e2e/run.sh"
@@ -15,9 +17,12 @@
   "type": "module",
   "devDependencies": {
     "docx": "^9.16.2",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "fake-indexeddb": "^6.2.9",
+    "pdf-lib": "^1.17.1"
   },
   "dependencies": {
+    "@formulajs/formulajs": "^4.6.1",
     "@helia/unixfs": "^8.0.9",
     "@huggingface/transformers": "^3.3.3",
     "@libp2p/bootstrap": "^12.0.41",
@@ -32,11 +37,18 @@
     "@libp2p/yamux": "^8.0.13",
     "@mlc-ai/web-llm": "^0.2.89",
     "@multiformats/multiaddr": "^13.0.3",
+    "@tesseract.js-data/eng": "^1.0.0",
     "@trystero-p2p/mqtt": "^0.27.0",
     "@trystero-p2p/nostr": "^0.27.0",
     "@trystero-p2p/torrent": "^0.27.0",
+    "fast-formula-parser": "^1.0.19",
     "helia": "^7.2.1",
+    "idb": "^8.0.4",
     "libp2p": "^3.5.6",
-    "multiformats": "^14.0.8"
+    "mammoth": "^1.13.1",
+    "multiformats": "^14.0.8",
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }

@@ -1,0 +1,762 @@
+{
+  "version": 1,
+  "heldout": true,
+  "excel_recalculated": false,
+  "generated_by": "scripts/eval_docs_heldout_gold.py (raw XML + closed-form maths; no app code)",
+  "note": "Held-out: never used to tune the router, resolver or prompts. Gold is independent of the formula engine.",
+  "count": 38,
+  "questions": [
+    {
+      "id": "ho-data-01",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "total revenue booked in the South",
+      "gold": {
+        "kind": "number",
+        "value": 887130.0,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "F4:F303"
+      }
+    },
+    {
+      "id": "ho-data-02",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "How many Doohickey units went out in the second half of the year?",
+      "gold": {
+        "kind": "number",
+        "value": 486.0,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "A4:D303"
+      }
+    },
+    {
+      "id": "ho-data-03",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "Which region generated the least revenue?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "east"
+          ]
+        ]
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "B4:B303"
+      }
+    },
+    {
+      "id": "ho-data-04",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "average units per Widget order",
+      "gold": {
+        "kind": "number",
+        "value": 19.86,
+        "unit": "number",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "C4:D303"
+      }
+    },
+    {
+      "id": "ho-data-05",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "number of orders placed in December",
+      "gold": {
+        "kind": "number",
+        "value": 26,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "A4:A303"
+      }
+    },
+    {
+      "id": "ho-data-06",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "What did Gadget sales in the West bring in?",
+      "gold": {
+        "kind": "number",
+        "value": 199423.0,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "B4:F303"
+      }
+    },
+    {
+      "id": "ho-data-07",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "How many orders are in the ledger altogether?",
+      "gold": {
+        "kind": "number",
+        "value": 300,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "A4:F303"
+      }
+    },
+    {
+      "id": "ho-data-08",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "what is the smallest order we have recorded, by revenue?",
+      "gold": {
+        "kind": "number",
+        "value": 75.0,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Sales",
+        "range": "F4:F303"
+      }
+    },
+    {
+      "id": "ho-data-09",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "What was Operations' planned spend for the full year?",
+      "gold": {
+        "kind": "number",
+        "value": 5368700.0,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Budget",
+        "range": "N7"
+      }
+    },
+    {
+      "id": "ho-data-10",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "Which department spent the least overall?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "hr"
+          ]
+        ]
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Variance",
+        "range": "A2:C7"
+      }
+    },
+    {
+      "id": "ho-data-11",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "How much did Engineering actually spend in Q2?",
+      "gold": {
+        "kind": "number",
+        "value": 1907500.0,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Actuals",
+        "range": "E4:G4"
+      }
+    },
+    {
+      "id": "ho-data-12",
+      "category": "data",
+      "files": [
+        "budget_vs_actuals.xlsx"
+      ],
+      "question": "By how much did Finance go over its budget for the year?",
+      "gold": {
+        "kind": "number",
+        "value": 28200.0,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "budget_vs_actuals.xlsx",
+        "sheet": "Variance",
+        "range": "D2:D7"
+      }
+    },
+    {
+      "id": "ho-data-13",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "how many different items are stocked in the Fasteners category?",
+      "gold": {
+        "kind": "number",
+        "value": 20,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "B4:C83"
+      }
+    },
+    {
+      "id": "ho-data-14",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "What's the total quantity on hand across Electrical items?",
+      "gold": {
+        "kind": "number",
+        "value": 3093.0,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "C4:D83"
+      }
+    },
+    {
+      "id": "ho-data-15",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "Which stock item has the lowest unit cost?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "cable tie 200mm"
+          ]
+        ]
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "B4:F83"
+      }
+    },
+    {
+      "id": "ho-data-16",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "Which city is supplier S02 based in?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "mumbai"
+          ]
+        ]
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Suppliers",
+        "range": "A4:C8"
+      }
+    },
+    {
+      "id": "ho-data-17",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "How many items do we buy from supplier S04?",
+      "gold": {
+        "kind": "number",
+        "value": 11,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "inventory.xlsx",
+        "sheet": "Stock",
+        "range": "G4:G83"
+      }
+    },
+    {
+      "id": "ho-cell-01",
+      "category": "cell",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "What is the principal of the loan?",
+      "gold": {
+        "kind": "number",
+        "value": 5000000.0,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Inputs",
+        "range": "B3"
+      }
+    },
+    {
+      "id": "ho-cell-02",
+      "category": "cell",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "Which bank quotes the lowest rate?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "beacon finance"
+          ]
+        ]
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Rates",
+        "range": "A2:B5"
+      }
+    },
+    {
+      "id": "ho-cell-03",
+      "category": "cell",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "What monthly income does the model assume?",
+      "gold": {
+        "kind": "number",
+        "value": 150000.0,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Inputs",
+        "range": "B8"
+      }
+    },
+    {
+      "id": "ho-whatif-01",
+      "category": "whatif",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "What would the EMI come to at a 7.5% interest rate?",
+      "gold": {
+        "kind": "number",
+        "value": 46350.62,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B4",
+        "edit": {
+          "sheet": "Inputs",
+          "cell": "B4",
+          "value": 0.075
+        }
+      }
+    },
+    {
+      "id": "ho-whatif-02",
+      "category": "whatif",
+      "files": [
+        "loan_model.xlsx"
+      ],
+      "question": "If I borrowed 40 lakh over 20 years, what would the monthly payment be?",
+      "gold": {
+        "kind": "number",
+        "value": 34712.93,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "loan_model.xlsx",
+        "sheet": "Summary",
+        "range": "B4",
+        "edit": {
+          "sheet": "Inputs",
+          "cell": "B3,B5",
+          "value": "4000000,20"
+        }
+      }
+    },
+    {
+      "id": "ho-whatif-03",
+      "category": "whatif",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "What would commission payable be at a 3% rate?",
+      "gold": {
+        "kind": "number",
+        "value": 107564.85,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "sales_ledger.xlsx",
+        "sheet": "Summary",
+        "range": "B11",
+        "edit": {
+          "sheet": "Summary",
+          "cell": "B3",
+          "value": 0.03
+        }
+      }
+    },
+    {
+      "id": "ho-doc-01",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "What's the monthly price of the Business plan?",
+      "gold": {
+        "kind": "number",
+        "value": 799,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "Table 1",
+        "quote": "799"
+      }
+    },
+    {
+      "id": "ho-doc-02",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "How many API calls does the Starter tier allow each month?",
+      "gold": {
+        "kind": "number",
+        "value": 10000,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "Table 1",
+        "quote": "10,000"
+      }
+    },
+    {
+      "id": "ho-doc-03",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "Once the agreement ends, for how many days can the customer still export its data?",
+      "gold": {
+        "kind": "number",
+        "value": 45,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "4.3",
+        "quote": "45 days"
+      }
+    },
+    {
+      "id": "ho-doc-04",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "What encryption protects data at rest?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "aes-256",
+            "aes 256"
+          ]
+        ]
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "3.2",
+        "quote": "AES-256"
+      }
+    },
+    {
+      "id": "ho-doc-05",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "Within how many hours does Acme have to notify us of a confirmed breach?",
+      "gold": {
+        "kind": "number",
+        "value": 72,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "service_terms.docx",
+        "section": "3.2",
+        "quote": "72 hours"
+      }
+    },
+    {
+      "id": "ho-doc-06",
+      "category": "document",
+      "files": [
+        "meeting_notes.docx"
+      ],
+      "question": "Who is on the hook for re-running the regression suite?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "luis"
+          ]
+        ]
+      },
+      "source": {
+        "file": "meeting_notes.docx",
+        "section": "Action Items",
+        "quote": "Luis Ortega"
+      }
+    },
+    {
+      "id": "ho-doc-07",
+      "category": "document",
+      "files": [
+        "meeting_notes.docx"
+      ],
+      "question": "How many users will the beta cohort have?",
+      "gold": {
+        "kind": "number",
+        "value": 200,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "meeting_notes.docx",
+        "section": "Decisions",
+        "quote": "200 users"
+      }
+    },
+    {
+      "id": "ho-doc-08",
+      "category": "document",
+      "files": [
+        "ops_report_q3.pdf"
+      ],
+      "question": "How many support tickets were handled in the quarter?",
+      "gold": {
+        "kind": "number",
+        "value": 12340,
+        "unit": "count",
+        "rel_tol": 0,
+        "abs_tol": 0
+      },
+      "source": {
+        "file": "ops_report_q3.pdf",
+        "section": "2.2 Customer Support",
+        "page": 2,
+        "quote": "12,340"
+      }
+    },
+    {
+      "id": "ho-doc-09",
+      "category": "document",
+      "files": [
+        "ops_report_q3.pdf"
+      ],
+      "question": "Which region had the best on-time delivery rate?",
+      "gold": {
+        "kind": "text",
+        "facts": [
+          [
+            "east"
+          ]
+        ]
+      },
+      "source": {
+        "file": "ops_report_q3.pdf",
+        "section": "3.2 East",
+        "page": 3,
+        "quote": "96.5%"
+      }
+    },
+    {
+      "id": "ho-doc-10",
+      "category": "document",
+      "files": [
+        "ops_report_q3.pdf"
+      ],
+      "question": "What revenue are they aiming for in Q4?",
+      "gold": {
+        "kind": "number",
+        "value": 9400000,
+        "unit": "currency",
+        "rel_tol": 0.005,
+        "abs_tol": 0.01
+      },
+      "source": {
+        "file": "ops_report_q3.pdf",
+        "section": "4. Outlook",
+        "page": 4,
+        "quote": "9.4 million"
+      }
+    },
+    {
+      "id": "ho-none-01",
+      "category": "document",
+      "files": [
+        "service_terms.docx"
+      ],
+      "question": "What is the refund policy for annual plans?",
+      "gold": {
+        "kind": "refusal"
+      },
+      "source": null,
+      "why_unanswerable": "no refund clause in the agreement"
+    },
+    {
+      "id": "ho-none-02",
+      "category": "document",
+      "files": [
+        "ops_report_q3.pdf"
+      ],
+      "question": "How many people attended the Q3 regional offsite?",
+      "gold": {
+        "kind": "refusal"
+      },
+      "source": null,
+      "why_unanswerable": "not in the report"
+    },
+    {
+      "id": "ho-none-03",
+      "category": "data",
+      "files": [
+        "sales_ledger.xlsx"
+      ],
+      "question": "What was the revenue in the Singapore region?",
+      "gold": {
+        "kind": "refusal"
+      },
+      "source": null,
+      "why_unanswerable": "no such region in the ledger"
+    },
+    {
+      "id": "ho-none-04",
+      "category": "document",
+      "files": [
+        "meeting_notes.docx"
+      ],
+      "question": "What did Aisha Khan spend on travel?",
+      "gold": {
+        "kind": "refusal"
+      },
+      "source": null,
+      "why_unanswerable": "not in the notes"
+    },
+    {
+      "id": "ho-none-05",
+      "category": "data",
+      "files": [
+        "inventory.xlsx"
+      ],
+      "question": "What is the warranty period on our stock items?",
+      "gold": {
+        "kind": "refusal"
+      },
+      "source": null,
+      "why_unanswerable": "no such column in the workbook"
+    }
+  ]
+}

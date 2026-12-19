@@ -1,6 +1,7 @@
 import { buildSystemPrompt } from "./ui/prompt.js";
 import { installModelShare, SHARD_RE } from "./model_share.js";
 import { ShardSource } from "./model_source.js";
+import "./docs/client.js"; // defines globalThis.pocagiDocs (thin loader; the docs worker is a separate bundle)
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
 // the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
@@ -409,4 +410,15 @@ export function queueInfo() {
 
 export function queueLoad() {
   return Math.min(((running ? 1 : 0) + queue.length) / QUEUE_CAP, 1);
+}
+
+import { docsMessages } from "./ui/prompt.js";
+
+// Documents chat: the chat messages for one docs prompt, as JSON. `kind` is
+// "choice" | "answer" | "narrate"; `inputJson` is the kind's input object (see
+// ui/prompt.js). The prompts live in JS so there is one place that fences
+// document text. Run the "choice" prompt with generate options
+// {"grammar":"docs_choice"}.
+export function docsPrompt(kind, inputJson) {
+  return JSON.stringify(docsMessages(kind, JSON.parse(inputJson)));
 }

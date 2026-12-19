@@ -23,17 +23,11 @@ import { multiaddr } from "@multiformats/multiaddr";
 import { peerIdFromString } from "@libp2p/peer-id";
 import { CID } from "multiformats/cid";
 import { HeliaShards } from "./helia_shards.js";
+import { params } from "./helia_params.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-function params(g = globalThis) {
-  const q = new URLSearchParams(g.location?.search ?? "");
-  return {
-    boot: (q.get("helia_boot") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-    only: q.get("helia_only") === "1",
-  };
-}
 
 async function build({ boot, only }) {
   const pubsub = gossipsub({ allowPublishToZeroTopicPeers: true, emitSelf: false, fallbackToFloodsub: true, floodPublish: true });

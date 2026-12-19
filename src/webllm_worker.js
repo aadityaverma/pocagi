@@ -7,6 +7,7 @@ import { assertEngine } from "./ui/engine.js";
 import { chooseEngine, isGpuCapabilityError, probeWebGPU } from "./ui/engines/select.js";
 import { buildCatalog, cpuEquivalent, CPU_MODELS } from "./ui/catalog_models.js";
 import { contextPlan, trimToBudget } from "./ui/context.js";
+import { prepareGrammarRequest, warmDocsGrammar } from "./ui/docs_grammar.js";
 import { resolveMlcModelId } from "./ui/models.js";
 import { prebuiltAppConfig } from "@mlc-ai/web-llm";
 import { prefetchViaPeers } from "./model_share.js";
@@ -68,7 +69,8 @@ async function sharePrefetch(cfg) {
 console.log("Worker started.");
 
 async function handleMessage(event) {
-  const { type, data } = event.data;
+  // `req` travels beside `data` (webllm_bridge.js), never inside it.
+  const { type, data, req = null } = event.data;
   if (type === "share_data") {
     // Resolved out of band: the init handler is awaiting this very reply, so it
     // must not wait behind the serialized pump.
@@ -133,6 +135,12 @@ async function handleMessage(event) {
       } catch (e) {
         console.warn("Grammar warm-up failed; the first request will compile instead.", e);
       }
+      // The documents chat's choice grammar is the worker's second (and last) one.
+      try {
+        await warmDocsGrammar(engine);
+      } catch (e) {
+        console.warn("Docs grammar warm-up failed; the first docs question will compile instead.", e);
+      }
       // Shards the HF tree vouches for: main thread re-verifies and offers them via Helia.
       if (cfg.shareModel && modelShards.length) self.postMessage({ type: "share_provide", data: { shards: modelShards } });
       self.postMessage({ type: "ready", data: { engine: engine.name, model: loaded, plan, deviceMemoryGB: deviceMemoryGB ?? null } });
@@ -144,11 +152,14 @@ async function handleMessage(event) {
     } else if (type === "generate") {
       if (!engine) throw new Error("Generator not initialized");
       const { messages, options = {} } = data;
-      activeReq = data.req ?? null;
+      activeReq = req;
 
       let request;
       let context = null;
-      if (options.ui === "json") {
+      if (options.grammar) {
+        // A named grammar (docs_choice): messages are built by the caller.
+        ({ request, context } = prepareGrammarRequest(engine, messages, options, { contextBudget: plan?.budget, trim: trimToBudget }));
+      } else if (options.ui === "json") {
         // Prompt + constraint come from the harness; messages are user/assistant only.
         ({ request, context } = prepareUiRequest(engine, messages, {
           contextBudget: plan?.budget,
@@ -175,19 +186,19 @@ async function handleMessage(event) {
       let tokenCount = 0;
       const res = await engine.chat(request, (token) => {
         tokenCount += 1;
-        self.postMessage({ type: "token", req: data.req ?? null, data: token });
+        self.postMessage({ type: "token", req, data: token });
       });
       // elapsedMs and tokens let the runtime derive a tokens/second figure.
       self.postMessage({
         type: "finished",
-        req: data.req ?? null,
+        req,
         data: { elapsedMs: res.elapsedMs, tokens: res.tokens ?? tokenCount, context },
       });
       activeReq = null;
     } else if (type === "interrupt") {
       // Ends the running generation, which then reports "finished" normally.
       // A stale interrupt for a previous request must not kill the new one.
-      if (data.req == null || data.req === activeReq) engine?.interrupt();
+      if (req == null || req === activeReq) engine?.interrupt();
     } else if (type === "unload") {
       if (engine) await engine.unload();
       engine = null;
@@ -208,7 +219,7 @@ async function handleMessage(event) {
     } else {
       errorMsg = `${typeof error}: ${String(error)}`;
     }
-    self.postMessage({ type: "error", req: data?.req ?? null, data: errorMsg });
+    self.postMessage({ type: "error", req: event.data?.req ?? null, data: errorMsg });
   }
 }
 
