@@ -16,7 +16,7 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
  *  - one recalculation may read at most `maxReads` cells in total and run for at most `maxMs`.
  * Past a limit the remaining formulas keep their cached values and are reported as stale.
  */
-export const RECALC_BUDGET = { maxRangeCells: 4_000_000, maxReads: 40_000_000, maxMs: 8000 };
+export const RECALC_BUDGET = { maxRangeCells: 1_000_000, maxReads: 20_000_000, maxMs: 8000 };
 const BUDGET_REASON = "recalculation budget exceeded (range or workbook too large); cached value kept";
 const BUDGET = Object.freeze({ budget: true });
 class BudgetError extends Error {}
