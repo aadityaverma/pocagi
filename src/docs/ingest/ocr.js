@@ -4,6 +4,7 @@
 // options object whose defaults point at our own files (see
 // scripts/copy_ocr_assets.mjs, which fills web_demo/ocr/).
 import { LIMITS, MODEL_VERSION, ParseError, contentId } from "../model/types.js";
+import { PDFJS_SAFE_OPTIONS } from "./pdf.js";
 
 // pdf.js 6 needs Promise.withResolvers (Node < 22, older browsers lack it).
 if (typeof Promise.withResolvers !== "function") {
@@ -49,9 +50,53 @@ export async function resolveTesseractOptions(tess = {}) {
   for (const k of ["workerPath", "corePath", "langPath"]) {
     if (o[k] == null) continue;
     if (base && !/^[a-z]+:/i.test(o[k])) o[k] = new URL(o[k], base).href;
-    if (/jsdelivr|unpkg|cdn\./i.test(o[k])) throw new Error(`OCR ${k} must be self-hosted, got ${o[k]}`);
+    assertSelfHosted(k, o[k], base);
   }
   return o;
+}
+
+/**
+ * In a browser every OCR asset must come from our own origin (an allow-list: the old deny-list of CDN names let any
+ * other host through). In Node (tests, scripts) only local paths and file: URLs are accepted.
+ */
+export function assertSelfHosted(key, url, base) {
+  const bad = () => new Error(`OCR ${key} must be self-hosted, got ${url}`);
+  const text = String(url);
+  if (!base) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(text) && !/^file:/i.test(text)) throw bad();
+    return;
+  }
+  let u;
+  try { u = new URL(text, base); } catch { throw bad(); }
+  if (u.origin !== new URL(base).origin) throw bad();
+}
+
+/** [width, height] from a PNG or JPEG header without decoding it, or null when unreadable. */
+export function imageSize(b) {
+  if (b[0] === 0x89 && b[1] === 0x50 && b.length >= 24) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    return [dv.getUint32(16), dv.getUint32(20)];
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m === 0xff) { i++; continue; }
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [(b[i + 7] << 8) | b[i + 8], (b[i + 5] << 8) | b[i + 6]];
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+      i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+    }
+  }
+  return null;
+}
+
+function assertImageSize(bytes) {
+  const size = imageSize(bytes);
+  if (!size || !size[0] || !size[1]) throw new ParseError("This image could not be read.", "unsupported");
+  if (size[0] * size[1] > LIMITS.maxImagePixels) {
+    throw new ParseError(`This image is ${size[0]} x ${size[1]} pixels, over the ${LIMITS.maxImagePixels / 1e6} million pixel limit.`, "too_large");
+  }
 }
 
 function abortError() {
@@ -137,6 +182,7 @@ export async function ocrImage(bytes, name, { onProgress, signal, tess } = {}) {
   bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (bytes.length > LIMITS.maxFileBytes) throw new ParseError("File is larger than 20 MB.", "too_large");
   if (!sniffImage(bytes)) throw new ParseError("Only PNG and JPEG images can be read.", "unsupported");
+  assertImageSize(bytes);
   const issues = [];
   let blocks = [];
   onProgress?.({ page: 1, pages: 1, fraction: 0 });
@@ -233,6 +279,7 @@ export async function extractSingleImage(pdfjs, page) {
     });
   }
   if (!img?.data || !img.width || !img.height) return null;
+  if (img.width * img.height > LIMITS.maxImagePixels) return null; // render it at a capped size instead
   const channels = img.data.length / (img.width * img.height);
   if (![1, 3, 4].includes(channels)) return null;
   return encodeBmp(img.data, img.width, img.height, channels);
@@ -276,7 +323,7 @@ export async function ocrPdfPages(pdfBytes, pages, { onProgress, signal, tess, r
   }
   if (!todo.length) return [];
   pdfjs ||= await getPdfjs();
-  const task = pdfjs.getDocument({ data: new Uint8Array(pdfBytes), isEvalSupported: false, useSystemFonts: false, verbosity: 0 });
+  const task = pdfjs.getDocument({ data: new Uint8Array(pdfBytes), ...PDFJS_SAFE_OPTIONS });
   const doc = await task.promise;
   const blocks = [];
   try {

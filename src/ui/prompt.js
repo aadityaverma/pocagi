@@ -132,10 +132,13 @@ const MAX_CELL = 60;
 
 /** Neutralise anything that could pass for a fence, and collapse control characters. */
 export function fence(text) {
-  return String(text ?? "")
-    .replace(/<<<|>>>/g, (m) => m.split("").join(" "))
-    .replace(/DOCUMENT\s*(?=[<>])/gi, "DOC ")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ");
+  return (
+    String(text ?? "")
+      // Invisible characters first: stripping them AFTER the marker rewrite would let `<<\u200b<DOCUMENT` become `<<<DOCUMENT`.
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, " ")
+      .replace(/<<<|>>>/g, (m) => m.split("").join(" "))
+      .replace(/DOCUMENT\s*(?=[<>])/gi, "DOC ")
+  );
 }
 
 const clip = (s, n) => {

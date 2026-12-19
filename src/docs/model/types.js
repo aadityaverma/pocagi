@@ -104,8 +104,16 @@ export const LIMITS = Object.freeze({
   maxOcrPages: 50,
   /** Zip containers (xlsx, docx): uncompressed size may be at most this many times the file... */
   maxZipRatio: 10,
-  /** ...and never more than this in total. */
-  maxZipBytes: 200 * 1024 * 1024,
+  /** ...and never more than this in total (security review: 200 MB of XML could cost ~700 MB of cell objects). */
+  maxZipBytes: 100 * 1024 * 1024,
+  /** Entries in a zip container; real xlsx/docx files have a few dozen. */
+  maxZipEntries: 5_000,
+  /** Decoded pixels of an image given to OCR (a 600 dpi A4 scan is ~35 million). */
+  maxImagePixels: 50_000_000,
+  /** Characters of text in one parsed PDF or Word file. */
+  maxTextChars: 20_000_000,
+  /** One file's parse step (parsers are async; a synchronous loop cannot be interrupted, see the review). */
+  parseTimeoutMs: 120_000,
 });
 
 /** Thrown by a parser when a file breaks a limit or can't be read; `message` is shown to the user. */

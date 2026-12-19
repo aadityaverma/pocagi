@@ -179,6 +179,8 @@ export async function parseDocx(bytes, name) {
     throw new ParseError("This Word file could not be read: " + (e && e.message ? e.message : e), "unsupported");
   }
   const blocks = htmlToBlocks(result.value);
+  let chars = 0;
+  for (const b of blocks) if ((chars += b.text.length) > LIMITS.maxTextChars) throw new ParseError("This document holds far more text than expected, so it was not read.", "too_large");
   const issues = [];
   if (images) issues.push({ level: "info", message: `${images} image${images === 1 ? "" : "s"} skipped (text in images is not read).` });
   const warned = new Set();

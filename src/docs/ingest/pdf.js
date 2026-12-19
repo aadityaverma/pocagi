@@ -11,6 +11,23 @@ if (typeof Promise.withResolvers !== "function") {
   };
 }
 
+/**
+ * getDocument options that make pdf.js inert on hostile files (CVE-2024-4367 class and friends). They are spread
+ * LAST, so nothing a caller passes can turn them off. No cMapUrl, standardFontDataUrl or wasmUrl is set: pdf.js
+ * then loads nothing from the network, and fonts it cannot embed fall back to its built-in glyph handling.
+ */
+export const PDFJS_SAFE_OPTIONS = Object.freeze({
+  isEvalSupported: false,
+  enableXfa: false,
+  disableFontFace: true,
+  useSystemFonts: false,
+  disableRange: true,
+  disableStream: true,
+  disableAutoFetch: true,
+  maxImageSize: LIMITS.maxImagePixels,
+  verbosity: 0,
+});
+
 let pdfjsPromise;
 /** Swap the pdf.js module (e.g. the browser build) before first use. */
 export function setPdfjs(lib) { pdfjsPromise = Promise.resolve(lib); }
@@ -193,13 +210,7 @@ export async function parsePdf(bytes, name, opts = {}) {
   const task = pdfjs.getDocument({
     ...(opts.pdfjsOptions || {}),
     data: new Uint8Array(u8), // pdf.js takes ownership of the buffer it is given
-    isEvalSupported: false,
-    disableFontFace: true,
-    useSystemFonts: false,
-    disableRange: true,
-    disableStream: true,
-    disableAutoFetch: true,
-    verbosity: 0,
+    ...PDFJS_SAFE_OPTIONS,
   });
   let pdf;
   try {
@@ -216,6 +227,7 @@ export async function parsePdf(bytes, name, opts = {}) {
       throw new ParseError(`This PDF has ${pages} pages; the limit is ${LIMITS.maxPdfPages}.`, "too_large");
     }
     const pageResults = [];
+    let textChars = 0;
     const sizeWeights = new Map();
     const pagesWithoutText = [];
     const issues = [];
@@ -232,6 +244,9 @@ export async function parsePdf(bytes, name, opts = {}) {
         items.push({ str: it.str, x0: t[4], x1: t[4] + (it.width || 0), y: t[5], size });
         const len = it.str.trim().length;
         chars += len;
+        if ((textChars += it.str.length) > LIMITS.maxTextChars) {
+          throw new ParseError("This PDF holds far more text than expected, so it was not read.", "too_large");
+        }
         if (len && size) { const k = Math.round(size * 10) / 10; sizeWeights.set(k, (sizeWeights.get(k) || 0) + len); }
       }
       page.cleanup?.();

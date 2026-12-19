@@ -203,7 +203,7 @@ export async function parseWorkbook(input, name) {
   const budget = { cells: 0 };
   const stem = (name || "Sheet1").replace(/^.*[\\/]/, "").replace(/\.[^.]*$/, "") || "Sheet1";
   const sheets = wb.SheetNames.map((sn, i) => {
-    const ws = wb.Sheets[sn];
+    const ws = wb.Sheets[sn] || {}; // a sheet part that is missing or unreadable is an empty sheet
     const hidden = (wb.Workbook?.Sheets?.[i]?.Hidden || 0) !== 0;
     return convertSheet(ws, kind === "csv" ? stem : sn, hidden, issues, budget, kind === "csv");
   });

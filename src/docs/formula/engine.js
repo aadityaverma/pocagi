@@ -9,6 +9,20 @@ export const CYCLE = Object.freeze({ error: "#CYCLE!", cycle: true });
 const isErr = (v) => v instanceof FormulaError || v === CYCLE;
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
+/**
+ * CPU guard (security review lane M). A hostile or merely huge workbook must not be able to pin the worker:
+ *  - one range may cover at most `maxRangeCells` cells (a sparse sheet with cells at A1 and ZZ50000 has a
+ *    70-million-cell bounding box);
+ *  - one recalculation may read at most `maxReads` cells in total and run for at most `maxMs`.
+ * Past a limit the remaining formulas keep their cached values and are reported as stale.
+ */
+export const RECALC_BUDGET = { maxRangeCells: 1_000_000, maxReads: 20_000_000, maxMs: 8000 };
+const BUDGET_REASON = "recalculation budget exceeded (range or workbook too large); cached value kept";
+const BUDGET = Object.freeze({ budget: true });
+class BudgetError extends Error {}
+const newBudget = (over = {}) => ({ ...RECALC_BUDGET, ...over, reads: 0, t0: now(), exceeded: false, stop: false });
+const overTime = (b) => b.stop || (now() - b.t0 > b.maxMs && (b.stop = b.exceeded = true));
+
 /** Engine value -> contract-like `{t, v}` (errors as text, empty as null). */
 export function publicValue(v) {
   if (v === null || v === undefined) return { t: "empty", v: null };
@@ -20,7 +34,7 @@ export function publicValue(v) {
 
 // ---- evaluation -------------------------------------------------------------
 
-function makeParser(graph, vals, bounds) {
+function makeParser(graph, vals, bounds, budget) {
   const { functions } = functionTable();
   const cell = (sheet, row, col) => {
     const v = vals.get(cellKey(sheet, row, col));
@@ -34,6 +48,15 @@ function makeParser(graph, vals, bounds) {
       if (!b) return [[FormulaError.REF]];
       const r2 = Math.min(ref.to.row, b.maxRow);
       const c2 = Math.min(ref.to.col, b.maxCol);
+      const area = Math.max(0, r2 - ref.from.row + 1) * Math.max(0, c2 - ref.from.col + 1);
+      if (area > budget.maxRangeCells) {
+        budget.hit = budget.exceeded = true; // this formula keeps its cached value; the others still run
+        throw new BudgetError("range too large");
+      }
+      if ((budget.reads += area) > budget.maxReads) {
+        budget.hit = budget.exceeded = budget.stop = true;
+        throw new BudgetError("too many cells read");
+      }
       const out = [];
       for (let r = ref.from.row; r <= r2; r++) {
         const row = [];
@@ -50,22 +73,25 @@ function makeParser(graph, vals, bounds) {
 }
 
 /** Evaluate one formula cell. Returns an engine value. */
-function evaluate(parser, fc) {
+function evaluate(parser, fc, budget) {
+  budget.hit = false;
   try {
     let r = parser.parse(fc.f, { sheet: fc.sheet, row: fc.row, col: fc.col });
+    if (budget.hit) return BUDGET; // the parser may swallow our BudgetError and return #VALUE!
     if (Array.isArray(r)) r = r[0]?.[0];
     if (r === undefined) return null;
     if (typeof r === "number" && !Number.isFinite(r)) return FormulaError.NUM;
     if (r !== null && typeof r === "object" && !isErr(r)) return FormulaError.VALUE;
     return r;
   } catch (e) {
+    if (budget.hit || e instanceof BudgetError) return BUDGET;
     if (e instanceof FormulaError) return e;
     return FormulaError.VALUE;
   }
 }
 
 /** Evaluate `order` into `vals`. Unsupported/volatile cells keep their cached value. Returns {recomputed, kept}. */
-function run(graph, vals, order, parser) {
+function run(graph, vals, order, parser, budget) {
   let recomputed = 0;
   const kept = [];
   for (const k of order) {
@@ -74,7 +100,10 @@ function run(graph, vals, order, parser) {
       kept.push(fc);
       continue;
     }
-    vals.set(k, evaluate(parser, fc));
+    if (overTime(budget)) { kept.push({ key: k, reason: BUDGET_REASON }); continue; }
+    const r = evaluate(parser, fc, budget);
+    if (r === BUDGET) { kept.push({ key: k, reason: BUDGET_REASON }); continue; }
+    vals.set(k, r);
     recomputed++;
   }
   return { recomputed, kept };
@@ -85,11 +114,12 @@ function run(graph, vals, order, parser) {
  * Cells that use unsupported/volatile functions keep their cached value; cells in a cycle become "#CYCLE!".
  * @returns {{values: Object<string,{t:string,v:any}>, recomputed: number, stale: {cell:string, reason:string}[], cycles: string[], ms: number}}
  */
-export function recalc(graph) {
+export function recalc(graph, opts = {}) {
   const t0 = now();
+  const budget = newBudget(opts.budget);
   const vals = new Map(graph.vals);
   for (const k of graph.cycleCells) vals.set(k, CYCLE);
-  const { recomputed, kept } = run(graph, vals, graph.order, makeParser(graph, vals, graph.bounds));
+  const { recomputed, kept } = run(graph, vals, graph.order, makeParser(graph, vals, graph.bounds, budget), budget);
   const values = {};
   for (const k of graph.formulas.keys()) values[k] = publicValue(vals.get(k));
   const out = {
@@ -99,6 +129,7 @@ export function recalc(graph) {
     cycles: [...graph.cycleCells],
     ms: now() - t0,
   };
+  if (budget.exceeded) out.budgetExceeded = true;
   Object.defineProperty(out, "_vals", { value: vals }); // internal, not enumerable
   return out;
 }
@@ -157,6 +188,7 @@ export function matchReport(graph) {
     mismatches,
     unsupportedCells: unsupported,
     volatileCells: volatile,
+    budgetExceeded: !!res.budgetExceeded,
     ms: now() - t0,
   };
 }
@@ -171,6 +203,7 @@ export function matchReport(graph) {
  */
 export function whatIf(graph, opts = {}) {
   const t0 = now();
+  const budget = newBudget(opts.budget);
   const { set = {}, watch = [], top = 10 } = opts;
   const rejected = [];
   const edits = new Map();
@@ -216,7 +249,7 @@ export function whatIf(graph, opts = {}) {
   const order = [];
   for (const k of acyclic) (graph.cycleCells.has(k) ? cyclic : order).push(k);
   for (const k of cyclic) vals.set(k, CYCLE);
-  const parser = makeParser(graph, vals, bounds);
+  const parser = makeParser(graph, vals, bounds, budget);
   const staleSet = new Set();
   const cannot = [];
   let recomputed = 0;
@@ -228,13 +261,24 @@ export function whatIf(graph, opts = {}) {
       cannot.push({ cell: k, kind: fc.status, reason: fc.reason });
       continue;
     }
+    if (overTime(budget)) {
+      staleSet.add(k);
+      cannot.push({ cell: k, kind: "budget", reason: BUDGET_REASON });
+      continue;
+    }
     let src = null;
     for (const p of fc.precedents) if (staleSet.has(p)) { src = p; break; }
     if (src) {
       staleSet.add(k);
       cannot.push({ cell: k, kind: "stale-input", reason: `recalculated from a stale value of ${src}` });
     }
-    vals.set(k, evaluate(parser, fc));
+    const ev = evaluate(parser, fc, budget);
+    if (ev === BUDGET) {
+      staleSet.add(k);
+      cannot.push({ cell: k, kind: "budget", reason: BUDGET_REASON });
+      continue;
+    }
+    vals.set(k, ev);
     recomputed++;
   }
   if (edits.size) {
