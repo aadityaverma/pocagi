@@ -181,12 +181,14 @@ test("d2 voting with 4 peers: three voters reach the real quorum of 3", async ({
 test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B over the WebRTC mesh, with Hugging Face's weights blocked for B", async ({ browser }, testInfo) => {
   test.skip(!process.env.E2E_MODEL, "set E2E_MODEL=1 (WebGPU, ~376 MB download from Hugging Face for tab A)");
   test.setTimeout(1_200_000);
+  // the model channel rides on direct WebRTC links, so use a signalling backend (the hub only relays), as transports.spec does
+  const MESH = { share_model: "1", signal: "nostr", hub: "ws://127.0.0.1:1/swarm", plan_first: "0" };
   const weights = /^https:\/\/([^/]*\.)?(huggingface\.co|hf\.co)\/[^?]*params_shard_\d+\.bin/;
   // both tabs join the swarm mesh with model sharing on (pre-negotiated data channel "model" per link)
-  const a = track(await SwarmPeer.open(browser, "p1", { share_model: "1" }));
+  const a = track(await SwarmPeer.open(browser, "p1", MESH, { chatFirst: true }));
   const gpu = await a.page.evaluate(async () => !!(navigator.gpu && (await navigator.gpu.requestAdapter())));
   test.skip(!gpu, "no WebGPU adapter in this browser");
-  const b = track(await SwarmPeer.open(browser, "p2", { share_model: "1" }, { route: (c) => c.route(weights, (r) => r.abort()) }));
+  const b = track(await SwarmPeer.open(browser, "p2", MESH, { chatFirst: true, route: (c) => c.route(weights, (r) => r.abort()) }));
   await a.waitSnap((s) => s.peers.length >= 1, 60_000, "A sees B");
   await b.waitSnap((s) => s.peers.length >= 1, 60_000, "B sees A");
   const toChat = (p) => p.click(495, 13); // the "LLM Chat" tab; the swarm session keeps running

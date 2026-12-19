@@ -357,7 +357,9 @@ test("10 two tabs over the swarm: A asks about B's shared workbook and gets a pe
   await a.shot(testInfo, "A-toggles");
   await a.ask("what's the West region's revenue", { fresh: false });
   const st = await a.savedState(/1,119,926/, 90_000);
-  expect(st).toContain("From a peer's shared files");
+  console.log(`[peer docs] A transcript: ${(/raw:"((?:[^"\\]|\\.)*)"/.exec(st) || [])[1]}`);
+  expect(st).toMatch(/From a peer\\?'s shared files/);
+  expect(st).toContain("Summary!B13");
   let log = JSON.parse(await b.page.evaluate(() => pocagiDocs.peerLog()));
   console.log(`[peer docs] B log: ${JSON.stringify(log.map((e) => [e.q, e.outcome]))}`);
   expect(log.some((e) => /West/i.test(e.q) && /answer/i.test(e.outcome)), "B logged the answered request").toBe(true);
@@ -373,7 +375,7 @@ test("10 two tabs over the swarm: A asks about B's shared workbook and gets a pe
   const rowEntry = log.find((e) => /order 12/i.test(e.q));
   console.log(`[peer docs] row question: ${JSON.stringify(rowEntry)}`);
   expect(rowEntry, "B saw the row question").toBeTruthy();
-  expect(rowEntry.outcome, "and declined it").not.toMatch(/^answered/i);
+  expect(rowEntry.outcome, "and declined it").toMatch(/^refused/);
   await sleep(2000);
   await a.shot(testInfo, "A-row-question");
 });
