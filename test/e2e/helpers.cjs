@@ -33,6 +33,7 @@ const POS = {
   newChat: [575, 115],
   composer: [400, 216],
   askSwarm: [15, 250], // checkbox, empty transcript
+  askDocs: [269, 250], // "use peers' documents" (after "Ask the swarm" is ticked; calibrated by screenshot)
 };
 
 const INIT = () => {
@@ -181,14 +182,17 @@ class SwarmPeer {
     this.params = params;
     this.console = [];
   }
-  static async open(browser, name, params = {}, { action = "connect", route } = {}) {
+  static async open(browser, name, params = {}, { action = "connect", route, chatFirst = false } = {}) {
     const context = await browser.newContext({ viewport: VIEWPORT });
     if (route) await route(context);
     const page = await context.newPage();
     const peer = new SwarmPeer(name, page, params);
     peer.context = context;
     page.on("console", (m) => peer.console.push(m.text()));
-    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${swarmQuery({ ...params, action })}`);
+    // chatFirst: no `anchor=` (that pins the Swarm tab); open the chat, visit Swarm once so the session connects.
+    const q = swarmQuery({ ...params, action });
+    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${chatFirst ? q.replace("anchor=swarm&", "") : q}`);
+    if (chatFirst) { await sleep(4000); await peer.click(572, 13); }
     await peer.waitSnap((s) => s.has_agent, 60_000);
     peer.id = await page.evaluate(() => sessionStorage.getItem("pocagi.swarm.peer_id"));
     return peer;
