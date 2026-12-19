@@ -1,7 +1,7 @@
 // The resolver: code builds the candidate queries, the model (if needed) only chooses.
 // Rules route the question, match its words to tables, columns, values, labels and names, and score each candidate.
 import { getIndex, cellAt } from "./indexer.js";
-import { analyze, SUPER_MAX, SUPER_MIN } from "./analyze.js";
+import { analyze, SUPER_MAX, SUPER_MIN, AT_NUMBER } from "./analyze.js";
 import { tokenize, stem, canon, STOP, CONTROL, termSim, bestSim, coverage, wordNumber, parseLooseNumber } from "./text.js";
 import { datePhrase, serialToISO, MONTHS, monthNumber } from "./dates.js";
 import { whatIfCandidates } from "./whatif.js";
@@ -420,6 +420,27 @@ function columnExplainCandidates(A, idx) {
 
 // ---------------------------------------------------------------- resolve
 
+/** Every word that appears in a workbook (cell text, sheet, table and column names, defined names), stemmed. Built once per index. */
+function vocabOf(idx) {
+  if (idx._vocab) return idx._vocab;
+  const v = new Set();
+  const add = (text) => { for (const t of tokenize(String(text))) v.add(stem(t)); };
+  for (const s of idx.file.workbook?.sheets ?? []) {
+    add(s.name);
+    for (const c of s.cells) if (c.t === "string" && c.v) add(c.v);
+  }
+  for (const n of idx.names) add(n.name);
+  return (idx._vocab = v);
+}
+
+/** Proper nouns in the question that no workbook mentions anywhere ("the Paris region" when there is no Paris). */
+function unknownEntities(A, idxs) {
+  return A.proper.filter((w) => {
+    const t = stem(tokenize(w)[0] ?? "");
+    return t && !idxs.some((idx) => vocabOf(idx).has(t));
+  });
+}
+
 function schemaHint(idxs) {
   const parts = [];
   for (const idx of idxs) for (const t of idx.tables.slice(0, 6)) parts.push(`${idx.name} / ${t.id} (${t.columns.slice(0, 5).map((c) => c.name).join(", ")})`);
@@ -448,7 +469,7 @@ export function resolve(files, q) {
     for (const idx of idxs) wi.push(...whatIfCandidates(A, idx));
     wi.sort((a, b) => b.score - a.score);
   }
-  const wiStrong = wi.length && wi[0].score >= 0.5 && /\b(what if|suppose|supposing|assuming|assume|let'?s say|say|if|instead)\b|\bwith an?\b|\bwith the\b/.test(A.low);
+  const wiStrong = wi.length && wi[0].score >= 0.5 && (/\b(what if|suppose|supposing|assuming|assume|let'?s say|say|if|instead)\b|\bwith an?\b|\bwith the\b/.test(A.low) || AT_NUMBER.test(A.low));
 
   let explainC = [], cellC = [], tableC = [];
   if (!wiStrong) {
@@ -469,6 +490,18 @@ export function resolve(files, q) {
     for (const c of cellC) if (structural && c.kind === "cell" && !/\btotal\b/.test(c.why)) c.score = r2(c.score - 0.05);
     list = [...tableC, ...cellC].sort((a, b) => b.score - a.score);
     route = list[0]?.query.kind === "table" ? "data" : "cell";
+  }
+
+  // a name the question relies on that no spreadsheet contains: say so instead of answering about something else
+  const unknown = wiStrong ? [] : unknownEntities(A, idxs);
+  if (unknown.length) {
+    if (hasDocs) return { route: "doc", candidates: [searchCand(0.7, `"${unknown[0]}" is not in the spreadsheets; search the documents`)], decided: true };
+    return {
+      route: A.explain ? "cell" : "data",
+      candidates: [],
+      decided: false,
+      ask: `I couldn't find "${unknown[0]}" in your spreadsheets, so I can't answer that. Which sheet, column or label do you mean? Available: ${schemaHint(idxs)}`,
+    };
   }
 
   // documents: a doc-style question that no table or label explains well goes to search

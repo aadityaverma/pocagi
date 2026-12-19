@@ -14,13 +14,17 @@ const outTerms = (text) => condTerms(text).filter((c, i, a) => a.indexOf(c) === 
 
 /** @returns {{cond:string, out:string}|null} */
 export function splitClauses(text) {
-  const re = /\b(what if|suppose|supposing|assuming|assume|let'?s say|say|if|with)\b/gi;
+  const re = /\b(what if|suppose|supposing|assuming|assume|let'?s say|say|if|with|at)\b/gi;
   for (const m of text.matchAll(re)) {
     const before = text.slice(0, m.index);
     const after = text.slice(m.index + m[0].length);
-    const cut = /[,;.?!]/.exec(after);
+    // a clause ends at , ; ? ! or a full stop, but not at a decimal point ("9.5%")
+    const punct = /[,;?!]|\.(?!\d)/.exec(after);
+    // no comma between the change and the question ("if I choose a 10 year tenure what is the EMI"): the question word starts the output
+    const qword = /\s(?=(?:what|what's|whats|how|which|when|will|would)\b)/i.exec(after);
+    const cut = punct && (!qword || punct.index <= qword.index) ? { index: punct.index, len: 1 } : qword && qword.index > 0 ? { index: qword.index, len: 0 } : null;
     const cond = (cut ? after.slice(0, cut.index) : after).trim();
-    const rest = cut ? after.slice(cut.index + 1).trim() : "";
+    const rest = cut ? after.slice(cut.index + cut.len).trim() : "";
     if (!numbersIn(cond).length && !REL.test(cond)) continue;
     const beforeWords = tokenize(before).filter((w) => !STOP.has(w) && !FLUFF.has(w));
     const out = beforeWords.length >= 1 && !/[.?!]\s*$/.test(before.trim()) ? `${before} ${rest}` : rest;
@@ -74,6 +78,9 @@ function inputCandidates(idx, cond, num) {
     if (unit && lt.some((t) => t === canon(unit))) b += 0.3;
     if (unit === "year" && !lt.includes("year")) b -= 0.1;
     if ((unit === "year" || unit === "month") && lt.includes("tenure")) b += 0.1;
+    // "9.5% interest" does not replace an amount in the thousands: a percentage may only stand in for a rate-like cell,
+    // unless the phrase is a relative change ("raise the loan amount by 10%")
+    if (pct && !isPercentCell(cell) && typeof cell.v === "number" && Math.abs(cell.v) > 100 && !/\b(by|increase[ds]?|decrease[ds]?|raise[ds]?|reduce[ds]?|cut|drops?|dropped|lower(?:ed)?|higher)\b/i.test(cond)) b -= 0.3;
     if (pct && (isPercentCell(cell) || lt.includes("percent") || lt.some((t) => /rate|factor|commission|markup|fee|contingency|buffer/.test(t)))) b += 0.15;
     return b;
   };
@@ -148,6 +155,8 @@ export function whatIfCandidates(A, idx) {
   if (!inputs.length) return [];
   const out = [];
   const top = inputs.slice(0, 2);
+  // "if commission were 8%, what would it be": the question names nothing to watch, so the input alone has to fit
+  const pronounOut = outTerms(sp.out).length === 0;
   for (const inp of top) {
     const cur = idx.graph?.vals.get(inp.ref) ?? inp.cell.v;
     const nv = newValue(sp.cond, num, inp.cell, cur);
@@ -157,7 +166,7 @@ export function whatIfCandidates(A, idx) {
     for (const o of list) {
       const inScore = Math.min(1, inp.score);
       const outScore = o ? Math.min(1, o.score) : 0;
-      const s = 0.1 + 0.45 * inScore + 0.4 * outScore + (num || REL.test(sp.cond) ? 0.05 : 0);
+      const s = 0.1 + 0.45 * inScore + 0.4 * outScore + (num || REL.test(sp.cond) ? 0.05 : 0) + (!o && pronounOut ? 0.12 : 0);
       const val1 = (ref) => idx.graph?.vals.get(ref);
       const sameOut = outs[1] && o === outs[0] && val1(outs[1].ref) === val1(outs[0].ref); // an alias of the same number
       const ambiguous = (inputs[1] && inputs[1].score > inputs[0].score - 0.15 && inp === inputs[0]) || (outs[1] && outs[1].score > outs[0].score - 0.1 && o === outs[0] && !sameOut);
