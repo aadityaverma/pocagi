@@ -94,11 +94,13 @@ function summarize(parsed) {
   const out = {};
   if (parsed.workbook) {
     let tables = 0, formulas = 0;
+    const columns = [];
     for (const s of parsed.workbook.sheets) {
       tables += s.tables.length;
+      for (const t of s.tables) for (const c of t.columns || []) if (c.name && !columns.includes(c.name) && columns.length < 100) columns.push(c.name);
       for (const c of s.cells) if (c.f) formulas++;
     }
-    out.workbook = { sheets: parsed.workbook.sheets.length, tables, formulas, matchRate: null };
+    out.workbook = { sheets: parsed.workbook.sheets.length, tables, formulas, matchRate: null, columns };
   }
   if (parsed.doc) {
     const ocrPages = new Set(parsed.doc.blocks.filter((b) => b.prov.source === "ocr").map((b) => b.prov.page ?? 1));

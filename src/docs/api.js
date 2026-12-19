@@ -55,7 +55,8 @@ export const API_VERSION = 1;
  * @property {{info:number, warning:number, error:number}} issues
  * @property {import("./model/types.js").ParseIssue[]} [issueList] first 20, for the panel
  * @property {{enabled:boolean, shareAnswers:boolean, shareName:boolean, allowRows:boolean, allowWhatIf:boolean, columns:string[]}} flags
- * @property {{sheets:number, tables:number, formulas:number, matchRate:number|null}} [workbook]
+ * @property {{sheets:number, tables:number, formulas:number, matchRate:number|null, columns:string[]}} [workbook]
+ *   columns: distinct column names across the tables (at most 100), for the peer column allowlist picker
  *   matchRate: formula engine's agreement with Excel's cached values (0..1), null if no formulas
  * @property {{pages?:number, blocks:number, ocrPages?:number}} [document]
  * @property {boolean} semantic       true once embeddings are ready (search is BM25-only before)
