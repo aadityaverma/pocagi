@@ -1,0 +1,23 @@
+// Helia's URL parameters, kept free of browser-only imports so Node tests can load it.
+
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost|.+\.test)$/;
+
+// The pocagi relay that also carries Helia's gossipsub topics: the same
+// `/dns4/<page host>/tcp/8443/wss` the libp2p transport dials (fallback.rs
+// `relay_addr`). Local hosts get none (tests pass `helia_boot`).
+export function defaultBoot(hostname) {
+  if (!hostname || LOCAL_HOST.test(hostname) || /^[\d.]+$/.test(hostname)) return [];
+  return [`/dns4/${hostname}/tcp/8443/wss`];
+}
+
+export function params(g = globalThis) {
+  const q = new URLSearchParams(g.location?.search ?? "");
+  const given = q.get("helia_boot");
+  return {
+    // `helia_boot=` (empty) turns the default off; a value replaces it.
+    boot: given != null
+      ? given.split(",").map((s) => s.trim()).filter(Boolean)
+      : defaultBoot(g.location?.hostname),
+    only: q.get("helia_only") === "1",
+  };
+}
