@@ -240,8 +240,8 @@ export function runTableQuery(tbl, q) {
   }
   if (!groupBy.length && !groups.size) groups.set("[]", { keyVals: [], rows: [] });
 
-  const evalAgg = (spec, rows) => {
-    if (spec.fn === "count" && !spec.cols) return rows.length;
+  // the values an aggregate looks at: non-empty cells, and for numeric aggregates only cells that read as numbers
+  const collect = (spec, rows) => {
     const vals = [];
     for (const row of rows) for (const ci of spec.cols) {
       const x = row.v[ci];
@@ -253,6 +253,11 @@ export function runTableQuery(tbl, q) {
         if (n !== null) vals.push(n);
       } else { const n = numOf(x, stat); if (n !== null) vals.push(n); }
     }
+    return vals;
+  };
+  const evalAgg = (spec, rows) => {
+    if (spec.fn === "count" && !spec.cols) return rows.length;
+    const vals = collect(spec, rows);
     switch (spec.fn) {
       case "count": return vals.length;
       case "count_distinct": return new Set(vals).size;
@@ -268,6 +273,8 @@ export function runTableQuery(tbl, q) {
       default: throw new Error(`unknown aggregate "${spec.fn}"`);
     }
   };
+  /** How many values stand behind each aggregate of a group (what a privacy policy must count). */
+  const validCounts = (rows) => specs.map((s) => (s.fn === "count" && !s.cols ? rows.length : collect(s, rows).length));
 
   columns = [
     ...groupBy.map((g) => ({ name: g.name, type: g.type, ...(g.unit ? { unit: g.unit } : {}) })),
@@ -302,7 +309,9 @@ export function runTableQuery(tbl, q) {
   if (totalRows > limit) notes.push(`Showing ${limit} of ${totalRows} groups.`);
   if (stat.textNumbers) notes.push(`${stat.textNumbers} cells stored as text were read as numbers.`);
   if (stat.nonNumeric) notes.push(`${stat.nonNumeric} non-numeric cells were ignored.`);
-  return { columns, rows: shown.map((t) => t.cells), totalRows, used, notes, stats };
+  // per shown group: the sheet rows behind it and how many values stand behind each aggregate (for privacy policies)
+  const groupMeta = shown.map((t) => ({ rows: t.rows.map((r) => r.r), n: t.rows.length, valid: validCounts(t.rows) }));
+  return { columns, rows: shown.map((t) => t.cells), totalRows, used, notes, stats, groupMeta };
 }
 
 function outVal(v, type) {
