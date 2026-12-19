@@ -248,7 +248,8 @@ test("workbook: summary counts, cards searchable, preview grid capped at 200x30"
   const id = await core.add("big.xlsx", fx("excel-a/sales.xlsx"));
   await core.idle();
   const f = await one(core, id);
-  assert.deepEqual(f.workbook, { sheets: 2, tables: 1, formulas: 1, matchRate: 0.99 });
+  assert.deepEqual({ ...f.workbook, columns: undefined }, { sheets: 2, tables: 1, formulas: 1, matchRate: 0.99, columns: undefined });
+  assert.ok(Array.isArray(f.workbook.columns) && f.workbook.columns.length > 0);
   const s = await core.search({ q: "revenue per quarter" });
   assert.equal(s.cards[0].table, "Data!A1:AN300");
   assert.equal(s.cards[0].name, "big.xlsx");
