@@ -14,7 +14,7 @@
 //     ~/egui-wt/heavy-locked.sh bash test/e2e/run.sh test/e2e/docs.spec.cjs
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const { DocsPage, fx, sleep, POS } = require("./helpers.cjs");
+const { DocsPage, SwarmPeer, fx, sleep, POS } = require("./helpers.cjs");
 
 const QUESTIONS = JSON.parse(fs.readFileSync(fx("docs_questions.json"), "utf8")).questions;
 const q = (id) => QUESTIONS.find((x) => x.id === id);
@@ -333,12 +333,47 @@ test("9 [E2E_MODEL=1] one question with SmolLM2-360M loaded: docs_choice grammar
 
 // ---- two tabs over the swarm: waits for lane K (documents over the swarm) to merge ---------------
 
-test.fixme("10 two tabs: B asks a question about A's shared workbook and gets A's answer (needs lane K's swarm documents)", async () => {
-  // Plan, once swarm documents are merged:
-  //  1. tab A (host "a"): `?test=1&room=<ROOM>&action=connect`, upload sales_ledger.xlsx, tick "Answer peers from this file"
-  //     (flags.shareAnswers; aggregate-only by default), tick "Ask the swarm" so the session joins the room.
-  //  2. tab B (host "b", same room): no files; tick "Ask the swarm" and "use peers' files", ask "what's the West region's revenue".
-  //  3. Expect B's transcript (autosave, helpers.savedState) to hold 1,119,926 with a "from peer <A id>" status, and A's
-  //     swarm snapshot (anchor=swarm, #snap) to list the answered request in its log of answered requests.
-  //  4. Negative: with shareAnswers off on A, B gets no answer ("no peer found anything relevant"), and the raw rows never leave A.
+test("10 two tabs over the swarm: A asks about B's shared workbook and gets a peer-sourced aggregate; rows are declined", async ({ browser }, testInfo) => {
+  test.setTimeout(400_000);
+  const fs_ = require("node:fs");
+  // B (owner): a swarm page (canned test model, so it bids), the workbook added through the bridge, shared for answers.
+  const b = await SwarmPeer.open(browser, "p2", { plan_first: "0", docs_embed: "0" });
+  pages.push(b);
+  const b64 = fs_.readFileSync(fx("pending-excel", "sales_ledger.xlsx")).toString("base64");
+  const id = await b.page.evaluate(async (x) => pocagiDocs.add("sales_ledger.xlsx", Uint8Array.from(atob(x), (c) => c.charCodeAt(0))), b64);
+  const end = Date.now() + 120_000;
+  while (Date.now() < end) {
+    const l = JSON.parse(await b.page.evaluate(() => pocagiDocs.list()));
+    if (l.length && l.every((f) => f.stage === "ready")) break;
+    await sleep(300);
+  }
+  await b.page.evaluate((i) => pocagiDocs.setFlags(i, JSON.stringify({ shareAnswers: true })), id);
+  // A (asker): the chat, "Ask the swarm" + "use peers' documents"; it holds no files itself.
+  const a = await open(browser, { docs_embed: "0" }, { host: "p1" });
+  await a.click(...POS.askSwarm);
+  await b.waitSnap((s) => s.peers.some((p) => p.nickname === "chat"), 60_000, "the chat tab joined");
+  await sleep(3000);
+  await a.click(...POS.askDocs);
+  await a.shot(testInfo, "A-toggles");
+  await a.ask("what's the West region's revenue", { fresh: false });
+  const st = await a.savedState(/1,119,926/, 90_000);
+  expect(st).toContain("From a peer's shared files");
+  let log = JSON.parse(await b.page.evaluate(() => pocagiDocs.peerLog()));
+  console.log(`[peer docs] B log: ${JSON.stringify(log.map((e) => [e.q, e.outcome]))}`);
+  expect(log.some((e) => /West/i.test(e.q) && /answer/i.test(e.outcome)), "B logged the answered request").toBe(true);
+  // negative: a row-level question is declined by default (B never set allowRows)
+  await a.click(...POS.newChat);
+  await a.ask("show me the rows for order 12", { fresh: false });
+  const t0 = Date.now();
+  while (Date.now() - t0 < 60_000) {
+    log = JSON.parse(await b.page.evaluate(() => pocagiDocs.peerLog()));
+    if (log.some((e) => /order 12/i.test(e.q))) break;
+    await sleep(500);
+  }
+  const rowEntry = log.find((e) => /order 12/i.test(e.q));
+  console.log(`[peer docs] row question: ${JSON.stringify(rowEntry)}`);
+  expect(rowEntry, "B saw the row question").toBeTruthy();
+  expect(rowEntry.outcome, "and declined it").not.toMatch(/^answered/i);
+  await sleep(2000);
+  await a.shot(testInfo, "A-row-question");
 });

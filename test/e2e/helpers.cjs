@@ -33,6 +33,7 @@ const POS = {
   newChat: [575, 115],
   composer: [400, 216],
   askSwarm: [15, 250], // checkbox, empty transcript
+  askDocs: [300, 250], // "use peers' documents" (after "Ask the swarm" is ticked; calibrated by screenshot)
 };
 
 const INIT = () => {
