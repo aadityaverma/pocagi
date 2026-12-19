@@ -22,3 +22,4 @@ relay/target-linux/
 # Local-only list of strings the public mirror must never contain
 scripts/scrub.local.json
 test-results/
+relay/dist/
