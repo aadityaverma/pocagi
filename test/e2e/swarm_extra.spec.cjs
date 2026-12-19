@@ -10,7 +10,6 @@
 // helpers.cjs drives them by position and reads the rendered state from the app's autosave.
 const { test, expect } = require("@playwright/test");
 const { ROOM, sleep, DocsPage, SwarmPeer, PORT } = require("./helpers.cjs");
-const path = require("node:path");
 
 // Recent Chrome gates page -> 127.0.0.1 sockets behind Local Network Access checks; test (e) talks to a
 // local libp2p node (as helia.spec.cjs does), so turn them off (test-only flag).
