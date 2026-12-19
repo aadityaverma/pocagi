@@ -3,7 +3,7 @@
 // failure isolation, and the relay backend's signed setup messages.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BACKEND_ORDER, DEFAULT_URLS, parseSignalParam, startSignal, fingerprintOf, linkBinding, setupBinding, SIG_TAG } from "../src/signal_trystero.js";
+import { roomFromSearch, ROOM_ID, BACKEND_ORDER, DEFAULT_URLS, parseSignalParam, startSignal, fingerprintOf, linkBinding, setupBinding, SIG_TAG } from "../src/signal_trystero.js";
 
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 async function until(pred, ms = 1500) {
@@ -453,4 +453,26 @@ test("relay backend without a libp2p transport reports an error but others carry
   await until(() => a.handle.status().backends.nostr.state === "up");
   assert.equal(a.handle.status().allFailed, false);
   a.handle.close();
+});
+
+test("room= URL parameter: a safe name picks the signalling room, anything else keeps the default", async () => {
+  assert.equal(roomFromSearch("?test=1&room=e2e-ab_12"), "e2e-ab_12");
+  assert.equal(roomFromSearch("?room="), null);
+  assert.equal(roomFromSearch("?room=a/b"), null);
+  assert.equal(roomFromSearch("?room=" + "x".repeat(65)), null);
+  assert.equal(roomFromSearch(""), null);
+  assert.equal(roomFromSearch(undefined), null);
+  const seen = [];
+  globalThis.location = { search: "?room=e2e-room-1" };
+  try {
+    const c = startSignal({
+      me: "aaaa", backends: ["nostr"], ...crypto("aaaa"),
+      loaders: { nostr: async () => ({ joinRoom: (cfg, room) => { seen.push(room); throw new Error("stop"); } }) },
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    c.close();
+  } finally { delete globalThis.location; }
+  assert.ok(seen.length, "joinRoom was called");
+  assert.notEqual(seen[0], ROOM_ID);
+  assert.ok(JSON.stringify(seen[0]).includes("e2e-room-1"), JSON.stringify(seen[0]));
 });

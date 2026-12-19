@@ -9,6 +9,7 @@
 // Run: E2E_CHANNEL=chrome PW_PREFIX=~/pocagi-wt/.pw POCAGI_ROOT=<web_demo> E2E_PORT=8793 \
 //      bash test/e2e/run.sh test/e2e/helia.spec.cjs
 const { test, expect } = require("@playwright/test");
+const { ROOM } = require("./helpers.cjs");
 const path = require("node:path");
 
 const PORT = process.env.E2E_PORT || 8787;
@@ -32,7 +33,7 @@ test.use({
 let relay = null;
 test.beforeAll(async () => {
   const { startRelay } = await import(path.join(__dirname, "helia_relay.mjs"));
-  relay = await startRelay(["pocagi/shards/v1", "pocagi/signal/swarm"]);
+  relay = await startRelay(["pocagi/shards/v1", `pocagi/signal/${ROOM}`]);
 });
 test.afterAll(async () => relay?.stop());
 
@@ -57,7 +58,7 @@ async function harnessPage(browser, name) {
   const page = await context.newPage();
   const logs = [];
   page.on("console", (m) => logs.push(m.text()));
-  await page.goto(`${origin(name)}/helia_harness.html?share_model=1&helia_only=1&helia_boot=${encodeURIComponent(relay.addr)}`);
+  await page.goto(`${origin(name)}/helia_harness.html?room=${ROOM}&share_model=1&helia_only=1&helia_boot=${encodeURIComponent(relay.addr)}`);
   return { context, page, hf, logs };
 }
 
@@ -112,7 +113,7 @@ test("(a) a shard is fetched browser-to-browser by CID via Helia with Hugging Fa
 // ---- (b) signalling -----------------------------------------------------------------
 
 function query(params) {
-  return "?" + new URLSearchParams({ anchor: "swarm", test: "1", ...params }).toString();
+  return "?" + new URLSearchParams({ anchor: "swarm", test: "1", room: ROOM, ...params }).toString();
 }
 
 class Peer {

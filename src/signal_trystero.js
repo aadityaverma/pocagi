@@ -47,6 +47,17 @@ export const BACKEND_ORDER = ["nostr", "torrent", "mqtt", "relay"];
 export const ALL_BACKENDS = [...BACKEND_ORDER, "helia"];
 export const APP_ID = "pocagi-swarm-v1";
 export const ROOM_ID = "swarm";
+
+/**
+ * Test hook: `?room=<name>` puts this page in its own signalling room (Nostr topic,
+ * tracker infohash, MQTT topic, Helia gossipsub topic), so e2e runs never meet real
+ * users or each other in the public room. Letters, digits, `-` and `_`, 1..64 chars;
+ * anything else is ignored and the default room is used.
+ */
+export function roomFromSearch(search) {
+  const v = new URLSearchParams(search ?? "").get("room");
+  return v && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null;
+}
 export const SIG_TAG = "pocagi_sig";
 
 // Chosen after probing each from a plain client; Trystero's own default lists
@@ -155,7 +166,7 @@ class ModelShim {
 class Mesh {
   constructor(opts) {
     this.me = opts.me;
-    this.room = opts.roomId ?? ROOM_ID;
+    this.room = opts.roomId ?? roomFromSearch(globalThis.location?.search) ?? ROOM_ID;
     this.opts = opts;
     this.log = opts.log ?? (() => {});
     this.now = opts.now ?? Date.now;
