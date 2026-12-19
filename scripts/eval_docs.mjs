@@ -86,7 +86,12 @@ if (mode === "search") {
       const hybrid = all;
       const bm25 = all.filter((p) => p.parts.bm25 !== undefined).sort((a, b) => b.parts.bm25 - a.parts.bm25);
       const sem = all.filter((p) => p.parts.semantic !== undefined).sort((a, b) => b.parts.semantic - a.parts.semantic);
-      const ranks = { bm25: rankOf(bm25, x.quote), semantic: rankOf(sem, x.quote), hybrid: rankOf(hybrid, x.quote) };
+      // informational: the same RRF with the semantic list weighted 2x (not what the app ships)
+      const w2 = new Map();
+      const addW = (list, w) => list.forEach((p, i) => w2.set(p, (w2.get(p) ?? 0) + w / (60 + i + 1)));
+      addW(bm25, 1); addW(sem, 2);
+      const hybridW = [...w2.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p);
+      const ranks = { bm25: rankOf(bm25, x.quote), semantic: rankOf(sem, x.quote), hybrid: rankOf(hybrid, x.quote), "hybrid (semantic x2)": rankOf(hybridW, x.quote) };
       for (const [arm, rk] of Object.entries(ranks)) {
         const a = ((arms[setName] ??= {})[arm] ??= { n: 0, r1: 0, r3: 0, r5: 0, mrr: 0, miss: 0 });
         a.n++; if (rk <= 1) a.r1++; if (rk <= 3) a.r3++; if (rk <= 5) a.r5++; a.mrr += rk === Infinity ? 0 : 1 / rk; if (rk === Infinity) a.miss++;
@@ -123,5 +128,45 @@ if (mode === "search") {
   }
   console.log("best balanced floor:", JSON.stringify(best));
   fs.writeFileSync(path.join(OUT, "search-ablation.json"), JSON.stringify({ arms, pooled, perQ, cos, best }, null, 1));
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------- markdown comparison
+if (mode === "compare") {
+  const files = process.argv.slice(3).filter((f) => !f.startsWith("--"));
+  const cell = (c, k) => (c && c.n ? `${c[k]}/${c.n}` : "-");
+  for (const set of ["main", "heldout"]) {
+    console.log(`\n### ${set === "main" ? "Original 60 (40 scoreable)" : "Held-out (38)"}\n`);
+    console.log("| run | numeric+text correct | data | cell | what-if | document | refusals | cited (strict) | cited (lenient) | latency median / p95 (ms) |");
+    console.log("|---|---|---|---|---|---|---|---|---|---|");
+    for (const f of files) {
+      let res = JSON.parse(fs.readFileSync(f, "utf8"));
+      const label = path.basename(f).replace(/\.json$/, "").replace(/^browser-/, "").replace(/-q4f16_1-MLC/, "");
+      res = res.results ?? res;
+      if (!res[set]) continue;
+      const s = L.summarizeRows(res[set]);
+      const a = s.cats.all;
+      console.log(`| ${label} | ${a.correct}/${a.n} | ${cell(s.cats.data, "correct")} | ${cell(s.cats.cell, "correct")} | ${cell(s.cats.whatif, "correct")} | ${cell(s.cats.document, "correct")} | ${s.refusal.correct}/${s.refusal.n} | ${a.cited}/${a.citable} | ${a.citedLenient}/${a.citable} | ${s.latency.median} / ${s.latency.p95} |`);
+    }
+  }
+  process.exit(0);
+}
+
+if (mode === "latency") {
+  const files = process.argv.slice(3);
+  const med = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)] : null);
+  console.log("| run | set | questions | median total | resolve | run | search | choice | narrate | answer | model-call share |");
+  console.log("|---|---|---|---|---|---|---|---|---|---|---|");
+  for (const f of files) {
+    const res = JSON.parse(fs.readFileSync(f, "utf8"));
+    const label = path.basename(f).replace(/\.json$/, "").replace(/^browser-/, "").replace(/-q4f16_1-MLC/, "");
+    for (const set of ["main", "heldout"]) {
+      const rows = (res.results ?? res)[set]; if (!rows) continue;
+      const step = (name) => med(rows.flatMap((r) => (r.steps ?? []).filter((s) => s.step === name).map((s) => s.ms)));
+      const mk = (kind) => med(rows.flatMap((r) => (r.modelCalls ?? []).filter((m) => m.kind === kind && !m.error).map((m) => m.ms)));
+      const total = rows.reduce((a, r) => a + (r.ms ?? 0), 0), model = rows.reduce((a, r) => a + (r.modelCalls ?? []).reduce((b, m) => b + m.ms, 0), 0);
+      console.log(`| ${label} | ${set} | ${rows.length} | ${med(rows.map((r) => r.ms))} | ${step("resolve")} | ${step("run")} | ${step("search")} | ${mk("choice") ?? "-"} | ${mk("narrate") ?? "-"} | ${mk("answer") ?? "-"} | ${total ? Math.round((100 * model) / total) + "%" : "-"} |`);
+    }
+  }
   process.exit(0);
 }

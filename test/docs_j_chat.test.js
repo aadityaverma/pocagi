@@ -78,7 +78,7 @@ test("the grammar option travels through the bridge to the worker untouched", as
 test("choice prompt lists candidates by number and offers none", () => {
   const m = choicePrompt({ q: "total revenue west", candidates: [{ why: "Revenue by Region" }, { why: "Units by Product" }], cards: ["Sales: Region, Revenue"] });
   const user = m[1].content;
-  assert.match(user, /0\. Revenue by Region/);
+  assert.match(user, /0 \(best guess\)\. Revenue by Region/);
   assert.match(user, /1\. Units by Product/);
   assert.match(user, /"none"/);
   assert.match(user, /Sales: Region, Revenue/);

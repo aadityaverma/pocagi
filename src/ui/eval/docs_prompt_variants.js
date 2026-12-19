@@ -17,7 +17,7 @@ const choiceA = ({ q, candidates = [], cards = [] }) => {
   const notes = cards.slice(0, 2).map((c) => clip(c, 400)).join("\n");
   return [
     { role: "system", content: `You check which query answers a question. Option 0 is the best guess and is usually right: choose another option only if it clearly answers the question better. ${DATA_RULE} Reply with JSON only.` },
-    { role: "user", content: `Question: ${clip(q, 300)}\n\n${wrap(`Options:\n${options}${notes ? `\n\nTable notes:\n${notes}` : ""}`)}\n\nReply {"choice": N}. Use {"choice": 0} unless another option is clearly better; use {"choice": "none"} only if no option relates to the question at all.` },
+    { role: "user", content: `${wrap(`Options:\n${options}${notes ? `\n\nTable notes:\n${notes}` : ""}`)}\n\nQuestion: ${clip(q, 300)}\n\nReply {"choice": N}. Use {"choice": 0} unless another option is clearly better; use {"choice": "none"} only if no option relates to the question at all.` },
   ];
 };
 const choiceB = ({ q, candidates = [], cards = [] }) => {
@@ -37,7 +37,7 @@ const narrateRows = (columns, rows, total) => {
 };
 const narrateA = ({ q, columns = [], rows = [], summary = "", total }) => [
   { role: "system", content: `You answer a question from a result. Reply with one or two plain sentences that state the answer, using ONLY numbers that appear in the result; never calculate or invent a number. Never repeat the result block or write the words DOCUMENT or Facts. ${DATA_RULE}` },
-  { role: "user", content: `Question: ${clip(q, 300)}\n\n${wrap(`${summary ? `Facts: ${clip(summary, 300)}\n\n` : ""}Rows:\n${narrateRows(columns, rows, total)}`)}\n\nNow reply with one or two plain sentences that answer the question.` },
+  { role: "user", content: `${wrap(`${summary ? `Facts: ${clip(summary, 300)}\n\n` : ""}Rows:\n${narrateRows(columns, rows, total)}`)}\n\nQuestion: ${clip(q, 300)}\n\nNow reply with one or two plain sentences that answer the question.` },
 ];
 const narrateB = (input) => {
   const m = narrateA(input);
