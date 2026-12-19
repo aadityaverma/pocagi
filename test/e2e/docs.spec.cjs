@@ -297,6 +297,11 @@ test("9 [E2E_MODEL=1] one question with SmolLM2-360M loaded: docs_choice grammar
       try { if (performance.measureUserAgentSpecificMemory) out.uaMB = Math.round((await performance.measureUserAgentSpecificMemory()).bytes / 1048576); } catch (e) { out.uaError = String(e.message || e).slice(0, 60); }
       return out;
     });
+    // the browser's total resident memory (all processes of this Playwright-launched Chrome, GPU process included)
+    try {
+      const out = require("node:child_process").execSync("ps -axo rss=,command=", { encoding: "utf8", maxBuffer: 64 << 20 });
+      m.browserRssMB = Math.round(out.split("\n").filter((l) => /playwright_chromiumdev_profile/.test(l)).reduce((a, l) => a + (parseInt(l.trim(), 10) || 0), 0) / 1024);
+    } catch { /* ps unavailable */ }
     console.log(`[docs] memory ${label}: ${JSON.stringify(m)}`);
     testInfo.annotations.push({ type: "memory", description: `${label} ${JSON.stringify(m)}` });
     return m;

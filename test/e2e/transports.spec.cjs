@@ -186,6 +186,7 @@ test.describe("libp2p transport A over a local relay", () => {
   test.afterAll(() => relay?.kill());
 
   test("streams partial lines over libp2p, then fails over to WebRTC (C) when the relay dies", async ({ browser }) => {
+    test.skip(!relay, `relay binary not built at ${RELAY_BIN} (cd relay && cargo build --release)`);
     test.setTimeout(300_000);
     // tok_per_s=6: a realistic generation speed. rust-libp2p floodsub opens one substream
     // per message, so frames sent within the same millisecond can arrive in any order; with

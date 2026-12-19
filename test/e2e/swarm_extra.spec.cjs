@@ -179,42 +179,32 @@ test("d2 voting with 4 peers: three voters reach the real quorum of 3", async ({
 
 // ---- (e) a real model transfer (E2E_MODEL=1) ------------------------------------------------------------
 
-test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B peer to peer, with Hugging Face's weights blocked for B", async ({ browser }, testInfo) => {
+test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B over the WebRTC mesh, with Hugging Face's weights blocked for B", async ({ browser }, testInfo) => {
   test.skip(!process.env.E2E_MODEL, "set E2E_MODEL=1 (WebGPU, ~376 MB download from Hugging Face for tab A)");
-  test.setTimeout(1_500_000);
-  const { startRelay } = await import(path.join(__dirname, "helia_relay.mjs"));
-  const relay = await startRelay(["pocagi/shards/v1", `pocagi/signal/${ROOM}`]);
-  const contexts = [];
-  try {
-    const mk = async (name) => {
-      const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
-      contexts.push(context);
-      return { context, name };
-    };
-    const weights = /^https:\/\/([^/]*\.)?(huggingface\.co|hf\.co)\/[^?]*params_shard_\d+\.bin/;
-    const A = await mk("p1");
-    const B = await mk("p2");
-    await B.context.route(weights, (r) => r.abort());
-    const open = (c) =>
-      DocsPage.open(browser, {
-        host: c.name,
-        context: c.context,
-        params: { share_model: "1", signal: "helia", helia_only: "1", helia_boot: relay.addr, hub: "ws://127.0.0.1:1/swarm" },
-      });
-    const pa = track(await open(A));
-    const gpu = await pa.page.evaluate(async () => !!(navigator.gpu && (await navigator.gpu.requestAdapter())));
-    test.skip(!gpu, "no WebGPU adapter in this browser");
-    const pb = track(await open(B));
-    await pa.click(321, 76); // A: Load model (downloads from Hugging Face, then provides its shards by CID)
-    await pa.waitConsole(/Model initialized/, 900_000);
-    await pb.click(321, 76); // B: Load model; the weights can only come from A
-    await pb.waitConsole(/Model initialized/, 900_000);
-    const stats = await pb.page.evaluate(() => ({ ...(globalThis.pocagiShardSource?.stats ?? {}) }));
-    console.log(`[model transfer] B shard sources: ${JSON.stringify(stats)}`);
-    expect(stats.helia + stats.peers, "B got shards from a peer").toBeGreaterThan(0);
-    await pb.shot(testInfo, "B-loaded");
-  } finally {
-    for (const c of contexts) await c.close().catch(() => {});
-    await relay.stop();
-  }
+  test.setTimeout(1_200_000);
+  const weights = /^https:\/\/([^/]*\.)?(huggingface\.co|hf\.co)\/[^?]*params_shard_\d+\.bin/;
+  // both tabs join the swarm mesh with model sharing on (pre-negotiated data channel "model" per link)
+  const a = track(await SwarmPeer.open(browser, "p1", { share_model: "1" }));
+  const gpu = await a.page.evaluate(async () => !!(navigator.gpu && (await navigator.gpu.requestAdapter())));
+  test.skip(!gpu, "no WebGPU adapter in this browser");
+  const b = track(await SwarmPeer.open(browser, "p2", { share_model: "1" }, { route: (c) => c.route(weights, (r) => r.abort()) }));
+  await a.waitSnap((s) => s.peers.length >= 1, 60_000, "A sees B");
+  await b.waitSnap((s) => s.peers.length >= 1, 60_000, "B sees A");
+  const toChat = (p) => p.click(495, 13); // the "LLM Chat" tab; the swarm session keeps running
+  await toChat(a);
+  await sleep(1500);
+  await a.click(321, 76); // A: Load model (downloads from Hugging Face)
+  await a.waitConsole(/Model initialized/, 900_000);
+  await sleep(10_000); // A advertises its shards to its peers
+  await toChat(b);
+  await sleep(1500);
+  await b.click(321, 76); // B: Load model; the weights can only come from A
+  await b.waitConsole(/Model share: \d+ shard/, 300_000);
+  const share = b.console.find((l) => /Model share: \d+ shard/.test(l));
+  console.log(`[model transfer] B: ${share}`);
+  await b.waitConsole(/Model initialized/, 600_000);
+  const n = Number(/Model share: (\d+) shard/.exec(share)[1]);
+  expect(n, `B got shards from A (${share})`).toBeGreaterThan(0);
+  const body = await b.page.screenshot();
+  await testInfo.attach("B-loaded", { body, contentType: "image/png" });
 });

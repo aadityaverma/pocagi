@@ -181,8 +181,9 @@ class SwarmPeer {
     this.params = params;
     this.console = [];
   }
-  static async open(browser, name, params = {}, { action = "connect" } = {}) {
+  static async open(browser, name, params = {}, { action = "connect", route } = {}) {
     const context = await browser.newContext({ viewport: VIEWPORT });
+    if (route) await route(context);
     const page = await context.newPage();
     const peer = new SwarmPeer(name, page, params);
     peer.context = context;
@@ -210,6 +211,20 @@ class SwarmPeer {
       await sleep(250);
     }
     throw new Error(`${this.name}: timeout waiting for ${what}; last snap: ${JSON.stringify(last)?.slice(0, 1500)}`);
+  }
+  async click(x, y) {
+    await this.page.mouse.move(x, y);
+    await sleep(120);
+    await this.page.mouse.click(x, y);
+    await sleep(150);
+  }
+  async waitConsole(re, timeout = 30_000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      if (this.console.some((l) => re.test(l))) return;
+      await sleep(250);
+    }
+    throw new Error(`${this.name}: console never matched ${re}; last: ${this.console.slice(-6).join(" | ")}`);
   }
   /** Submit through the URL (the app reads `action=submit&text=` in test mode). */
   async submit(text) {
