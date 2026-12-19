@@ -75,7 +75,7 @@ test("default: a total over enough rows is answered; no row data, names hidden",
   assert.equal(a.refused, undefined, JSON.stringify(a));
   assert.match(a.answer, /East/);
   assert.match(a.answer, /West/);
-  assert.match(a.answer, /North/);
+  assert.doesNotMatch(a.answer, /North/, "North goes too (complementary suppression, lane M2): total minus the visible groups must not be South alone");
   assert.doesNotMatch(a.answer, /South/, "the 2-row group is suppressed");
   assert.match(a.answer, /too small/);
   assert.doesNotMatch(JSON.stringify(a), /secret-|Memo|Sales Plan/);
@@ -99,8 +99,8 @@ test("k<3: a whole-result aggregate over fewer than 3 rows is refused; groups un
 });
 
 test("k<3 also counts the agg column's non-empty cells", async () => {
-  const wb = parsedFrom("wb1", "x.xlsx", [sheetFrom("Sales", [["Region", "Revenue"], ["East", 1], ["East", null], ["East", null], ["East", null], ["West", 1], ["West", 2], ["West", 3], ["West", 4]])]);
-  const r = rigWithQuery({ kind: "table", file: "wb1", table: "Sales!A1:B9", group_by: ["Region"], agg: [{ fn: "sum", col: "Revenue" }] }, { files: [{ id: "wb1", name: "x", parsed: wb, flags: { ...FLAGS } }] });
+  const wb = parsedFrom("wb1", "x.xlsx", [sheetFrom("Sales", [["Region", "Revenue"], ["East", 1], ["East", null], ["East", null], ["East", null], ["West", 1], ["West", 2], ["West", 3], ["West", 4], ["North", 1], ["North", 2], ["North", 3], ["South", 5], ["South", 6], ["South", 7], ["South", 8]])]);
+  const r = rigWithQuery({ kind: "table", file: "wb1", table: "Sales!A1:B16", group_by: ["Region"], agg: [{ fn: "sum", col: "Revenue" }] }, { files: [{ id: "wb1", name: "x", parsed: wb, flags: { ...FLAGS } }] });
   const a = await r.ask();
   assert.match(a.answer, /West/);
   assert.doesNotMatch(a.answer, /East/, "East has 4 rows but only 1 revenue value");
@@ -297,7 +297,7 @@ test("rate limited requests don't extend the block and are logged", async () => 
   const r = rig();
   for (let i = 0; i < 20; i++) await r.ask("total revenue by region", "evil");
   const log = await r.peer.log();
-  assert.equal(log.filter((l) => l.outcome === "refused: rate limit").length, 14);
+  assert.equal(log.filter((l) => l.outcome === "refused: rate limit").reduce((n, l) => n + (l.n || 1), 0), 14, "junk refusals are merged into one entry with a count");
   r.clock.t += 61_000;
   assert.ok(!(await r.ask("total revenue by region", "evil")).refused);
 });

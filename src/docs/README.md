@@ -28,21 +28,29 @@ Rules for every lane:
 
 `webllm_bridge.js` is shared: H adds only one import line for `client.js`; J owns the rest of its changes.
 
-## Wave 3, lane K: peers asking about your files (`peer.js`)
+## Wave 3, lanes K and M2: peers asking about your files (`peer.js`)
 
-`pocagiDocs.answerPeer({q, from})` runs a peer's question at the owner and returns only an answer and citations. Code decides everything (resolver, then policy), no model. Rules, all in `peer.js`:
+`pocagiDocs.answerPeer({q, from, id})` runs a peer's question at the owner and returns only an answer and citations. Code decides everything (resolver, then policy), no model. Rules, all in `peer.js`; the later hardening (lane K's second pass and lane M2) is marked.
 
 | Rule | Where |
 |---|---|
 | Only files with `shareAnswers` are visible (the worker's `shared()` hands over nothing else); no "has files" signal: nothing shared and nothing relevant give the same reason | `createPeer`, worker `shared` |
 | Per-peer rate limit 6/min, 60/day, persisted in the store's kv area; blocked requests are not counted | `admit` |
-| Aggregates by default; a result or group on fewer than 3 rows is dropped; a filtered query must leave at least 3 rows out (tracker defence); min/max/median only for allowlisted columns | `answerTable` |
-| Rows only with `allowRows`, at most 20 | `answerTable` |
-| `columns` allowlist applies to output, filters, sort keys, group keys, aggregates (column ranges refused) | `checkColumns` |
-| Cells: one formula cell, or a cell in an allowlisted column; ranges and explain never | `answerCell` |
+| Global limits for all peers together: 30/min, 300/day, 200k characters/day (a peer: 20k/day). Every request that passes the cheap checks (sender, length, replay) is counted before any file is touched, whatever its `id` or `from` look like | `admit`, `charge` |
+| Replay: a (sender, request id) seen in the last 10 minutes is refused, not counted. Ids are remembered only for admitted requests (junk cannot flush the cache) and are keyed with the sender (one peer cannot burn another's id) (M2) | `replayed`, `remember` |
+| Log of every request (`peerLog()`, newest first, last 500). Junk refusals (no sender, bad question, replay, rate limit) merge into one entry with a count `n`, so they cannot push real entries out (M2) | `record` |
+| Aggregates by default; a result or group on fewer than 3 rows is dropped; a filtered query must leave at least 3 rows out (tracker defence); min/max/median only for allowlisted columns; min/max/median/count_distinct never on text columns | `answerTable` |
+| A group counts as big enough only when it has 3 rows and 3 values that read as numbers for every aggregated column (text cells do not count) (M2) | `answerTable`, runner `groupMeta` |
+| Complementary suppression: when any group is hidden, the next smallest groups are hidden too until the hidden part has 3 rows and 3 values per aggregate, so total minus visible groups is never one small group. The hidden part is remembered as an answered set (M2) | `answerTable` |
+| Overlap history: per file table, the row sets of every answer (the matched set, each shown group, the hidden part; date-granularity groups too) are remembered and persisted; a new answer whose set differs from a remembered one by 1 or 2 rows is refused, whichever peer asked | `answerTable`, `commitSets` |
+| History bounds, fail closed (M2): 400 sets and 200k runs per table, 500 tables, 30 days retention (re-asking a set renews it). When full, an answer that would add a new set is refused (`refused: history full`) until old sets expire; nothing is evicted early, so cheap queries cannot push a set out | `answerTable`, `commitSets`, `purge` |
+| Rows only with `allowRows`, at most 20 (`limit` is clamped: NaN, text, negative, huge) | `answerTable`, `clampLimit` |
+| `columns` allowlist applies to output, filters, sort keys, group keys, aggregates (column ranges refused). Names are compared exactly after Unicode NFKC and lower-casing, never through the lossy matcher the runner uses (M2) | `checkColumns`, `an` |
+| Cells: one cell, and only a derived formula cell or a cell in an allowlisted column; ranges and explain never. A formula is derived when it is built from aggregate functions (SUM, AVERAGE, COUNT, SUMIF, ...) that each read at least 3 filled cells. `=B5`, `=B5+B6`, `MIN/MAX/INDEX/IF/lookups` and aggregates over fewer than 3 cells are raw (M2) | `answerCell`, `derivedFormula` |
 | What-if only with `allowWhatIf` | `answerWhatIf` |
-| Documents: at most 3 passages of at most 500 chars; workbooks add no passages | `answerDocs` |
-| File name in citations only with `shareName`, else "a shared file" | `label` |
-| Log of every request (`peerLog()`, newest first, last 500) | `record` |
+| Documents: at most 3 passages of at most 500 chars; workbooks add no passages; at most 30 distinct passages of a file per 24 h across all peers (repeats are free) (M2) | `answerDocs` |
+| Citations of an aggregate name the table, not the rows that matched (M2). File name only with `shareName`, else "a shared file" | `label`, `answerTable` |
 
-Residual risk: summing the visible groups of a grouped answer against an unfiltered total reveals one suppressed group's total (a group under 3 rows).
+Counts of 0 are refused like counts of 1 or 2 (same reason text), so "count where Customer = X" is a membership oracle only at the k=3 threshold.
+
+Residual risks: see "Peer path (lane M2)" in `docs/security-review-docs.md` (patient multi-week differencing past the 30-day window, a history that fills and pauses answers for a table, exact sums with no noise, the document walk at 30 passages per file per day).
