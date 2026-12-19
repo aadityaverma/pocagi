@@ -79,7 +79,7 @@ test("docs worker: add, OCR, index, embed, search", async ({ browser }) => {
   expect(byName["scanned_invoice.pdf"].document.ocrPages).toBeGreaterThanOrEqual(1);
   expect([...seen["scanned_invoice.pdf"]]).toContain("ocr");
   expect(byName["sales.xlsx"].workbook.sheets).toBeGreaterThan(0);
-  expect(byName["service_terms.pdf"].flags).toEqual({ enabled: true, shareAnswers: false, shareName: false });
+  expect(byName["service_terms.pdf"].flags).toEqual({ enabled: true, shareAnswers: false, shareName: false, allowRows: false, allowWhatIf: false, columns: [] });
   for (const f of list) expect(f.semantic).toBe(REAL_EMBED);
 
   // OCR text is searchable and cited as OCR

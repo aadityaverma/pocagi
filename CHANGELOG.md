@@ -1,5 +1,38 @@
 # Pocagi Changelog
 
+## [Unreleased] - 2026-12-20 (chat with your spreadsheets and documents)
+### Added
+- **Ask questions about your own files**: drop or pick Excel (`.xlsx`/`.xls`), CSV, Word (`.docx`), PDF and images (PNG/JPEG) into the new Documents panel and tick "Ask my documents". Everything is parsed in a worker in your browser; files never leave the device. Answers cite their source (sheet and cell range, page, section) and the chips open a preview at that place.
+- **Questions over data are answered by code, not by the model**: a resolver builds candidate queries (totals, group-bys, averages, filters, top-N, single cells, defined names) and the model only chooses among them with a tiny grammar. Numbers the model writes that are not in the results are replaced. Tables and bar charts render in the chat. Works with no model loaded for questions the code can decide.
+- **What-if**: "what if the growth rate were 8%?" recalculates the workbook with our own formula engine (MIT `fast-formula-parser` + `formulajs` + a dependency graph). It matches Excel on 461 of 466 reference cells; recalculation is budgeted (≤ 1M cells per range, 8 s) and falls back to saved values past it.
+- **OCR** for scanned PDFs and images (tesseract.js, English, self-hosted under `/ocr/`), about 2–6 s per page, capped at 50 pages, with confidence shown.
+- **Hybrid search** over documents: BM25 plus a small embedding model (bge-small-en-v1.5, 32 MB, cached after first use). On reworded questions it finds the right passage in the top 3 for 88% vs 44% with BM25 alone.
+- **Ask peers about their documents** (needs signed + sealed swarm): "use peers' documents" sends the question to the swarm; the owner's browser answers under that file's policy and only the answer and citations come back. Per file and off by default: answer peers, share the file name, allow up to 20 rows, allow what-if, a column allowlist. By default peers get aggregates only, never over fewer than 3 rows, with protection against differencing, complementary totals, minted peer ids, replays and walking a document; every request is listed under "Requests answered".
+- **Relay carries Helia**: `pocagi-relay` also forwards Helia's gossipsub topics (`pocagi/signal/<room>`, `pocagi/shards/v1`), and the public site points Helia at it, so the Helia backup works between browsers over the internet.
+- Browser tests use their own signalling room (`room=`) and never join the public one.
+
+### Fixed
+- **Local model replies came back empty** (since 2026-12-18): the worker read the request id from the payload instead of the message, so the page dropped every token.
+- **`build.sh` shipped a stale wasm** when `CARGO_TARGET_DIR` pointed elsewhere; it now packages what cargo built and refuses a target without a build.
+- Cross-sheet `INDEX` read the wrong sheet in the formula engine.
+- The demo's "Dropped files" window no longer opens over the chat.
+
+### Security
+- Review of the documents feature and a second pass over the peer path (`docs/security-review-docs.md`): document text is fenced as data and the fence can't be forged, nothing in a document can trigger an action, hostile files are capped (zip bombs, huge sheets, image size, parse timeout, safe pdf.js options), and text from files or peers is cleaned before display. The peer path has 57 tests (30 for the policy, 27 attacks); 17 of the attacks broke the first policy and are fixed.
+
+### Measured
+- Download, gzipped, each loaded only when first needed: documents core ~12 KB, spreadsheets ~122 KB, Word ~89 KB, PDF ~131 KB plus its worker, search runtime ~225 KB, OCR ~7 MB (engine + English data), embedding model 32 MB.
+- Evaluation (`docs/eval-docs-2026-12.md`), correct of 40 scoreable original / 38 held-out questions: no model 32/24, SmolLM2-360M 33/21, Llama-3.2-1B 34/23, Qwen2.5-1.5B 37/28. Only Qwen2.5-1.5B handles document questions well; recommended for documents.
+
+### Known gaps
+- 20 cell/what-if gold answers still wait for an Excel recalculation (Excel automation hung); they are excluded from scores.
+- The peer-to-peer model transfer browser test (`E2E_MODEL=1`) fails; cause not established.
+- With every file loaded together, a few questions still pick the wrong file (e.g. two workbooks with similar tables).
+
+### Tests
+- egui: 577 unit tests by default, 627 with leases, signing and sealing; 0 warnings native and wasm.
+- pocagi: 519 JS tests (518 pass, 1 skipped); relay 7; browser (Playwright, Chrome) suites: swarm 9, transports 8, Helia 3, Helia through the Rust relay 1, docs search 1, documents 9 (+1 needs a model), swarm extras 5 (+1 needs a model).
+
 ## [Unreleased] - 2026-12-18 (swarm backlog, waves 1–3)
 ### Added
 - **Shared, sealed swarm sessions**: one swarm session per tab, used by both the swarm demo and chat ("Ask the swarm"). Envelopes are signed with ed25519 (`swarm-signed`) and end-to-end sealed per recipient with X25519 + ChaCha20-Poly1305 (`swarm-sealed`); forged, unsigned and undecryptable messages are dropped and counted. Both features are on in `build.sh`.
