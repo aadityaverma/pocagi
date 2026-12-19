@@ -35,6 +35,9 @@ export function checkZip(bytes) {
     cdOffset = Number(dv.getBigUint64(z + 48, true));
   }
   if (cdOffset + cdSize > u8.length || count === 0) throw bad();
+  if (count > LIMITS.maxZipEntries) {
+    throw new ParseError(`This file holds ${count} parts, more than the ${LIMITS.maxZipEntries} allowed, so it was not opened.`, "zip_bomb");
+  }
 
   const limit = Math.min(LIMITS.maxZipBytes, LIMITS.maxZipRatio * u8.length);
   let p = cdOffset, total = 0;

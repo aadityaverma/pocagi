@@ -9,7 +9,7 @@
 //
 // Messages (worker side): in {id, method, args:[...]}, out {id, ok:true, result} | {id, ok:false, error}.
 // Methods mirror api.js but take and return plain objects; client.js does the JSON.
-import { MODEL_VERSION, ParseError, contentId, colLetters, parseA1 } from "./model/types.js";
+import { LIMITS, MODEL_VERSION, ParseError, contentId, colLetters, parseA1 } from "./model/types.js";
 import { openStore } from "./store/index.js";
 import { sniff } from "./ingest/sniff.js";
 import { unitsFor, unitsSignature } from "./search/chunk.js";
@@ -105,6 +105,23 @@ function summarize(parsed) {
   return out;
 }
 
+/** Reject with a ParseError when an async step takes longer than `ms` (it cannot stop synchronous code, but it frees the queue). */
+export function withTimeout(promise, ms, what = "reading this file") {
+  let timer;
+  const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new ParseError(`Gave up ${what} after ${Math.round(ms / 1000)} seconds.`, "timeout")), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+/** A file name safe to show and to put in prompts: no control or bidi characters, at most 120 characters (extension kept). */
+export function cleanName(name) {
+  let n = String(name ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").replace(/^.*[\\/]/, "").trim();
+  if (n.length > 120) {
+    const ext = (/(\.[A-Za-z0-9]{1,8})$/.exec(n) || [""])[0];
+    n = n.slice(0, 119 - ext.length) + "\u2026" + ext;
+  }
+  return n || "file";
+}
+
 const fileError = (e) => (e instanceof ParseError || e?.name === "StoreError" ? e.message : `This file could not be read: ${e && e.message ? e.message : e}`);
 
 /**
@@ -197,7 +214,7 @@ export function createDocsWorker(deps = {}) {
         timing(e).ocrMs = Math.round(now() - t0);
       } else {
         setStage(e, "parsing", 0, "Reading file");
-        parsed = await parsers[kindInfo.parser](bytes, name);
+        parsed = await withTimeout(parsers[kindInfo.parser](bytes, name), deps.parseTimeoutMs ?? LIMITS.parseTimeoutMs);
         timing(e).parseMs = Math.round(now() - t0);
         status.kind = parsed.kind;
         const pages = parsed.kind === "pdf" ? parsed.doc?.pagesWithoutText || [] : [];
@@ -273,7 +290,11 @@ export function createDocsWorker(deps = {}) {
           status.workbook.matchRate = null;
           setIssues(e, [...parsed.issues, { level: "info", message: `${unsaved} of ${formulaCells} formulas have no saved values (the file wasn't last saved by Excel), so answers use values calculated here.` }]);
         } else {
-          status.workbook.matchRate = f.matchReport(g).matchRate;
+          const rep = f.matchReport(g);
+          if (rep.budgetExceeded) {
+            status.workbook.matchRate = null;
+            setIssues(e, [...parsed.issues, { level: "warning", message: "This workbook is too large to recalculate fully; some formulas keep the values saved in the file." }]);
+          } else status.workbook.matchRate = rep.matchRate;
         }
       } catch (err) {
         setIssues(e, [...parsed.issues, { level: "warning", message: `Formulas could not be recalculated: ${err.message}` }]);
@@ -438,6 +459,7 @@ export function createDocsWorker(deps = {}) {
     },
 
     async add(name, bytes) {
+      name = cleanName(name);
       await init();
       const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       const id = await contentId(u8);
