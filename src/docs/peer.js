@@ -16,6 +16,13 @@
 //   - what-if:   only with flags.allowWhatIf.
 //   - documents: at most 3 passages of at most 500 characters; workbooks never contribute passages (their
 //                search units hold sample rows).
+//   - overlap:   per file and table, the row sets of every answer given (to any peer) are remembered, persisted and
+//                capped; a new answer whose row set (or a shown group's) differs from an earlier one by 1 or 2
+//                rows is refused. That stops "West" minus "West except Acme" even when both sides have 3+ rows.
+//   - text:      min/max/median and count_distinct on text columns are refused (they return raw values).
+//   - global:    all peers together get 30/min and 300/day, and 200k characters/day, so minting peer ids does not
+//                help; a peer gets at most 20k characters/day. Every limit is checked BEFORE the query runs.
+//   - replay:    a request id seen in the last 10 minutes is refused (not counted).
 //   - names:     file names appear in citations only with flags.shareName, else "a shared file".
 // Every request, answered or refused, is logged (last 500) and listed by peerLog().
 import { fmtValue } from "./query/format.js";
@@ -28,6 +35,15 @@ export const RATE_PER_MINUTE = 6;
 export const RATE_PER_DAY = 60;
 export const LOG_CAP = 500;
 export const SCORE_MIN = 0.6;
+export const GLOBAL_PER_MINUTE = 30;
+export const GLOBAL_PER_DAY = 300;
+export const CHARS_PER_PEER_DAY = 20_000;
+export const CHARS_GLOBAL_DAY = 200_000;
+export const HISTORY_SETS = 200; // row sets remembered per file table
+const HISTORY_TABLES = 50;
+const REPLAY_TTL_MS = 600_000;
+const MAX_SEEN_IDS = 2000;
+const GLOBAL = "\u0000global";
 const MAX_Q = 1000;
 const MAX_PEERS = 500; // rate-limit entries kept; the least recently active are dropped
 const MIN_MS = 60_000, DAY_MS = 86_400_000;
@@ -41,9 +57,14 @@ export function createPeer({ kv, now = () => Date.now(), getQuery, graphOf = () 
   let chain = Promise.resolve();
   let logCache = null;
   let rateCache = null;
+  let histCache = null;
 
   const loadLog = async () => (logCache ||= (await kv.get("peerLog")) || []);
-  const loadRate = async () => (rateCache ||= (await kv.get("peerRate")) || {});
+  const loadRate = async () => (rateCache ||= normRate(await kv.get("peerRate2")));
+  const loadHist = async () => (histCache ||= (await kv.get("peerSets")) || {});
+  const seen = new Map(); // request id -> time (in memory: a replay after a reload is bounded by envelope expiry)
+
+  const normRate = (r) => ({ peers: r?.peers || {}, global: r?.global || [], chars: r?.chars || {}, gchars: r?.gchars || [] });
 
   async function record(entry) {
     const log = await loadLog();
@@ -52,22 +73,49 @@ export function createPeer({ kv, now = () => Date.now(), getQuery, graphOf = () 
     await kv.put("peerLog", log);
   }
 
-  /** true when this peer may ask now; counts the request when it may. */
+  const sumChars = (list, t) => list.filter(([x]) => t - x < DAY_MS).reduce((n, [, c]) => n + c, 0);
+
+  /** null when this peer may ask now (and the request is counted); else the reason it may not. */
   async function admit(from, t) {
     const rate = await loadRate();
-    const mine = (rate[from] || []).filter((x) => t - x < DAY_MS);
-    const lastMin = mine.filter((x) => t - x < MIN_MS).length;
-    if (lastMin >= RATE_PER_MINUTE || mine.length >= RATE_PER_DAY) {
-      rate[from] = mine;
-      return false;
-    }
+    const mine = (rate.peers[from] || []).filter((x) => t - x < DAY_MS);
+    const glob = rate.global.filter((x) => t - x < DAY_MS);
+    rate.peers[from] = mine;
+    rate.global = glob;
+    const minute = (l) => l.filter((x) => t - x < MIN_MS).length;
+    if (minute(mine) >= RATE_PER_MINUTE || mine.length >= RATE_PER_DAY) return "Too many questions from you. Try again later.";
+    if (minute(glob) >= GLOBAL_PER_MINUTE || glob.length >= GLOBAL_PER_DAY) return "This device is answering too many questions right now. Try again later.";
+    if (sumChars(rate.chars[from] || [], t) >= CHARS_PER_PEER_DAY || sumChars(rate.gchars, t) >= CHARS_GLOBAL_DAY) return "Daily answer limit reached. Try again tomorrow.";
     mine.push(t);
-    delete rate[from]; // re-insert last: object order doubles as recency for the cap below
-    rate[from] = mine;
-    const keys = Object.keys(rate);
-    for (let i = 0; keys.length - i > MAX_PEERS; i++) delete rate[keys[i]];
-    await kv.put("peerRate", rate);
+    glob.push(t);
+    delete rate.peers[from]; // re-insert last: object order doubles as recency for the cap below
+    rate.peers[from] = mine;
+    const keys = Object.keys(rate.peers);
+    for (let i = 0; keys.length - i > MAX_PEERS; i++) { delete rate.peers[keys[i]]; delete rate.chars[keys[i]]; }
+    await kv.put("peerRate2", rate);
+    return null;
+  }
+
+  /** Count the characters an answer returned; false (nothing counted) when it would pass a daily budget. */
+  async function charge(from, n, t) {
+    const rate = await loadRate();
+    const mine = (rate.chars[from] || []).filter(([x]) => t - x < DAY_MS);
+    rate.gchars = rate.gchars.filter(([x]) => t - x < DAY_MS);
+    if (sumChars(mine, t) + n > CHARS_PER_PEER_DAY || sumChars(rate.gchars, t) + n > CHARS_GLOBAL_DAY) return false;
+    mine.push([t, n]);
+    rate.gchars.push([t, n]);
+    rate.chars[from] = mine;
+    await kv.put("peerRate2", rate);
     return true;
+  }
+
+  function replayed(id, t) {
+    if (!id) return false;
+    for (const [k, x] of seen) if (t - x >= REPLAY_TTL_MS) seen.delete(k); else break;
+    if (seen.has(id)) return true;
+    seen.set(id, t);
+    while (seen.size > MAX_SEEN_IDS) seen.delete(seen.keys().next().value);
+    return false;
   }
 
   async function handle(input) {
@@ -81,7 +129,10 @@ export function createPeer({ kv, now = () => Date.now(), getQuery, graphOf = () 
     };
     if (!from) return done(refuse("A sender is required.", "refused: no sender"));
     if (!q || q.length > MAX_Q) return done(refuse("The question is empty or too long.", "refused: bad question"));
-    if (!(await admit(from, t))) return done(refuse("Too many questions from you. Try again later.", "refused: rate limit"));
+    const id = typeof input?.id === "string" ? input.id.slice(0, 200) : "";
+    if (replayed(id, t)) return done(refuse("That request was already handled.", "refused: replay"));
+    const limited = await admit(from, t);
+    if (limited) return done(refuse(limited, "refused: rate limit"));
 
     const files = shared();
     if (!files.length) return done(refuse(GENERIC_NO, "refused: nothing shared"));
@@ -96,12 +147,26 @@ export function createPeer({ kv, now = () => Date.now(), getQuery, graphOf = () 
     try {
       const out = top.query.kind === "search"
         ? await answerDocs(q, files, search)
-        : await answerQuery(top.query, byId, qm, graphOf);
+        : await answerQuery(top.query, byId, qm, graphOf, await loadHist());
       if (out.refused) return done(out, out.files || []);
+      if (!(await charge(from, out.answer.length, t))) return done(refuse("Daily answer limit reached. Try again tomorrow.", "refused: character budget"), out.files);
+      if (out.commit) await commitSets(out.commit);
       return done({ answer: out.answer, citations: out.citations, outcome: `answered: ${out.kind}` }, out.files);
     } catch {
       return done(refuse("Could not answer that.", "refused: error"));
     }
+  }
+
+  async function commitSets({ key, sets }) {
+    const hist = await loadHist();
+    const list = (hist[key] ||= []);
+    for (const s of sets) if (s.length) list.push(rle(s));
+    while (list.length > HISTORY_SETS) list.shift();
+    delete hist[key]; // keep the most recently used tables last
+    hist[key] = list;
+    const keys = Object.keys(hist);
+    for (let i = 0; keys.length - i > HISTORY_TABLES; i++) delete hist[keys[i]];
+    await kv.put("peerSets", hist);
   }
 
   return {
@@ -148,10 +213,10 @@ async function answerDocs(q, files, search) {
 
 // ---- spreadsheets
 
-async function answerQuery(query, byId, qm, graphOf) {
+async function answerQuery(query, byId, qm, graphOf, hist) {
   const f = byId.get(query.file) || (byId.size === 1 && [...byId.values()][0].parsed.workbook ? [...byId.values()][0] : null);
   if (!f || !f.parsed.workbook) return refuse(GENERIC_NO, "refused: nothing relevant");
-  const ctx = { f, qm, parsed: f.parsed, flags: f.flags, allow: new Set((f.flags.columns || []).map(nk)), graphOf };
+  const ctx = { hist, f, qm, parsed: f.parsed, flags: f.flags, allow: new Set((f.flags.columns || []).map(nk)), graphOf };
   const runOne = (q) => qm.run([f.parsed], q, { graph: graphOf });
   ctx.run = runOne;
   switch (query.kind) {
@@ -194,6 +259,34 @@ function checkColumns(ctx, info, q) {
   return null;
 }
 
+// ---- row sets (sorted sheet row numbers), stored as [start, end] runs
+
+const normKey = (v) => (v === null || v === undefined ? "" : typeof v === "number" ? String(Math.round(v * 1e6) / 1e6) : String(v).toLowerCase().replace(/\s+/g, " ").trim());
+
+function rle(sorted) {
+  const out = [];
+  for (const x of sorted) {
+    const last = out[out.length - 1];
+    if (last && x === last[1] + 1) last[1] = x; else out.push([x, x]);
+  }
+  return out;
+}
+function unrle(runs) {
+  const out = [];
+  for (const [a, b] of runs) for (let x = a; x <= b; x++) out.push(x);
+  return out;
+}
+/** Size of the symmetric difference of two sorted arrays, counting no further than K_MIN. */
+function symDiff(a, b) {
+  let i = 0, j = 0, d = 0;
+  while ((i < a.length || j < b.length) && d < K_MIN) {
+    if (j >= b.length || (i < a.length && a[i] < b[j])) { d++; i++; }
+    else if (i >= a.length || b[j] < a[i]) { d++; j++; }
+    else { i++; j++; }
+  }
+  return d;
+}
+
 function describeFilters(filter = []) {
   return filter.map((x) => {
     const v = Array.isArray(x.value) ? x.value.join(x.op === "between" ? " and " : ", ") : x.value;
@@ -231,6 +324,10 @@ function answerTable(ctx, q) {
 
   // ---- aggregates: min/max/median show single cell values, so the column must be on the owner's list
   for (const a of aggs) {
+    const ci = typeof a.col === "string" && !a.col.includes(":") ? ctx.qm.findColumn(info, a.col) : -1;
+    if (ci >= 0 && info.columns[ci].type === "text" && ["min", "max", "median", "count_distinct"].includes(a.fn)) {
+      return refuse("That statistic would reveal values from a text column.", "refused: text aggregate");
+    }
     if (["min", "max", "median"].includes(a.fn)) {
       const n = realCol(ctx, info, a.col);
       if (!n || !ctx.allow.has(nk(n))) return refuse("That statistic would reveal single values.", "refused: single-value aggregate");
@@ -265,7 +362,30 @@ function answerTable(ctx, q) {
   if (!okRows.length) return refuse("Not enough rows behind that answer to share it.", "refused: fewer than 3 rows");
   const cols = r.columns.slice(0, G + shown);
   const limit = Math.min(ROW_CAP, Math.max(1, q.limit ?? ROW_CAP));
-  const rows = okRows.slice(0, limit).map((row) => row.slice(0, G + shown));
+  const shownRows = okRows.slice(0, limit);
+  const rows = shownRows.map((row) => row.slice(0, G + shown));
+
+  // overlap with what has already been answered: the whole matched set, and each shown group's set
+  const idx = ctx.qm.getIndex(ctx.parsed, ctx.graphOf(ctx.parsed.id) ?? null);
+  const matched = ctx.qm.matchedRows(ctx.qm.loadTable(idx, info), q);
+  const sets = [matched.map((x) => x.r)];
+  const keyCols = groupBy.map((g) => (GRAN.test(g) ? -1 : ctx.qm.findColumn(info, g)));
+  if (G && keyCols.every((c) => c >= 0 && info.columns[c].type !== "date")) {
+    for (const row of shownRows) {
+      const want = keyCols.map((_, i) => normKey(row[i]));
+      sets.push(matched.filter((m) => keyCols.every((c, i) => normKey(m.v[c]) === want[i])).map((x) => x.r));
+    }
+  }
+  const key = `${ctx.f.id}|${info.id}`;
+  const earlier = (ctx.hist[key] || []).map(unrle);
+  for (const s of sets) {
+    if (!s.length) continue;
+    for (const b of earlier) {
+      const d = symDiff(s, b);
+      if (d > 0 && d < K_MIN) return refuse("That overlaps too closely with an earlier answer.", "refused: overlaps an earlier answer");
+    }
+  }
+  out.commit = { key, sets };
   const where = q.filter?.length ? ` where ${describeFilters(q.filter)}` : "";
   let answer;
   if (!G) {

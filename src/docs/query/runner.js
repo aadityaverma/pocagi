@@ -38,6 +38,19 @@ export function loadTable(idx, info) {
   return { info, rows, idx };
 }
 
+/** Row numbers (sheet rows) a table query's filter matches, total rows excluded the way the runner does. */
+export function matchedRows(tbl, q) {
+  const { info } = tbl;
+  const filters = (q.filter ?? []).map((f) => makeFilter(info, f, []));
+  const wantsTotal = (q.filter ?? []).some((f) => typeof f.value === "string" && TOTAL_ROW.test(f.value));
+  const out = [];
+  for (const row of tbl.rows) {
+    if (info.totalRows.has(row.r) && !wantsTotal) continue;
+    if (filters.every((f) => f.test(row.v))) out.push(row);
+  }
+  return out;
+}
+
 /** Find a column by name: exact, then case/space/punctuation-insensitive. */
 export function findColumn(info, name) {
   const want = nk(name);

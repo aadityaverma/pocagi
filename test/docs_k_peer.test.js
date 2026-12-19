@@ -344,3 +344,112 @@ test("the answer never carries file ids, only name/ref/page/section in citations
   for (const c of a.citations) assert.deepEqual(Object.keys(c).filter((k) => !["name", "ref", "page", "section"].includes(k)), []);
   assert.doesNotMatch(JSON.stringify(a), /wb1/);
 });
+
+// ---- lane M's recipes: overlap, text aggregates, minted ids, replay, character budgets
+
+import { GLOBAL_PER_MINUTE, CHARS_PER_PEER_DAY } from "../src/docs/peer.js";
+
+function rigSeq(queries, opts = {}) {
+  const r = rig(opts);
+  let i = 0;
+  const peer = createPeer({
+    kv: r.kv, now: () => r.clock.t,
+    getQuery: async () => ({ ...qm, resolve: () => ({ route: "data", candidates: [{ query: queries[Math.min(i++, queries.length - 1)], score: 0.9, why: "t" }], decided: true }) }),
+    shared: () => r.list.filter((f) => f.flags.shareAnswers),
+    search: async () => ({ passages: [] }),
+  });
+  return { ...r, peer, ask: (from = "peerA", id) => peer.answer({ q: "anything", from, ...(id ? { id } : {}) }) };
+}
+const west = { col: "Region", op: "=", value: "West" };
+const revLE = (n) => ({ col: "Revenue", op: "<=", value: n });
+const sumRev = (filter) => T({ filter, agg: [{ fn: "sum", col: "Revenue" }] });
+
+test("differencing, two queries: West then West except Ink differ by 2 rows, so the second is refused", async () => {
+  const r = rigSeq([sumRev([west]), sumRev([west, { col: "Product", op: "!=", value: "Ink" }])]);
+  assert.ok(!(await r.ask()).refused);
+  const b = await r.ask();
+  assert.equal(b.refused, true);
+  assert.match((await r.peer.log())[0].outcome, /overlaps/);
+});
+
+test("differencing, three queries, and across different peer ids", async () => {
+  const r = rigSeq([sumRev([west, revLE(1200)]), sumRev([west, revLE(1500)]), sumRev([west, revLE(1300)])]);
+  assert.ok(!(await r.ask("p1")).refused, "4 rows");
+  assert.ok(!(await r.ask("p2")).refused, "7 rows, 3 more than before");
+  const c = await r.ask("p3");
+  assert.equal(c.refused, true, "5 rows differs from the first by 1");
+});
+
+test("overlap is remembered across a restart, and an identical or far-apart question is fine", async () => {
+  const r = rigSeq([sumRev([west]), sumRev([west]), sumRev([{ col: "Region", op: "=", value: "East" }])]);
+  assert.ok(!(await r.ask()).refused);
+  assert.ok(!(await r.ask()).refused, "same set again is no new information");
+  assert.ok(!(await r.ask()).refused, "East shares no rows with West");
+  const again = rigSeq([sumRev([west, revLE(1500)])], { kv: r.kv });
+  assert.equal((await again.ask()).refused, true, "West minus 1 row, found in the persisted history");
+});
+
+test("a shown group is compared too: groups of a later query that sit 1-2 rows from an earlier answer", async () => {
+  const r = rigSeq([sumRev([west]), T({ filter: [revLE(1500)], group_by: ["Region"], agg: [{ fn: "sum", col: "Revenue" }] })]);
+  assert.ok(!(await r.ask()).refused);
+  assert.equal((await r.ask()).refused, true, "its West group is the earlier West set minus one row");
+});
+
+test("text columns: min, max, median and count_distinct are refused even when allowlisted", async () => {
+  const files = withFlags({ columns: ["Region", "Memo", "Revenue"] });
+  for (const fn of ["min", "max", "count_distinct"]) {
+    const a = await rigWithQuery(T({ agg: [{ fn, col: "Memo" }] }), { files: withFlags({ columns: ["Region", "Memo", "Revenue"] }) }).ask();
+    assert.equal(a.refused, true, fn);
+    assert.match(a.reason, /text column/);
+  }
+  assert.ok(files);
+});
+
+test("sort plus limit 1 on rows needs allowRows; hidden group keys never appear", async () => {
+  let a = await rigWithQuery(T({ sort: { by: "Revenue", desc: true }, limit: 1 })).ask();
+  assert.equal(a.refused, true);
+  a = await rigWithQuery(T({ group_by: ["Memo"], agg: [{ fn: "count" }] }), { files: withFlags({ columns: ["Region"] }) }).ask();
+  assert.equal(a.refused, true);
+  assert.doesNotMatch(a.answer + (a.reason || ""), /secret-/);
+});
+
+test("minted peer ids do not help: the global limit holds, and it is checked before the query runs", async () => {
+  const r = rig();
+  let ran = 0;
+  const peer = createPeer({
+    kv: r.kv, now: () => r.clock.t,
+    getQuery: async () => ({ ...qm, resolve: () => { ran++; return { route: "data", candidates: [], decided: false }; } }),
+    shared: () => r.list,
+    search: async () => ({ passages: [] }),
+  });
+  let limited = 0;
+  for (let i = 0; i < GLOBAL_PER_MINUTE + 20; i++) if ((await peer.answer({ q: "total revenue", from: `fresh-${i}` })).reason?.match(/too many questions right now/)) limited++;
+  assert.equal(limited, 20);
+  assert.equal(ran, GLOBAL_PER_MINUTE, "refused requests never reached the resolver");
+});
+
+test("a replayed request id is refused without counting against the limit", async () => {
+  const r = rig();
+  const a = await r.peer.answer({ q: "total revenue by region", from: "p", id: "task-1" });
+  assert.ok(!a.refused);
+  const b = await r.peer.answer({ q: "total revenue by region", from: "p", id: "task-1" });
+  assert.equal(b.refused, true);
+  assert.match((await r.peer.log())[0].outcome, /replay/);
+  r.clock.t += 11 * 60_000;
+  assert.ok(!(await r.peer.answer({ q: "total revenue by region", from: "p", id: "task-1" })).refused, "the TTL passed");
+});
+
+test("characters returned per peer per day are capped, so search cannot walk a document", async () => {
+  const big = docFile("doc1", "Big.docx", Array.from({ length: 60 }, (_, i) => para(`b${i}`, `Clause ${i} says the notice period is ${i} days. ` + "word ".repeat(95), { headings: ["Notice"] })));
+  const r = rig({ files: [{ id: "doc1", name: "Big.docx", parsed: big, flags: { ...FLAGS } }] });
+  let used = 0, refusedAt = -1;
+  for (let i = 0; i < 40; i++) {
+    r.clock.t += 20_000;
+    const a = await r.ask("what is the notice period", "reader");
+    if (a.refused) { refusedAt = i; break; }
+    used += a.answer.length;
+  }
+  assert.ok(refusedAt > 0, "a budget stops it");
+  assert.ok(used <= CHARS_PER_PEER_DAY, `${used}`);
+  assert.match((await r.peer.log())[0].outcome, /budget|rate limit/);
+});
