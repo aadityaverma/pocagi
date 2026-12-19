@@ -2,12 +2,15 @@
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost|.+\.test)$/;
 
-// The pocagi relay that also carries Helia's gossipsub topics: the same
-// `/dns4/<page host>/tcp/8443/wss` the libp2p transport dials (fallback.rs
-// `relay_addr`). Local hosts get none (tests pass `helia_boot`).
+// The pocagi relay that also carries Helia's gossipsub topics, at the address
+// the libp2p transport dials (fallback.rs `public_relay_addr`). Local hosts get
+// none (tests pass `helia_boot`).
 export function defaultBoot(hostname) {
   if (!hostname || LOCAL_HOST.test(hostname) || /^[\d.]+$/.test(hostname)) return [];
-  return [`/dns4/${hostname}/tcp/8443/wss`];
+  // Same rule as fallback.rs `public_relay_addr`: the tailnet serves the relay on
+  // :8443; public hosts reach it as relay.<host> on 443 (Cloudflare Tunnel).
+  if (hostname.endsWith(".ts.net")) return [`/dns4/${hostname}/tcp/8443/wss`];
+  return [`/dns4/relay.${hostname.replace(/^www\./, "")}/tcp/443/wss`];
 }
 
 export function params(g = globalThis) {
