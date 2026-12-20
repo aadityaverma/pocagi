@@ -29,6 +29,7 @@
     "@libp2p/circuit-relay-v2": "^4.2.20",
     "@libp2p/gossipsub": "^17.2.7",
     "@libp2p/identify": "^4.1.21",
+    "@libp2p/ping": "^3.1.20",
     "@libp2p/noise": "^17.0.13",
     "@libp2p/peer-id": "^6.0.19",
     "@libp2p/webrtc": "^8.0.2",

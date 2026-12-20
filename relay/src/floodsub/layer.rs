@@ -78,6 +78,8 @@ pub struct FloodsubStats {
     pub dropped_dup: u64,
     /// Recipient had too many unconfirmed sends queued.
     pub dropped_backpressure: u64,
+    /// Peers that refused the floodsub protocol (kept connected, not forwarded to).
+    pub not_floodsub: u64,
 }
 
 impl FloodsubStats {
@@ -269,6 +271,14 @@ impl Floodsub {
         }
     }
 
+    /// `peer_id` refused the floodsub protocol: it gets no more floodsub sends and
+    /// anything it might send is ignored (it is not in `connected_peers`).
+    fn not_floodsub(&mut self, peer_id: &PeerId) {
+        self.connected_peers.remove(peer_id);
+        self.inflight.remove(peer_id);
+        self.stats.not_floodsub += 1;
+    }
+
     /// Last connection of `peer_id` closed: drop every per-peer entry.
     pub(crate) fn peer_gone(&mut self, peer_id: &PeerId) {
         self.connected_peers.remove(peer_id);
@@ -288,6 +298,11 @@ impl Floodsub {
             return;
         }
         self.peer_gone(&e.peer_id);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_refuse(&mut self, peer: PeerId) {
+        self.on_connection_handler_event(peer, ConnectionId::new_unchecked(7), Err(libp2p::swarm::StreamUpgradeError::NegotiationFailed));
     }
 
     #[cfg(test)]
@@ -373,6 +388,15 @@ impl NetworkBehaviour for Floodsub {
                         self.inflight.remove(&propagation_source);
                     }
                 }
+                return;
+            }
+            // The peer doesn't speak floodsub (a Helia browser here only for its gossipsub
+            // topics). It is not an error: stop sending it floodsub and keep the connection,
+            // which its other protocols are using. Closing it, as upstream floodsub does,
+            // dropped every Helia browser about 10-20 s after it joined.
+            Err(libp2p::swarm::StreamUpgradeError::NegotiationFailed) => {
+                log::debug!("floodsub not supported by {propagation_source}; not forwarding to it");
+                self.not_floodsub(&propagation_source);
                 return;
             }
             Err(e) => {
@@ -604,5 +628,30 @@ mod tests {
         }
         assert_eq!(f.inflight[&b], MAX_INFLIGHT_PER_PEER);
         assert_eq!(f.take_stats().dropped_backpressure, 50);
+    }
+
+    #[test]
+    fn a_peer_without_floodsub_is_kept_connected_and_skipped() {
+        let mut l = limits();
+        l.burst = 1000.0;
+        l.rate = 1000.0;
+        let mut f = Floodsub::new(PeerId::random(), l);
+        f.subscribe(Topic::new(T));
+        let (a, b, helia) = (PeerId::random(), PeerId::random(), PeerId::random());
+        for p in [a, b, helia] {
+            f.test_connect(p);
+        }
+        f.events.clear();
+        f.test_refuse(helia);
+        // No CloseConnection: its gossipsub (Helia) keeps using the connection.
+        assert!(f.events.iter().all(|e| !matches!(e, ToSwarm::CloseConnection { .. })), "connection kept");
+        assert!(!f.connected_peers.contains_key(&helia) && !f.inflight.contains_key(&helia));
+        assert_eq!(f.take_stats().not_floodsub, 1);
+        // Real floodsub peers still get forwarded messages.
+        f.handle_rpc(a, rpc(vec![msg(a, 1, 1, T)]), Instant::now());
+        assert_eq!(f.inflight.get(&b).copied(), Some(1));
+        // Anything the refusing peer might send is ignored.
+        f.handle_rpc(helia, rpc(vec![msg(helia, 2, 1, T)]), Instant::now());
+        assert_eq!(f.take_stats().forwarded, 1);
     }
 }

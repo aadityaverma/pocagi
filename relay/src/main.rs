@@ -197,9 +197,9 @@ async fn main() -> anyhow::Result<()> {
                 let g = std::mem::take(&mut gstats);
                 let (fp, fl, fi, fs) = swarm.behaviour().floodsub.state_sizes();
                 log::info!(
-                    "stats: conns={connected} | floodsub forwarded={} dropped={} (oversize={} rate={} global_rate={} invalid={} backpressure={}) dup={} | gossipsub accepted={} rejected={} (rate={} size={} topic={}) | state: flood_peers={fp} flood_limiter={fl} flood_inflight={fi} flood_seen={fs} gossip_limiter={}",
+                    "stats: conns={connected} | floodsub forwarded={} dropped={} (oversize={} rate={} global_rate={} invalid={} backpressure={}) dup={} not_floodsub={} | gossipsub accepted={} rejected={} (rate={} size={} topic={}) | state: flood_peers={fp} flood_limiter={fl} flood_inflight={fi} flood_seen={fs} gossip_limiter={}",
                     f.forwarded, f.dropped(), f.dropped_oversize, f.dropped_rate, f.dropped_global_rate,
-                    f.dropped_invalid, f.dropped_backpressure, f.dropped_dup,
+                    f.dropped_invalid, f.dropped_backpressure, f.dropped_dup, f.not_floodsub,
                     g.accepted, g.rejected(), g.rejected_rate, g.rejected_size, g.rejected_topic,
                     gossip_limiter.len(),
                 );
@@ -214,12 +214,12 @@ async fn main() -> anyhow::Result<()> {
                     connected += 1;
                     log::debug!("peer joined: {peer_id} ({connected} connected)");
                 }
-                SwarmEvent::ConnectionClosed { peer_id, num_established, .. } => {
+                SwarmEvent::ConnectionClosed { peer_id, num_established, cause, .. } => {
                     connected = connected.saturating_sub(1);
                     if num_established == 0 {
                         gossip_limiter.remove(&peer_id);
                     }
-                    log::debug!("peer left: {peer_id} ({connected} connected)");
+                    log::debug!("peer left: {peer_id} ({connected} connected), cause: {cause:?}");
                 }
                 SwarmEvent::Behaviour(RelayBehaviourEvent::Gossipsub(ev)) => match ev {
                     gossipsub::Event::Subscribed { peer_id, topic } => {

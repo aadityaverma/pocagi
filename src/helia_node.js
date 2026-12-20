@@ -17,6 +17,7 @@ import { webSockets } from "@libp2p/websockets";
 import { webRTC } from "@libp2p/webrtc";
 import { circuitRelayTransport } from "@libp2p/circuit-relay-v2";
 import { identify } from "@libp2p/identify";
+import { ping } from "@libp2p/ping";
 import { noise } from "@libp2p/noise";
 import { yamux } from "@libp2p/yamux";
 import { multiaddr } from "@multiformats/multiaddr";
@@ -41,7 +42,10 @@ async function build({ boot, only }) {
         connectionEncrypters: [noise()],
         streamMuxers: [yamux()],
         connectionGater: { denyDialMultiaddr: () => false },
-        services: { identify: identify(), pubsub },
+        // ping: js-libp2p's connection monitor pings every peer and aborts the link when
+        // that fails. rust-libp2p's ping stops answering on a connection whose remote
+        // refused ping, so without this the relay link dropped ~20 s after joining.
+        services: { identify: identify(), ping: ping(), pubsub },
       },
     });
   }
