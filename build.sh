@@ -97,6 +97,7 @@ npx --no-install esbuild src/pwa/sw.js --bundle --format=iife --outfile="$OUT_DI
 sed "s/__BUILD__/$BUILD_ID/g" "$OUT_DIR/sw.js" > "$OUT_DIR/sw.js.tmp" && mv "$OUT_DIR/sw.js.tmp" "$OUT_DIR/sw.js"
 grep -q "__BUILD__" "$OUT_DIR/sw.js" && { echo "ERROR: unstamped __BUILD__ left in sw.js" >&2; exit 1; }
 cp src/pwa/pwa.js src/pwa/manifest.webmanifest "$OUT_DIR/"
+mkdir -p "$OUT_DIR/icons" && cp src/pwa/icons/icon-192.png src/pwa/icons/icon-512.png "$OUT_DIR/icons/"
 
 echo "=== Generating JS bindings ==="
 wasm-bindgen "$WASM_IN" \
