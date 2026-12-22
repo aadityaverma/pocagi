@@ -192,20 +192,33 @@ test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B over the WebRTC mesh
   await a.waitSnap((s) => s.peers.length >= 1, 60_000, "A sees B");
   await b.waitSnap((s) => s.peers.length >= 1, 60_000, "B sees A");
   const toChat = (p) => p.click(495, 13); // the "LLM Chat" tab; the swarm session keeps running
-  await toChat(a);
-  await sleep(1500);
-  await a.click(321, 76); // A: Load model (downloads from Hugging Face)
-  await a.waitConsole(/Model initialized/, 900_000);
-  await sleep(10_000); // A advertises its shards to its peers
-  await toChat(b);
-  await sleep(1500);
-  await b.click(321, 76); // B: Load model; the weights can only come from A
-  await b.waitConsole(/Model share: \d+ shard/, 300_000);
-  const share = b.console.find((l) => /Model share: \d+ shard/.test(l));
-  console.log(`[model transfer] B: ${share}`);
-  await b.waitConsole(/Model initialized/, 600_000);
-  const n = Number(/Model share: (\d+) shard/.exec(share)[1]);
-  expect(n, `B got shards from A (${share})`).toBeGreaterThan(0);
+  const t0 = Date.now();
+  let tB = t0;
+  const dump = () => {
+    // full consoles of both peers, so a failure shows have/want/meta and Helia lines
+    for (const p of [a, b]) console.log(`[model transfer] ---- full console of ${p.name} (${p.console.length} lines) ----\n${p.console.join("\n")}`);
+  };
+  try {
+    await toChat(a);
+    await sleep(1500);
+    await a.click(321, 76); // A: Load model (downloads from Hugging Face)
+    await a.waitConsole(/Model initialized/, 900_000);
+    await sleep(10_000); // A advertises its shards to its peers
+    await toChat(b);
+    await sleep(1500);
+    tB = Date.now();
+    await b.click(321, 76); // B: Load model; the weights can only come from A
+    await b.waitConsole(/Model share: \d+ shard/, 300_000);
+    const share = b.console.find((l) => /Model share: \d+ shard/.test(l));
+    console.log(`[model transfer] B: ${share} (${Math.round((Date.now() - t0) / 1000)} s after starting A's load)`);
+    await b.waitConsole(/Model initialized/, 600_000);
+    const n = Number(/Model share: (\d+) shard/.exec(share)[1]);
+    expect(n, `B got shards from A (${share})`).toBeGreaterThan(0);
+  } catch (e) {
+    dump();
+    throw e;
+  }
+  console.log(`[model transfer] B had the model ${Math.round((Date.now() - tB) / 1000)} s after clicking Load; total ${Math.round((Date.now() - t0) / 1000)} s`);
   const body = await b.page.screenshot();
   await testInfo.attach("B-loaded", { body, contentType: "image/png" });
 });

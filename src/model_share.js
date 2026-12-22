@@ -131,7 +131,7 @@ class PeerLink {
     const open = () => this.owner.advertiseTo(this);
     if (channel.readyState === "open") open();
     else channel.onopen = open;
-    channel.onclose = () => this.owner.removePeer(peerId);
+    channel.onclose = () => this.owner.removePeer(peerId, this);
   }
 
   send(obj) {
@@ -264,10 +264,13 @@ export class ModelShare {
   addPeer(peerId, channel) {
     this.peers.get(peerId)?.ch.close?.();
     this.peers.set(peerId, new PeerLink(peerId, channel, this));
+    console.info(`Model share: peer ${peerId} linked (${this.peers.size} peer(s))`);
   }
 
-  removePeer(peerId) {
-    this.peers.delete(peerId);
+  /** Remove `peerId`; with `link`, only if the map still holds that exact link (a late close of a replaced channel must not drop its successor). */
+  removePeer(peerId, link) {
+    if (link !== undefined && this.peers.get(peerId) !== link) return false;
+    return this.peers.delete(peerId);
   }
 
   async advertiseTo(link) {
@@ -291,6 +294,9 @@ export class ModelShare {
   async getShard(url, expected) {
     if (!expected?.sha256) return null; // no trusted hash: never accept peer bytes
     const candidates = [...this.peers.values()].filter((p) => !p.bad && p.have.has(url));
+    if (!candidates.length) {
+      console.info(`Model share: no peer advertises ${url.split("/").pop()} (${this.peers.size} peer(s), have: ${[...this.peers.values()].map((p) => p.have.size).join(",")})`);
+    }
     for (const link of candidates) {
       try {
         const bytes = await link.download(url, { stallMs: this.stallMs });
@@ -300,8 +306,9 @@ export class ModelShare {
         }
         link.bad = true;
         this.stats.rejected++;
-      } catch {
+      } catch (e) {
         // refusal/stall: try the next peer, do not mark bad (may just be busy)
+        console.info(`Model share: ${link.peerId} did not deliver ${url.split("/").pop()}: ${e?.message ?? e}`);
       }
     }
     this.stats.fallbacks++;

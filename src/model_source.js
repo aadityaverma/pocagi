@@ -1,8 +1,8 @@
 // Ordered shard sources for peer model sharing (backlog 2.9b).
 //
 //   Cache API hit  (handled by prefetchViaPeers: cached shards are skipped)
-//   -> Helia, by CID looked up from the sha256 the HF tree API publishes
 //   -> lane I2's WebRTC data-channel peers (src/model_share.js)
+//   -> Helia, by CID looked up from the sha256 the HF tree API publishes (capped, room-only)
 //   -> null  (WebLLM then downloads from Hugging Face)
 //
 // Every byte from every non-HF source goes through verifyShard() against the
@@ -18,7 +18,7 @@ export class ShardSource {
    * @param {{getShard:Function}|null} o.peers the I2 ModelShare hub
    * @param {number} [o.heliaTimeoutMs] hard cap on one Helia attempt (stall timeout lives inside fetch)
    */
-  constructor({ helia, peers, heliaTimeoutMs = 60_000 }) {
+  constructor({ helia, peers, heliaTimeoutMs = 8_000 }) {
     this.getHelia = helia;
     this.peers = peers;
     this.heliaTimeoutMs = heliaTimeoutMs;
@@ -62,18 +62,21 @@ export class ShardSource {
   /** Verified bytes or null. `expected` = {sha256,size} from the HF tree API. */
   async get(url, expected) {
     if (!expected?.sha256) return null;
-    const viaHelia = await this.fromHelia(url, expected);
-    if (viaHelia) {
-      this.provide(expected, viaHelia); // already in Helia's store if fetched, but keep the index/announce in step
-      return viaHelia;
-    }
+    // Mesh peers first: they answer in milliseconds (no candidates -> null at once), while
+    // Helia has to find providers. Helia is capped at heliaTimeoutMs per shard.
     const viaPeers = this.peers ? await this.peers.getShard(url, expected).catch(() => null) : null;
     if (viaPeers) {
       this.stats.peers++;
       this.provide(expected, viaPeers);
       return viaPeers;
     }
+    const viaHelia = await this.fromHelia(url, expected);
+    if (viaHelia) {
+      this.provide(expected, viaHelia); // already in Helia's store if fetched, but keep the index/announce in step
+      return viaHelia;
+    }
     this.stats.fallbacks++;
+    console.info(`Model share: ${url.split("/").pop()} from neither peers nor Helia (${JSON.stringify(this.stats)})`);
     return null;
   }
 

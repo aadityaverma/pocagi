@@ -185,3 +185,20 @@ test("prefetchViaPeers is a no-op when the HF API is unreachable", async () => {
     cache: {}, getFromPeers: async () => assert.fail("must not be asked") });
   assert.deepEqual(r, { fromPeers: 0, skipped: 0 });
 });
+
+test("removePeer is identity-checked: a late close of a replaced channel keeps the re-added peer", async () => {
+  const hub = holder(new Map());
+  const [a1] = pair();
+  const [a2] = pair();
+  hub.addPeer("P", a1);
+  const first = hub.peers.get("P");
+  hub.addPeer("P", a2); // mesh re-adds the same peer id
+  const second = hub.peers.get("P");
+  assert.notEqual(first, second);
+  assert.ok(a1.closed, "old channel closed");
+  a1.onclose(); // the old channel's close event fires late
+  assert.equal(hub.peers.get("P"), second, "new link survives the late close");
+  a2.onclose();
+  assert.equal(hub.peers.has("P"), false, "closing the current link removes it");
+  assert.equal(hub.removePeer("P"), false);
+});

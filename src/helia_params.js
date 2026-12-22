@@ -21,6 +21,8 @@ export function params(g = globalThis) {
     boot: given != null
       ? given.split(",").map((s) => s.trim()).filter(Boolean)
       : defaultBoot(g.location?.hostname),
-    only: q.get("helia_only") === "1",
+    // Model sharing alone (share_model=1, no `signal=helia`) uses the room-only config too:
+    // the full browser defaults dial the public IPFS network (slow, and beyond the room).
+    only: q.get("helia_only") === "1" || (q.get("share_model") === "1" && !/(^|[\s,+])helia($|[\s,+])/i.test(q.get("signal") ?? "")),
   };
 }
