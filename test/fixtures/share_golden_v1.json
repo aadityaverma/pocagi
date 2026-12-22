@@ -1,0 +1,123 @@
+{
+ "note": "Golden fixture for pocagi.share/v1. signed_bytes = DOMAIN || canonical; DOMAIN = 'pocagi.share.v1' + NUL. Rust: canonical must equal identity.rs write_canonical over the serde_json::Value parsed from the envelope JSON; the signature is Ed25519 (RFC 8032, deterministic) by the key with this 32-byte seed.",
+ "domain_hex": "706f636167692e73686172652e763100",
+ "seed_hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+ "pk": "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664",
+ "peer_id": "65b60673d6ed884b",
+ "envelope": {
+  "schema": "pocagi.share/v1",
+  "createdAt": "2026-12-22T10:00:00Z",
+  "app": {
+   "build": "abcd1234",
+   "web": "pocagi 0.1"
+  },
+  "question": "Total revenue by region é \"quoted\" \\ back\nline\ttab \u0001 ☃ 😀",
+  "summary": "East: 3,000; West: 2,500.",
+  "nodes": [
+   {
+    "type": "heading",
+    "md": "Revenue by Region"
+   },
+   {
+    "type": "table",
+    "columns": [
+     "Group",
+     "Value"
+    ],
+    "rows": [
+     [
+      "East",
+      "3,000"
+     ],
+     [
+      "West",
+      "2,500"
+     ]
+    ]
+   },
+   {
+    "type": "stat",
+    "label": "Total",
+    "value": "5,500",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "citations": [
+   {
+    "label": "a shared file",
+    "ref": "A1:E25"
+   }
+  ],
+  "whatif": {
+   "inputs": [
+    {
+     "name": "rate",
+     "label": "Rate",
+     "value": 8.5,
+     "min": 1,
+     "max": 20
+    }
+   ],
+   "outputs": [
+    {
+     "label": "EMI",
+     "value": "43,391",
+     "formula": "=PMT(rate/12,years*12,-amount)"
+    }
+   ]
+  },
+  "matchRate": 0.99,
+  "notes": [
+   "n1"
+  ],
+  "app_export": null
+ },
+ "canonical": "{\"app\":{\"build\":\"abcd1234\",\"web\":\"pocagi 0.1\"},\"app_export\":null,\"citations\":[{\"label\":\"a shared file\",\"ref\":\"A1:E25\"}],\"createdAt\":\"2026-12-22T10:00:00Z\",\"matchRate\":0.99,\"nodes\":[{\"md\":\"Revenue by Region\",\"type\":\"heading\"},{\"columns\":[\"Group\",\"Value\"],\"rows\":[[\"East\",\"3,000\"],[\"West\",\"2,500\"]],\"type\":\"table\"},{\"delta\":\"\",\"label\":\"Total\",\"trend\":\"flat\",\"type\":\"stat\",\"value\":\"5,500\"}],\"notes\":[\"n1\"],\"question\":\"Total revenue by region é \\\"quoted\\\" \\\\ back\\nline\\ttab \\u0001 ☃ 😀\",\"schema\":\"pocagi.share/v1\",\"summary\":\"East: 3,000; West: 2,500.\",\"whatif\":{\"inputs\":[{\"label\":\"Rate\",\"max\":20,\"min\":1,\"name\":\"rate\",\"value\":8.5}],\"outputs\":[{\"formula\":\"=PMT(rate/12,years*12,-amount)\",\"label\":\"EMI\",\"value\":\"43,391\"}]}}",
+ "signed_bytes_hex": "706f636167692e73686172652e7631007b22617070223a7b226275696c64223a226162636431323334222c22776562223a22706f6361676920302e31227d2c226170705f6578706f7274223a6e756c6c2c226369746174696f6e73223a5b7b226c6162656c223a2261207368617265642066696c65222c22726566223a2241313a453235227d5d2c22637265617465644174223a22323032362d31322d32325431303a30303a30305a222c226d6174636852617465223a302e39392c226e6f646573223a5b7b226d64223a22526576656e756520627920526567696f6e222c2274797065223a2268656164696e67227d2c7b22636f6c756d6e73223a5b2247726f7570222c2256616c7565225d2c22726f7773223a5b5b2245617374222c22332c303030225d2c5b2257657374222c22322c353030225d5d2c2274797065223a227461626c65227d2c7b2264656c7461223a22222c226c6162656c223a22546f74616c222c227472656e64223a22666c6174222c2274797065223a2273746174222c2276616c7565223a22352c353030227d5d2c226e6f746573223a5b226e31225d2c227175657374696f6e223a22546f74616c20726576656e756520627920726567696f6e20c3a9205c2271756f7465645c22205c5c206261636b5c6e6c696e655c74746162205c753030303120e2988320f09f9880222c22736368656d61223a22706f636167692e73686172652f7631222c2273756d6d617279223a22456173743a20332c3030303b20576573743a20322c3530302e222c22776861746966223a7b22696e70757473223a5b7b226c6162656c223a2252617465222c226d6178223a32302c226d696e223a312c226e616d65223a2272617465222c2276616c7565223a382e357d5d2c226f757470757473223a5b7b22666f726d756c61223a223d504d5428726174652f31322c79656172732a31322c2d616d6f756e7429222c226c6162656c223a22454d49222c2276616c7565223a2234332c333931227d5d7d7d",
+ "sig": "d72af2322e116cf075be1f9a580b160d82b87777026cc9f4062582f278671ce15fcb9421ac534b58870807d54a8272d2376acbb9cd5014e7340ca5a7f1460802",
+ "canon_cases": [
+  {
+   "input": {
+    "b": 1,
+    "a": [
+     true,
+     false,
+     null
+    ],
+    "c": {
+     "z": "x",
+     "y": 0
+    }
+   },
+   "canonical": "{\"a\":[true,false,null],\"b\":1,\"c\":{\"y\":0,\"z\":\"x\"}}"
+  },
+  {
+   "input": {
+    "k": "q\"\\\n\r\t\b\f\u0001\u001f"
+   },
+   "canonical": "{\"k\":\"q\\\"\\\\\\n\\r\\t\\b\\f\\u0001\\u001f\"}"
+  },
+  {
+   "input": {
+    "n": [
+     0,
+     0,
+     1,
+     -7,
+     8.5,
+     0.00001,
+     123456789012345.5,
+     9007199254740991
+    ]
+   },
+   "canonical": "{\"n\":[0,0,1,-7,8.5,0.00001,123456789012345.5,9007199254740991]}"
+  },
+  {
+   "input": {
+    "u": "é"
+   },
+   "canonical": "{\"u\":\"é\"}"
+  }
+ ]
+}

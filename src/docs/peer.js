@@ -575,3 +575,31 @@ function answerWhatIf(ctx, q) {
   return { files: [ctx.f.name], kind: "whatif", answer: r.summary, citations: citationsOf(ctx, r) };
 }
 
+
+// ---- sharing an analysis (lane A2): the same rules, applied to one answer the user publishes
+
+/** Gate one query for a share. Calls the private answerQuery unchanged, with `flags` laid over the file's own flags,
+ *  so K_MIN, complementary suppression, column allowlists, ROW_CAP, the text-column refusals and the cell rules all
+ *  apply exactly as they do for a peer. `ctx` = { qm, graphOf?, hist?, t?, histMax? }. Returns the same value as a
+ *  peer answer: { answer, citations, kind, files, commit? } or { refused, reason, outcome }. It never writes the
+ *  overlap history; the caller records `commit` only when the user publishes. */
+export async function shareGate(query, file, flags, ctx) {
+  const f = { ...file, flags: { ...file.flags, ...flags } };
+  return answerQuery(query, new Map([[f.id, f]]), ctx.qm, ctx.graphOf || (() => null), ctx.hist || {}, ctx.t ?? Date.now(), ctx.histMax ?? HISTORY_SETS);
+}
+
+/** Record what a published share gave away (`commit` from shareGate, `hist` as kept under "peerSets2"), the same way
+ *  an answered peer question is recorded, so later answers and shares see the overlap. Call it on Publish only. */
+export function shareHistoryAdd(hist, commit, t) {
+  purge(hist, t);
+  const list = (hist[commit.key] ||= []);
+  for (const set of commit.sets) {
+    if (!set.length) continue;
+    const n = set.length;
+    const same = list.find((e) => e.n === n && symDiff(set, unrle(e.s)) === 0);
+    if (same) same.t = t; else list.push({ t, n, s: rle(set) });
+  }
+  delete hist[commit.key];
+  hist[commit.key] = list;
+  return hist;
+}
