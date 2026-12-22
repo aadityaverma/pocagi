@@ -154,9 +154,12 @@ class PeerLink {
     } catch {
       return;
     }
-    if (m.t === "have" && Array.isArray(m.urls)) {
+    if (m.t === "sync") {
+      this.owner.advertiseTo(this); // peer asks for a fresh holdings list
+    } else if (m.t === "have" && Array.isArray(m.urls)) {
       this.have = new Set(m.urls.filter((u) => typeof u === "string"));
       console.info(`Model share: ${this.peerId} advertises ${this.have.size} shard(s)`);
+      this.owner.onHave?.();
     } else if (m.t === "want") {
       this.serve(m.id, m.url);
     } else if (m.t === "meta") {
@@ -252,7 +255,7 @@ export class ModelShare {
    * @param {(url:string) => Promise<Uint8Array|null>} deps.readCached
    * @param {number} [deps.stallMs]
    */
-  constructor({ listCachedShards, readCached, stallMs = STALL_MS }) {
+  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000 }) {
     this.listCachedShards = listCachedShards;
     this.readCached = readCached;
     this.stallMs = stallMs;
@@ -260,6 +263,44 @@ export class ModelShare {
     this.uploading = 0;
     this.nextId = 1;
     this.stats = { fromPeers: 0, rejected: 0, fallbacks: 0 };
+    this.haveWaiters = new Set();
+    this.waitedForHave = false;
+    this.haveWaitMs = haveWaitMs;
+  }
+
+  onHave() {
+    for (const fn of [...this.haveWaiters]) fn();
+  }
+
+  /**
+   * No connected peer lists `url` yet: a peer may still be loading, or its holdings message
+   * may be late or lost. Ask for a fresh list and wait (once per session) for one that has it.
+   */
+  async waitForHolder(url) {
+    const has = () => [...this.peers.values()].some((p) => !p.bad && p.have.has(url));
+    if (has() || !this.peers.size || this.waitedForHave || !this.haveWaitMs) return has();
+    for (const link of this.peers.values()) {
+      try {
+        link.send({ t: "sync" });
+      } catch {
+        /* channel closed meanwhile */
+      }
+    }
+    await new Promise((resolve) => {
+      const done = () => {
+        if (!has()) return;
+        clearTimeout(timer);
+        this.haveWaiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        this.haveWaiters.delete(done);
+        resolve();
+      }, this.haveWaitMs);
+      this.haveWaiters.add(done);
+    });
+    if (!has()) this.waitedForHave = true; // peers really have nothing: do not stall every shard
+    return has();
   }
 
   addPeer(peerId, channel) {
@@ -296,6 +337,7 @@ export class ModelShare {
    */
   async getShard(url, expected) {
     if (!expected?.sha256) return null; // no trusted hash: never accept peer bytes
+    await this.waitForHolder(url);
     const candidates = [...this.peers.values()].filter((p) => !p.bad && p.have.has(url));
     if (!candidates.length) {
       console.info(`Model share: no peer advertises ${url.split("/").pop()} (${this.peers.size} peer(s), have: ${[...this.peers.values()].map((p) => p.have.size).join(",")})`);

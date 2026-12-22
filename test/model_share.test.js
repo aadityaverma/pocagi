@@ -22,6 +22,7 @@ const holder = (map) => new ModelShare({
   listCachedShards: async () => [...map.keys()],
   readCached: async (u) => map.get(u) ?? null,
   stallMs: 50,
+  haveWaitMs: 0,
 });
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
@@ -201,4 +202,23 @@ test("removePeer is identity-checked: a late close of a replaced channel keeps t
   a2.onclose();
   assert.equal(hub.peers.has("P"), false, "closing the current link removes it");
   assert.equal(hub.removePeer("P"), false);
+});
+
+test("getShard waits for a late holdings message and asks the peer to re-send (sync)", async () => {
+  const shard = bytesOf(40000);
+  const server = new ModelShare({ listCachedShards: async () => [], readCached: async (u) => (u === URL1 ? shard : null), stallMs: 500, haveWaitMs: 0 });
+  const client = new ModelShare({ listCachedShards: async () => [], readCached: async () => null, stallMs: 500, haveWaitMs: 2000 });
+  const [a, b] = pair();
+  server.addPeer("c", a);
+  client.addPeer("s", b);
+  await settle();
+  assert.equal(client.peers.get("s").have.size, 0, "empty holdings advertised first");
+  // the server obtains the shard later; only a sync request will make it advertise
+  server.listCachedShards = async () => [URL1];
+  const got = await client.getShard(URL1, { sha256: await sha256Hex(shard), size: shard.length });
+  assert.deepEqual(got, shard);
+  // nothing to wait for twice: peers that truly lack a shard do not stall every call
+  const t0 = Date.now();
+  assert.equal(await client.getShard(URL1.replace("0", "9"), { sha256: "a".repeat(64), size: 1 }), null);
+  assert.ok(Date.now() - t0 < 2500);
 });
