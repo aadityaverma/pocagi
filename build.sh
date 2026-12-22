@@ -90,6 +90,14 @@ sed "s/__BUILD__/$BUILD_ID/g" "$EGUI_DIR/web_demo/index.html" > "$OUT_DIR/index.
 grep -q "__BUILD__" "$OUT_DIR/index.html" && { echo "ERROR: unstamped __BUILD__ left in index.html" >&2; exit 1; }
 echo "build $BUILD_ID"
 
+echo "=== Service worker + PWA files (stamped with $BUILD_ID) ==="
+# src/pwa/sw.js is bundled (routes.js inlined) into the iife the browser runs as a
+# classic worker; __BUILD__ becomes this build's stamp so the cache name is per build.
+npx --no-install esbuild src/pwa/sw.js --bundle --format=iife --outfile="$OUT_DIR/sw.js"
+sed "s/__BUILD__/$BUILD_ID/g" "$OUT_DIR/sw.js" > "$OUT_DIR/sw.js.tmp" && mv "$OUT_DIR/sw.js.tmp" "$OUT_DIR/sw.js"
+grep -q "__BUILD__" "$OUT_DIR/sw.js" && { echo "ERROR: unstamped __BUILD__ left in sw.js" >&2; exit 1; }
+cp src/pwa/pwa.js src/pwa/manifest.webmanifest "$OUT_DIR/"
+
 echo "=== Generating JS bindings ==="
 wasm-bindgen "$WASM_IN" \
   --out-dir "$OUT_DIR" \

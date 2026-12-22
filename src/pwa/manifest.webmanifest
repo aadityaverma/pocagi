@@ -1,0 +1,13 @@
+{
+  "name": "pocagi: a local LLM in your browser",
+  "short_name": "pocagi",
+  "description": "A small language model that runs entirely in your browser. Nothing leaves your machine.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#909090",
+  "theme_color": "#404040",
+  "icons": [
+    { "src": "./favicon.ico", "sizes": "any", "type": "image/x-icon" }
+  ]
+}
