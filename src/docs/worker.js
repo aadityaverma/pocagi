@@ -474,6 +474,20 @@ export function createDocsWorker(deps = {}) {
 
   // ---- API -------------------------------------------------------------------------------------------
 
+  /** A ready spreadsheet's graph, the engine and every cell's current value (formulas recalculated: a file may carry no saved values). */
+  async function appSheet(id) {
+    const e = files.get(id);
+    if (!e || !e.parsed) throw new Error("This file is not ready yet.");
+    if (!e.parsed.workbook) throw new Error("Only spreadsheets can become apps.");
+    const f = await loadFormula();
+    let g = graphs.get(id);
+    if (!g) { g = f.buildGraph(e.parsed.workbook); graphs.set(id, g); }
+    const r = f.recalc(g);
+    // a file may carry no saved values (or saved errors): recalculated values replace them, on a copy of the graph
+    const vals = new Map([...g.vals, ...(r._vals || [])]);
+    return { e, g: { ...g, vals }, f, vals };
+  }
+
   const api = {
     async ready() {
       await init();
@@ -624,6 +638,92 @@ export function createDocsWorker(deps = {}) {
       return true;
     },
 
+    /** Sheet -> app (lane A4): what-if candidates of a spreadsheet, `{inputs:[{cell,label,value,uses}], outputs:[{cell,label,value}]}`. */
+    async appSuggest(id) {
+      await init();
+      const { g, f, vals } = await appSheet(id);
+      const { suggest } = await import("../share/app_export.js");
+      void f;
+      return suggest(g, { vals });
+    },
+
+    /**
+     * Sheet -> app (lane A4, spec A2 section 7). Input {file, inputs:[{cell,label,min,max,step}], outputs:[{cell,label}],
+     * mode:"live"|"snapshot", approved:[cell], axes:[{cell,from,to,step}], shareName, title, description, dryRun}.
+     * Always answers with the preview (the slice, the size estimates, every constant that Live would embed); the
+     * unsigned envelope only when nothing is missing and `dryRun` is off. The share gate (peer.js shareGate) must pass
+     * for every chosen output and input first.
+     */
+    async appBuild(input) {
+      await init();
+      const id = String(input?.file ?? "");
+      const { e, g, f, vals } = await appSheet(id);
+      const A = await import("../share/app_export.js");
+      const { shareGate } = await import("./peer.js");
+      const { createFx } = await import("../share/fx_subset.js");
+      const mode = input.mode === "snapshot" ? "snapshot" : "live";
+      const shareName = !!input.shareName;
+      const slice = A.extractSlice(g, { inputs: (input.inputs || []).map((x) => x.cell), outputs: (input.outputs || []).map((x) => x.cell), vals });
+      const view = (extra = {}) => ({
+        ok: false, errors: [], warnings: slice.warnings, mode,
+        slice: { cells: slice.cells.size, functions: slice.functions, inputs: slice.inputs, outputs: slice.outputs, constants: slice.constants, formulas: slice.formulas },
+        ...extra,
+      });
+      if (!slice.ok) return view({ errors: slice.errors });
+      // the gate: the same rules a peer or a share goes through
+      const file = { id: e.status.id, name: e.status.name, parsed: e.parsed, flags: { ...e.status.flags } };
+      const ctx = { qm: await getQuery(), graphOf: (x) => graphs.get(x), hist: await peer.shareHist(), t: Date.now() };
+      const flags = { allowRows: false, allowWhatIf: true, shareName, columns: file.flags?.columns || [] };
+      const gateErrors = [];
+      // an app output is a what-if result (an input changed, an output watched), so it goes through the what-if gate;
+      // the cell rule (only aggregates of >= K_MIN rows) would refuse every computed output, constants have their own approval
+      const probe = await shareGate({ kind: "whatif", file: id, set: Object.fromEntries(slice.inputs.map((i) => [i, slice.cells.get(i)?.v])), watch: slice.outputs }, file, flags, ctx);
+      if (probe.refused) gateErrors.push(probe.reason);
+      if (gateErrors.length) return view({ errors: gateErrors });
+      const warnings = [...slice.warnings];
+      const excel = A.sliceMatchRate(g, slice);
+      const engine = A.sliceMatchRate(g, slice, vals);
+      const matchRate = excel ?? engine;
+      if (matchRate !== null && matchRate < 0.99) warnings.push(`The app's recalculation matches the ${excel === null ? "workbook engine" : "values saved in the file"} for only ${Math.round(matchRate * 100)}% of the formulas.`);
+      const axes = (input.axes || []).map((a) => ({ cell: A.normalKey(g, a.cell), from: Number(a.from), to: Number(a.to), step: Number(a.step) }));
+      const estimate = { snapshot: A.estimateSnapshot(axes, (input.outputs || []).length), htmlBytes: 0 };
+      const liveBytes = JSON.stringify(Object.fromEntries([...slice.cells].map(([k, c]) => [k, c.kind === "formula" ? "=" + c.f : c.v]))).length;
+      const base = 14_000 + (input.mode === "live" ? createFx.toString().length : 0);
+      estimate.htmlBytes = mode === "live" ? base + liveBytes + 600 : 14_000 + (estimate.snapshot.ok ? Math.round(estimate.snapshot.bytes * 1.1) : 0) + 600;
+      const outCells = slice.outputs;
+      const spec = {
+        mode, shareName, approved: input.approved || [],
+        inputs: (input.inputs || []).map((x) => ({ ...x, cell: A.normalKey(g, x.cell), min: Number(x.min), max: Number(x.max), step: Number(x.step) })),
+        outputs: (input.outputs || []).map((x) => ({ ...x, cell: A.normalKey(g, x.cell), format: A.safeFormat(g.raw.get(A.normalKey(g, x.cell))?.z) })),
+        axes,
+      };
+      if (mode === "snapshot") {
+        const t0 = Date.now();
+        spec.deadline = () => Date.now() - t0 > 25_000;
+        spec.evalPoint = (pt) => {
+          const set = {};
+          axes.forEach((a, i) => { set[a.cell] = pt[i]; });
+          const r = f.whatIf(g, { set, watch: outCells, top: 0 });
+          return outCells.map((c) => (r.after[c]?.t === "number" ? r.after[c].v : null));
+        };
+      }
+      if (input.dryRun || (mode === "snapshot" && !estimate.snapshot.ok)) {
+        const needsApproval = mode === "live" ? slice.constants.filter((c) => !(input.approved || []).includes(c.cell)).map((c) => c.cell) : [];
+        return view({ errors: mode === "snapshot" && !estimate.snapshot.ok ? [estimate.snapshot.reason] : [], warnings, needsApproval, estimate, matchRate, dryRun: true });
+      }
+      const built = A.buildAppExport(slice, spec);
+      if (!built.ok) return view({ errors: built.errors, warnings, needsApproval: built.needsApproval, estimate, matchRate });
+      const env = A.buildAppEnvelope({
+        title: input.title || "Calculator", description: input.description || "", appExport: built.appExport, matchRate,
+        notes: warnings, app: input.app || { build: "dev", web: "pocagi" },
+      });
+      if (!env.ok) return view({ errors: env.errors, warnings, estimate, matchRate });
+      const labels = [...spec.inputs, ...spec.outputs].map((x) => x.label);
+      const leaks = A.leakScanApp(built.appExport, e.parsed.workbook, slice, { shareName, labels });
+      if (leaks.length) return view({ errors: leaks.map((l) => `Blocked: ${l.path} contains a value from the sheet outside the app's cells.`), warnings, estimate, matchRate });
+      return view({ ok: true, warnings, estimate, matchRate, envelope: env.envelope, jsonBytes: env.jsonBytes, raw: env.raw });
+    },
+
     /** Requests peers made, newest first: [{at, from, q, files, outcome}], at most 500. */
     async peerLog() {
       await init();
@@ -673,7 +773,7 @@ export function createDocsWorker(deps = {}) {
 
 // ---- message handling -----------------------------------------------------------------------------
 
-const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "peerLog", "audit", "shareBuild", "shareCommit"]);
+const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "peerLog", "audit", "shareBuild", "shareCommit", "appSuggest", "appBuild"]);
 
 /** Handle one {id, method, args} message; `post` receives the reply. */
 export async function handle(core, msg, post) {

@@ -123,6 +123,8 @@ export function createClient({ makeWorker, document: doc, config } = {}) {
     audit: (id) => out(call("audit", [String(id)])),
     // share flow (src/share_bridge.js is the only caller)
     shareBuild: (j) => out(call("shareBuild", [json(j)])),
+    appSuggest: (id) => out(call("appSuggest", [String(id)])),
+    appBuild: (j) => out(call("appBuild", [json(j)])),
     shareCommit: async (token) => JSON.stringify(await call("shareCommit", [String(token)])),
     /** For tests and the panel's "reset": stop the worker; the next call starts a new one. */
     _stop() { try { worker?.terminate?.(); } catch {} worker = null; pending.clear(); },

@@ -3,9 +3,16 @@
 // same canon() function as the signer. Formula re-evaluation (spec 8) is not in v1 of the file viewer: stored
 // values are shown (the spec guarantees every formula widget carries its last value).
 import { canon } from "./canon.js";
+import { createFx } from "./fx_subset.js";
+import { lookupSnapshot, formatValue } from "./app_export.js";
 
-export const VIEWER_SOURCE = `"use strict";
+/** The viewer's source text. `live` adds the formula subset (fx_subset.js, about 9 KB) for a Live app; every other
+ *  share and a Snapshot app leave it out. */
+export const viewerSource = (live = false) => `"use strict";
 ${canon.toString()}
+${lookupSnapshot.toString()}
+${formatValue.toString()}
+${live ? createFx.toString() : ""}
 (function () {
   var DOMAIN = "pocagi.share.v1\\0";
   var MAX_NODES = 200;
@@ -74,6 +81,46 @@ ${canon.toString()}
     else dropped++;
   };
 
+  var app = function (p, ae) {
+    var box = add(p, mk("section", undefined, "app"));
+    var ins = Array.isArray(ae.inputs) ? ae.inputs.slice(0, 8) : [], outs = Array.isArray(ae.outputs) ? ae.outputs.slice(0, 8) : [];
+    var model = null, snap = null, vals = {};
+    var bad = function (m) { add(box, mk("p", m, "warn")); };
+    try {
+      if (ae.mode === "live") {
+        if (typeof createFx !== "function" || !ae.live || !ae.live.cells) return bad("This app cannot run in this file.");
+        model = createFx().model(ae.live.cells);
+      } else if (ae.mode === "snapshot" && ae.snapshot && Array.isArray(ae.snapshot.axes)) snap = ae.snapshot;
+      else return bad("This app cannot run in this file.");
+    } catch (e) { return bad("This app's formulas are not allowed, so it was not started."); }
+    add(box, mk("p", ae.mode === "live" ? "Live: recalculates here when you change an input. Nothing leaves this file." : "Snapshot: nearest precomputed value.", "meta"));
+    var shown = outs.map(function (o) { var d = add(box, mk("div", undefined, "stat")); add(d, mk("div", o.label, "lbl")); return add(d, mk("div", "", "val")); });
+    var refresh = function () {
+      var res;
+      if (model) { var ov = {}; ins.forEach(function (i) { ov[i.cell] = vals[i.name]; }); var r = model.calc(ov, outs.map(function (o) { return o.cell; })); res = outs.map(function (o) { return r[o.cell]; }); }
+      else res = lookupSnapshot(snap, snap.axes.map(function (a) { return vals[a.input]; }));
+      shown.forEach(function (el, i) { el.textContent = formatValue(res[i], outs[i] && outs[i].format); });
+    };
+    ins.forEach(function (i) {
+      vals[i.name] = Number(i.default);
+      var row = add(box, mk("div", undefined, "bar")), id = "in_" + S(i.name);
+      var lab = add(row, mk("label", i.label)); lab.setAttribute("for", id);
+      var mkIn = function (type) { var e = add(row, document.createElement("input")); e.type = type; e.min = S(i.min); e.max = S(i.max); e.step = S(i.step); e.value = S(i.default); return e; };
+      var r = mkIn("range"), n = mkIn("number"); r.id = id;
+      var set = function (e) {
+        var x = Number(e.value);
+        if (!isFinite(x)) return;
+        x = Math.min(Number(i.max), Math.max(Number(i.min), x));
+        if (snap) x = Number(i.min) + Math.round((x - Number(i.min)) / Number(i.step)) * Number(i.step);
+        vals[i.name] = x; r.value = S(x); n.value = S(Number(x.toPrecision(10)));
+        refresh();
+      };
+      r.addEventListener("input", function () { set(r); });
+      n.addEventListener("change", function () { set(n); });
+    });
+    refresh();
+  };
+
   var run = async function () {
     var env = null;
     try { env = JSON.parse(document.getElementById("share").textContent); } catch (e) { /* invalid */ }
@@ -97,6 +144,7 @@ ${canon.toString()}
     add(root, mk("h1", env.question));
     if (env.summary) add(root, mk("pre", env.summary, "summary"));
     (Array.isArray(env.nodes) ? env.nodes : []).forEach(function (n) { node(root, n, 0); });
+    if (env.app_export && typeof env.app_export === "object") app(root, env.app_export);
     if (dropped) add(root, mk("p", dropped + " elements not shown.", "meta"));
     if (Array.isArray(env.citations) && env.citations.length) { add(root, mk("h3", "Sources")); list(root, env.citations, function (c) { return S(c && c.label) + (c && c.ref ? " (" + S(c.ref) + ")" : ""); }); }
     if (Array.isArray(env.notes) && env.notes.length) { add(root, mk("h3", "Notes")); list(root, env.notes, S); }
@@ -106,3 +154,5 @@ ${canon.toString()}
   run().catch(function () { add(root, mk("p", "Not a valid share.", "warn")); finish("invalid"); });
 })();
 `;
+
+export const VIEWER_SOURCE = viewerSource(false);
