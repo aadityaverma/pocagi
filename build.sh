@@ -99,6 +99,11 @@ grep -q "__BUILD__" "$OUT_DIR/sw.js" && { echo "ERROR: unstamped __BUILD__ left 
 cp src/pwa/pwa.js src/pwa/manifest.webmanifest "$OUT_DIR/"
 mkdir -p "$OUT_DIR/icons" && cp src/pwa/icons/icon-192.png src/pwa/icons/icon-512.png "$OUT_DIR/icons/"
 
+echo "=== Copying landing sample workbooks (samples/ -> $OUT_DIR/samples) ==="
+# Regenerate with `node scripts/make_samples.mjs`; the .xlsx files are committed.
+mkdir -p "$OUT_DIR/samples"
+cp samples/*.xlsx "$OUT_DIR/samples/"
+
 echo "=== Generating JS bindings ==="
 wasm-bindgen "$WASM_IN" \
   --out-dir "$OUT_DIR" \
