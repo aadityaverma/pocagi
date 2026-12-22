@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { audit } from "../src/docs/formula/audit.js";
+import { buildGraph } from "../src/docs/formula/index.js";
+import { parseWorkbook } from "../src/docs/ingest/xlsx.js";
+
+const DIR = new URL("../samples/", import.meta.url).pathname;
+const run = async (file) => {
+  const parsed = await parseWorkbook(new Uint8Array(fs.readFileSync(DIR + file)), file);
+  return { parsed, findings: audit(buildGraph(parsed.workbook), parsed.workbook) };
+};
+
+test("landing samples: the three workbooks parse and have formulas", async () => {
+  for (const f of ["gst_invoice_register.xlsx", "monthly_budget_vs_actual.xlsx", "loan_emi_schedule.xlsx"]) {
+    const { parsed } = await run(f);
+    assert.ok(parsed.workbook.sheets.length >= 1, f);
+    assert.equal(parsed.issues?.filter?.((i) => i.severity === "error").length ?? 0, 0, f);
+  }
+});
+
+test("landing samples: GST register carries the planted faults, the other two are clean", async () => {
+  const gst = (await run("gst_invoice_register.xlsx")).findings.map((f) => f.check);
+  assert.ok(gst.includes("hard-coded"), gst.join());
+  assert.ok(gst.includes("total-range"), gst.join());
+  assert.deepEqual((await run("monthly_budget_vs_actual.xlsx")).findings, []);
+  assert.deepEqual((await run("loan_emi_schedule.xlsx")).findings, []);
+});

@@ -98,6 +98,11 @@ sed "s/__BUILD__/$BUILD_ID/g" "$OUT_DIR/sw.js" > "$OUT_DIR/sw.js.tmp" && mv "$OU
 grep -q "__BUILD__" "$OUT_DIR/sw.js" && { echo "ERROR: unstamped __BUILD__ left in sw.js" >&2; exit 1; }
 cp src/pwa/pwa.js src/pwa/manifest.webmanifest "$OUT_DIR/"
 
+echo "=== Copying landing sample workbooks (samples/ -> $OUT_DIR/samples) ==="
+# Regenerate with `node scripts/make_samples.mjs`; the .xlsx files are committed.
+mkdir -p "$OUT_DIR/samples"
+cp samples/*.xlsx "$OUT_DIR/samples/"
+
 echo "=== Generating JS bindings ==="
 wasm-bindgen "$WASM_IN" \
   --out-dir "$OUT_DIR" \

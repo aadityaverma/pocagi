@@ -57,7 +57,7 @@ const INIT = () => {
 };
 
 class DocsPage {
-  static async open(browser, { host = "docs", params = {}, seed, context } = {}) {
+  static async open(browser, { host = "docs", params = {}, seed, context, hash } = {}) {
     const ctx = context || (await browser.newContext({ viewport: VIEWPORT }));
     const page = await ctx.newPage();
     const dp = new DocsPage(ctx, page);
@@ -65,7 +65,9 @@ class DocsPage {
     page.on("pageerror", (e) => dp.errors.push(e.message));
     await page.addInitScript(INIT);
     if (seed) await page.addInitScript((s) => { if (!sessionStorage.getItem("__seeded")) { localStorage.setItem("app", s); sessionStorage.setItem("__seeded", "1"); } }, seed);
-    dp.url = `http://${host}.pocagi.com.localhost:${PORT}/?${new URLSearchParams({ test: "1", room: ROOM, ...params })}`;
+    // The landing is the default first screen; the chat specs open the LLM Chat tab by hash
+    // (a hash, not `anchor=`, which would pin the tab on every frame).
+    dp.url = `http://${host}.pocagi.com.localhost:${PORT}/?${new URLSearchParams({ test: "1", room: ROOM, ...params })}${hash === undefined ? "#llmchat" : hash}`;
     await page.goto(dp.url);
     await dp.waitConsole(/App started/, 60_000);
     await page.waitForFunction(() => typeof globalThis.pocagiDocs?.list === "function", null, { polling: 250 });
@@ -191,7 +193,7 @@ class SwarmPeer {
     page.on("console", (m) => peer.console.push(m.text()));
     // chatFirst: no `anchor=` (that pins the Swarm tab); open the chat, visit Swarm once so the session connects.
     const q = swarmQuery({ ...params, action });
-    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${chatFirst ? q.replace("anchor=swarm&", "") : q}`);
+    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${chatFirst ? q.replace("anchor=swarm&", "") + "#llmchat" : q}`);
     if (chatFirst) { await sleep(4000); await peer.click(572, 13); }
     await peer.waitSnap((s) => s.has_agent, 60_000);
     peer.id = await page.evaluate(() => sessionStorage.getItem("pocagi.swarm.peer_id"));
