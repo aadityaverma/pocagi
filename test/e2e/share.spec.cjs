@@ -44,7 +44,9 @@ async function newContext(browser, store, opts) {
 async function answerAndPreview(browser, store) {
   const context = await newContext(browser, store);
   const d = await DocsPage.open(browser, { context, hash: "" });
+  await d.page.waitForFunction(() => window.__anchor === "home", null, { timeout: 30_000, polling: 150 });
   await d.page.evaluate(() => { window.__landingCmd = "sample:0"; });
+  await d.page.waitForFunction(() => window.__anchor === "llmchat", null, { timeout: 30_000, polling: 150 });
   await d.waitReady(1, 90_000);
   await sleep(1500);
   const mark = (await d.log()).length;
@@ -87,7 +89,8 @@ test("publish an encrypted copy, open it in a fresh context, tamper with it", as
   const { parseWorkbook } = await import("../../src/docs/ingest/xlsx.js");
   const parsed = await parseWorkbook(new Uint8Array(fs.readFileSync(SAMPLE)), "gst_invoice_register.xlsx");
   const cells = parsed.workbook.sheets.flatMap((s) => s.cells);
-  const rawStrings = new Set(cells.filter((c) => c.t === "string" && c.v.length > 3).map((c) => c.v));
+  // data cells only: column headers (row 1) are labels the share may name
+  const rawStrings = new Set(cells.filter((c) => c.t === "string" && c.v.length > 3 && !/^[A-Z]+1$/.test(c.a)).map((c) => c.v));
   // group labels the share may carry (State column of >= 3 rows) are allowed; everything else string-valued is not
   const groups = env.nodes.filter((n) => n.type === "table").flatMap((n) => n.rows.map((r) => r[0]));
   expect(groups.length, "the share has group rows").toBeGreaterThan(0);
