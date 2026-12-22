@@ -1,0 +1,516 @@
+{
+ "problems": [
+  {
+   "id": "wp-01",
+   "kind": "emi",
+   "text": "EMI on a ₹50 lakh home loan at 8.5% for 20 years?",
+   "formula": "=PMT(0.085/12,240,-5000000)",
+   "answer": 43391.161668
+  },
+  {
+   "id": "wp-02",
+   "kind": "emi",
+   "text": "What is the monthly EMI on an 8 lakh car loan at 9.5% over 5 years?",
+   "formula": "=PMT(0.095/12,60,-800000)",
+   "answer": 16801.489048
+  },
+  {
+   "id": "wp-03",
+   "kind": "emi",
+   "text": "I'm taking a personal loan of 3,00,000 at 12% for 3 years. How much is the EMI?",
+   "formula": "=PMT(0.12/12,36,-300000)",
+   "answer": 9964.292944
+  },
+  {
+   "id": "wp-04",
+   "kind": "emi",
+   "text": "Education loan of 15 lakh at 10% for 7 years, what's my monthly instalment?",
+   "formula": "=PMT(0.10/12,84,-1500000)",
+   "answer": 24901.77604
+  },
+  {
+   "id": "wp-05",
+   "kind": "emi",
+   "text": "How much total interest will I pay on a 10 lakh loan at 9% for 10 years?",
+   "formula": "=PMT(0.09/12,120,-1000000)*120-1000000",
+   "answer": 520109.285003
+  },
+  {
+   "id": "wp-06",
+   "kind": "emi",
+   "text": "Total repayment on a 2 lakh loan at 14% for 2 years?",
+   "formula": "=PMT(0.14/12,24,-200000)*24",
+   "answer": 230461.839688
+  },
+  {
+   "id": "wp-07",
+   "kind": "emi",
+   "text": "Home loan 35 lakh at 8.75% for 15 years - EMI kitni hogi?",
+   "formula": "=PMT(0.0875/12,180,-3500000)",
+   "answer": 34980.702773
+  },
+  {
+   "id": "wp-08",
+   "kind": "sip",
+   "text": "If I invest 5000 a month in a SIP at 12% for 10 years, how much will I have?",
+   "formula": "=FV(0.12/12,120,-5000)",
+   "answer": 1150193.447287
+  },
+  {
+   "id": "wp-09",
+   "kind": "sip",
+   "text": "SIP of 10,000 monthly for 15 years at 10% return, what is the future value?",
+   "formula": "=FV(0.10/12,180,-10000)",
+   "answer": 4144703.462078
+  },
+  {
+   "id": "wp-10",
+   "kind": "sip",
+   "text": "What will a 2500 per month SIP be worth after 20 years at 12%?",
+   "formula": "=FV(0.12/12,240,-2500)",
+   "answer": 2473138.413468
+  },
+  {
+   "id": "wp-11",
+   "kind": "sip",
+   "text": "How much should I invest monthly to reach 1 crore in 15 years at 12% return?",
+   "formula": "=PMT(0.12/12,180,0,-10000000)",
+   "answer": 20016.806209
+  },
+  {
+   "id": "wp-12",
+   "kind": "sip",
+   "text": "I put 1 lakh in a fund at 7% a year. How much after 10 years with annual compounding?",
+   "formula": "=FV(0.07,10,0,-100000)",
+   "answer": 196715.135729
+  },
+  {
+   "id": "wp-13",
+   "kind": "sip",
+   "text": "₹50,000 grows at 6.5% per year for 5 years. What is it worth?",
+   "formula": "=FV(0.065,5,0,-50000)",
+   "answer": 68504.333171
+  },
+  {
+   "id": "wp-14",
+   "kind": "sip",
+   "text": "How many years will it take to double my money at 8% a year?",
+   "formula": "=LN(2)/LN(1.08)",
+   "answer": 9.006468
+  },
+  {
+   "id": "wp-15",
+   "kind": "sip",
+   "text": "PPF: 1.5 lakh every year at 7.1% for 15 years, what's the maturity amount?",
+   "formula": "=FV(0.071,15,-150000)",
+   "answer": 3798514.67814
+  },
+  {
+   "id": "wp-16",
+   "kind": "sip",
+   "text": "FD of 5 lakh at 7.25% for 3 years compounded quarterly, what is the maturity value?",
+   "formula": "=FV(0.0725/4,12,0,-500000)",
+   "answer": 620273.495726
+  },
+  {
+   "id": "wp-17",
+   "kind": "interest",
+   "text": "Simple interest on 80,000 at 6% for 4 years?",
+   "formula": "=80000*0.06*4",
+   "answer": 19200
+  },
+  {
+   "id": "wp-18",
+   "kind": "interest",
+   "text": "How much simple interest on 25000 at 8% for 3 years?",
+   "formula": "=25000*0.08*3",
+   "answer": 6000
+  },
+  {
+   "id": "wp-19",
+   "kind": "interest",
+   "text": "How much compound interest do I earn on 2 lakh at 8% for 3 years?",
+   "formula": "=FV(0.08,3,0,-200000)-200000",
+   "answer": 51942.4
+  },
+  {
+   "id": "wp-20",
+   "kind": "interest",
+   "text": "How many months to clear a 5 lakh loan at 12% if I pay 15,000 a month?",
+   "formula": "=NPER(0.12/12,-15000,500000)",
+   "answer": 40.748907
+  },
+  {
+   "id": "wp-21",
+   "kind": "interest",
+   "text": "What is the present value of 10 lakh received in 5 years at an 8% discount rate?",
+   "formula": "=PV(0.08,5,0,-1000000)",
+   "answer": 680583.197034
+  },
+  {
+   "id": "wp-22",
+   "kind": "interest",
+   "text": "Inflation is 6%. What will 50,000 of monthly expenses become in 10 years?",
+   "formula": "=FV(0.06,10,0,-50000)",
+   "answer": 89542.384827
+  },
+  {
+   "id": "wp-23",
+   "kind": "gst",
+   "text": "How much is 18% GST on 45,000?",
+   "formula": "=45000*0.18",
+   "answer": 8100
+  },
+  {
+   "id": "wp-24",
+   "kind": "gst",
+   "text": "A laptop costs 59,000 plus 18% GST. What do I pay in total?",
+   "formula": "=59000*1.18",
+   "answer": 69620
+  },
+  {
+   "id": "wp-25",
+   "kind": "gst",
+   "text": "My bill is 11,800 including 18% GST. What is the price before GST?",
+   "formula": "=11800/1.18",
+   "answer": 10000
+  },
+  {
+   "id": "wp-26",
+   "kind": "gst",
+   "text": "Restaurant bill 1,200 with 5% GST, what is the total?",
+   "formula": "=1200*1.05",
+   "answer": 1260
+  },
+  {
+   "id": "wp-27",
+   "kind": "gst",
+   "text": "What is 12% GST on 8,500?",
+   "formula": "=8500*0.12",
+   "answer": 1020
+  },
+  {
+   "id": "wp-28",
+   "kind": "gst",
+   "text": "Invoice of 25,000 at 28% GST, how much tax is that?",
+   "formula": "=25000*0.28",
+   "answer": 7000
+  },
+  {
+   "id": "wp-29",
+   "kind": "gst",
+   "text": "TDS at 10% on 75,000 of interest income - how much is deducted?",
+   "formula": "=75000*0.1",
+   "answer": 7500
+  },
+  {
+   "id": "wp-30",
+   "kind": "discount",
+   "text": "A phone is 24,999 with 15% off. What's the sale price?",
+   "formula": "=24999*(1-0.15)",
+   "answer": 21249.15
+  },
+  {
+   "id": "wp-31",
+   "kind": "discount",
+   "text": "Saree priced 3,200 with 40% discount, how much do I save?",
+   "formula": "=3200*0.4",
+   "answer": 1280
+  },
+  {
+   "id": "wp-32",
+   "kind": "discount",
+   "text": "5,000 shirt with 20% off and then an extra 10% off, what do I pay?",
+   "formula": "=5000*0.8*0.9",
+   "answer": 3600
+  },
+  {
+   "id": "wp-33",
+   "kind": "discount",
+   "text": "MRP 1,499 selling at 999. What is the discount percent?",
+   "formula": "=(1499-999)/1499*100",
+   "answer": 33.35557
+  },
+  {
+   "id": "wp-34",
+   "kind": "discount",
+   "text": "After a 15% discount the price is 850. What was the original price?",
+   "formula": "=850/0.85",
+   "answer": 1000
+  },
+  {
+   "id": "wp-35",
+   "kind": "pct",
+   "text": "My salary went from 6,00,000 to 7,20,000. What percent hike is that?",
+   "formula": "=(720000-600000)/600000*100",
+   "answer": 20
+  },
+  {
+   "id": "wp-36",
+   "kind": "pct",
+   "text": "Revenue fell from 48 lakh to 42 lakh. What is the percent decrease?",
+   "formula": "=(4800000-4200000)/4800000*100",
+   "answer": 12.5
+  },
+  {
+   "id": "wp-37",
+   "kind": "pct",
+   "text": "Petrol went from 95 to 104 per litre, what percent increase is that?",
+   "formula": "=(104-95)/95*100",
+   "answer": 9.473684
+  },
+  {
+   "id": "wp-38",
+   "kind": "pct",
+   "text": "An investment grew from 1 lakh to 2.5 lakh in 8 years. What is the CAGR in percent?",
+   "formula": "=((250000/100000)^(1/8)-1)*100",
+   "answer": 12.135339
+  },
+  {
+   "id": "wp-39",
+   "kind": "pct",
+   "text": "What is 18% of 2,750?",
+   "formula": "=2750*0.18",
+   "answer": 495
+  },
+  {
+   "id": "wp-40",
+   "kind": "pct",
+   "text": "What is 12.5% of 64,000?",
+   "formula": "=64000*0.125",
+   "answer": 8000
+  },
+  {
+   "id": "wp-41",
+   "kind": "pct",
+   "text": "45 is what percent of 360?",
+   "formula": "=45/360*100",
+   "answer": 12.5
+  },
+  {
+   "id": "wp-42",
+   "kind": "pct",
+   "text": "I scored 432 out of 600. What's my percentage?",
+   "formula": "=432/600*100",
+   "answer": 72
+  },
+  {
+   "id": "wp-43",
+   "kind": "pct",
+   "text": "I save 18,000 out of a 65,000 salary. What percent is my savings rate?",
+   "formula": "=18000/65000*100",
+   "answer": 27.692308
+  },
+  {
+   "id": "wp-44",
+   "kind": "be",
+   "text": "Fixed cost 1,20,000, selling price 250, variable cost 150 per unit. How many units to break even?",
+   "formula": "=120000/(250-150)",
+   "answer": 1200
+  },
+  {
+   "id": "wp-45",
+   "kind": "be",
+   "text": "My cafe pays 60,000 rent monthly. Each cup sells for 120 and costs 45. How many cups to break even?",
+   "formula": "=60000/(120-45)",
+   "answer": 800
+  },
+  {
+   "id": "wp-46",
+   "kind": "be",
+   "text": "Fixed costs 5 lakh and contribution margin 40%. What is the break-even revenue?",
+   "formula": "=500000/0.4",
+   "answer": 1250000
+  },
+  {
+   "id": "wp-47",
+   "kind": "be",
+   "text": "I sell 300 units at 80 that cost 55 each, fixed cost 5,000. What is the profit?",
+   "formula": "=300*(80-55)-5000",
+   "answer": 2500
+  },
+  {
+   "id": "wp-48",
+   "kind": "cmp",
+   "text": "Plan A is 399 per month for 12 months. Plan B is 4,200 for the year. How much cheaper is B?",
+   "formula": "=399*12-4200",
+   "answer": 588
+  },
+  {
+   "id": "wp-49",
+   "kind": "cmp",
+   "text": "A bike costs 1.2 lakh cash or 4,000 EMI for 36 months. How much extra do I pay with EMI?",
+   "formula": "=4000*36-120000",
+   "answer": 24000
+  },
+  {
+   "id": "wp-50",
+   "kind": "cmp",
+   "text": "Rent 25,000 a month for 5 years vs EMI 30,000 for 5 years: how much more is the EMI in total?",
+   "formula": "=30000*60-25000*60",
+   "answer": 300000
+  },
+  {
+   "id": "wp-51",
+   "kind": "cmp",
+   "text": "Cab costs 14 per km for 22 km, auto 11 per km for 25 km. How much cheaper is the auto?",
+   "formula": "=14*22-11*25",
+   "answer": 33
+  },
+  {
+   "id": "wp-52",
+   "kind": "cmp",
+   "text": "5 kg rice for 340 or 10 kg for 640. How much cheaper per kg is the big pack?",
+   "formula": "=340/5-640/10",
+   "answer": 4
+  },
+  {
+   "id": "wp-53",
+   "kind": "cmp",
+   "text": "Electricity: 350 units at 6.5 per unit plus 120 fixed charge. What's the bill?",
+   "formula": "=350*6.5+120",
+   "answer": 2395
+  },
+  {
+   "id": "wp-54",
+   "kind": "cmp",
+   "text": "Car does 15 km per litre, petrol 104 per litre. What does a 300 km trip cost?",
+   "formula": "=300/15*104",
+   "answer": 2080
+  },
+  {
+   "id": "wp-55",
+   "kind": "cmp",
+   "text": "What is the average of my marks 72, 85, 91 and 64?",
+   "formula": "=AVERAGE(72,85,91,64)",
+   "answer": 78
+  },
+  {
+   "id": "wp-56",
+   "kind": "cmp",
+   "text": "Bill is 3,640 with 5% service charge, split between 4 people. What does each pay?",
+   "formula": "=3640*1.05/4",
+   "answer": 955.5
+  },
+  {
+   "id": "wp-57",
+   "kind": "cmp",
+   "text": "Basic salary 30,000, I put 12% into EPF every month. How much per year?",
+   "formula": "=30000*0.12*12",
+   "answer": 43200
+  },
+  {
+   "id": "wp-58",
+   "kind": "cmp",
+   "text": "Tax of 12.5% on 3,333, rounded to the nearest rupee?",
+   "formula": "=ROUND(3333*0.125,0)",
+   "answer": 417
+  }
+ ],
+ "negatives": [
+  {
+   "id": "neg-1",
+   "text": "plan a 4 day trip to Kyoto"
+  },
+  {
+   "id": "neg-2",
+   "text": "recipe for chicken biryani for 6 people"
+  },
+  {
+   "id": "neg-3",
+   "text": "make a checklist of 10 things to do before moving"
+  },
+  {
+   "id": "neg-4",
+   "text": "explain what an EMI is"
+  },
+  {
+   "id": "neg-5",
+   "text": "what is GST"
+  },
+  {
+   "id": "neg-6",
+   "text": "notification settings for a chat app"
+  },
+  {
+   "id": "neg-7",
+   "text": "compare two phones: pixel 8 and iphone 15"
+  },
+  {
+   "id": "neg-8",
+   "text": "status report for sprint 14, we're mostly done"
+  },
+  {
+   "id": "neg-9",
+   "text": "agenda for a 30 minute product review meeting"
+  },
+  {
+   "id": "neg-10",
+   "text": "onboarding checklist for a new engineer"
+  },
+  {
+   "id": "neg-11",
+   "text": "what's the difference between SIP and lump sum investing"
+  },
+  {
+   "id": "neg-12",
+   "text": "write a poem about the monsoon"
+  },
+  {
+   "id": "neg-13",
+   "text": "how do I reset my password"
+  },
+  {
+   "id": "neg-14",
+   "text": "todo list for the 2nd week of January"
+  },
+  {
+   "id": "neg-15",
+   "text": "track my daily habits: water, reading and a walk"
+  },
+  {
+   "id": "neg-16",
+   "text": "hi"
+  },
+  {
+   "id": "neg-17",
+   "text": "RSVP form for a birthday party on 5th March"
+  },
+  {
+   "id": "neg-18",
+   "text": "explain compound interest in simple words"
+  },
+  {
+   "id": "neg-19",
+   "text": "what is a mutual fund"
+  },
+  {
+   "id": "neg-20",
+   "text": "Q3 sales are up 12%, summarize where we are against target"
+  },
+  {
+   "id": "neg-21",
+   "text": "a 10 minute workout I can do at home"
+  },
+  {
+   "id": "neg-22",
+   "text": "graphics settings for a racing game"
+  },
+  {
+   "id": "neg-23",
+   "text": "incident report: the payments API was down for 20 minutes"
+  },
+  {
+   "id": "neg-24",
+   "text": "weekly groceries for a vegetarian family of four"
+  },
+  {
+   "id": "neg-25",
+   "text": "a short feedback survey for my cafe"
+  },
+  {
+   "id": "neg-26",
+   "text": "dark mode toggle for my app, 2 options"
+  }
+ ]
+}

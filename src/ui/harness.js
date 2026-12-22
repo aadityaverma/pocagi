@@ -8,6 +8,7 @@ import { buildMessages } from "./prompt.js";
 import { parseAndValidate } from "./deterministic.js";
 import { route, hintLine } from "./route.js";
 import { trimToBudget } from "./context.js";
+import { runCalcFallback, factLine, calcNodeMd } from "./calc_fallback.js";
 
 /**
  * `constraint`: "schema" (json_object + schema), "ebnf" (grammar), "none".
@@ -96,9 +97,25 @@ export function prepareUiRequest(engine, turns, opts = {}) {
 
 export async function runUiTurn(engine, turns, opts = {}, onToken) {
   const { constraint, request, routed } = prepareUiRequest(engine, turns, opts);
+  // Calculator fallback (A7), OFF unless opts.calcFallback. Runs on what the user typed,
+  // adds the formula + result as a fact to the last user message of this request only.
+  let calc = null;
+  if (opts.calcFallback) {
+    const lastUser = [...turns].reverse().find((m) => m.role === "user")?.content ?? "";
+    calc = await runCalcFallback(engine, typedText(lastUser), { seed: opts.seed });
+    if (calc) {
+      const msgs = request.messages.slice();
+      const i = msgs.map((m) => m.role).lastIndexOf("user");
+      if (i >= 0) msgs[i] = { ...msgs[i], content: `${msgs[i].content}\n\n${factLine(calc)}` };
+      request.messages = msgs;
+    }
+  }
   const res = await engine.chat(request, onToken);
   const { nodes, issues } = parseAndValidate(res.text);
+  // Deterministic: the reply always shows the formula when the fallback fired.
+  if (calc) nodes.splice(Math.min(1, nodes.length), 0, { type: "text", md: calcNodeMd(calc) });
   return {
+    calc,
     raw: res.text,
     nodes,
     issues,
