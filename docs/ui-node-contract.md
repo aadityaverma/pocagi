@@ -189,7 +189,24 @@ means: trimmed, truncated to its limit (`truncated`), blank -> node dropped
   (`truncated`). The placeholder test is **not** applied to `code` (braces and
   tags are legitimate there).
 
-### New issue code
+### Stat formulas (A6)
+
+A `stat` may carry an optional `formula` (not in the constrained-decoding grammar;
+models do not emit it yet, shares and sheet-to-app do), e.g.
+`"=PMT(rate/12, years*12, -amount)"`. Names are the slugged labels of the reply's
+`slider` and `number` nodes (`Interest rate (%)` -> `interest_rate`, repeats get
+`_2`). Rules, identical in `deterministic.js` and `validate.rs` (golden cases in
+`ui_nodes_cases.json`, evaluator cases in `ui_formula_cases.json`): <= 200 chars,
+<= 120 tokens, nesting <= 8, numbers / `%` / `+ - * / ^` / comparisons, functions
+PMT FV PV NPER SUM AVERAGE MIN MAX ABS ROUND SQRT POWER EXP LN MOD IF with their
+argument counts, no strings, cell references or volatile functions. A formula that
+fails is removed (the stored `value` stays) and `bad_formula` is raised. Inputs
+are never formulas, so cycles cannot be written. Viewers recompute on every input
+change and show `#DIV/0!` / `#NUM!` / `#VALUE!` plus a short reason inline.
+
+### New issue codes
+
+`bad_formula` - a stat's formula failed the rules above and was removed.
 
 `bad_value` - a value that cannot be repaired (color, date) and dropped the node.
 

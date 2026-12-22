@@ -11,6 +11,7 @@ import {
   CALLOUT_KINDS, CFG_KINDS, CHART_STYLES, CODE_LANGS, COLORS, GRAPH_LAYOUTS, INPUT_KINDS, LIMITS, NODES, NODE_TYPES,
   LEAF_TYPES, TRENDS,
 } from "./catalog.js";
+import { checkFormula, inputVars } from "../docs/formula/expr_syntax.js";
 
 // Bare "name", "title" and "value" are NOT here: they are ordinary form labels
 // and table headers. A fixture caught the old rule dropping a "Name" column.
@@ -711,7 +712,10 @@ function validateLeaf(raw, issues) {
         trend = "flat";
         issues.add("clamped");
       }
-      return { type: "stat", label, value, delta: optStr(raw.delta, LIMITS.statDelta, issues, { silent: true }), trend };
+      const stat = { type: "stat", label, value, delta: optStr(raw.delta, LIMITS.statDelta, issues, { silent: true }), trend };
+      // Syntax is checked after the whole tree is known (names come from sliders); see checkFormulas.
+      if (typeof raw.formula === "string" && raw.formula.trim()) stat.formula = raw.formula.trim();
+      return stat;
     }
     case "kv": {
       if (!Array.isArray(raw.items) || raw.items.length === 0) {
@@ -881,6 +885,24 @@ function validateNode(raw, issues) {
   return validateLeaf(raw, issues);
 }
 
+/**
+ * Formula pass (A6): a stat's `formula` is kept only if it passes checkFormula
+ * against the slider / number labels of the same reply; otherwise it is removed
+ * (the stored `value` stays) and `bad_formula` is raised. Inputs are never
+ * formulas, so a cycle cannot be written; a stat is not an input name.
+ */
+function checkFormulas(nodes, issues) {
+  const names = new Set(inputVars(nodes).keys());
+  const visit = (n) => {
+    if (n.type === "section") { n.children.forEach(visit); return; }
+    if (n.type === "stat" && "formula" in n && !checkFormula(n.formula, names).ok) {
+      delete n.formula;
+      issues.add("bad_formula");
+    }
+  };
+  nodes.forEach(visit);
+}
+
 /** Drop nodes identical to an earlier one: a small model loops on a node it just wrote. */
 function dedupe(nodes, issues) {
   const seen = new Set();
@@ -931,6 +953,7 @@ export function parseAndValidate(raw) {
     nodes = nodes.slice(0, LIMITS.topLevelNodes);
     issues.add("too_many_nodes");
   }
+  checkFormulas(nodes, issues);
   return { nodes, issues: [...issues].sort() };
 }
 

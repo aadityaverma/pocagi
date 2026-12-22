@@ -1,0 +1,542 @@
+[
+ {
+  "expr": "=PMT(rate/12, years*12, -amount)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 43391.1616682767
+ },
+ {
+  "expr": "1+2*3",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 7
+ },
+ {
+  "expr": "(1+2)*3",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 9
+ },
+ {
+  "expr": "-2^2",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 4
+ },
+ {
+  "expr": "2^3^2",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 64
+ },
+ {
+  "expr": "50%",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 0.5
+ },
+ {
+  "expr": "10/4",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 2.5
+ },
+ {
+  "expr": "ROUND(2.567,2)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 2.57
+ },
+ {
+  "expr": "IF(x>1,10,20)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 10
+ },
+ {
+  "expr": "IF(x>5,10,20)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 20
+ },
+ {
+  "expr": "SUM(1,2,3)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 6
+ },
+ {
+  "expr": "AVERAGE(2,4)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 3
+ },
+ {
+  "expr": "MIN(3,1,2)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 1
+ },
+ {
+  "expr": "MAX(3,1,2)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 3
+ },
+ {
+  "expr": "ABS(-4)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 4
+ },
+ {
+  "expr": "POWER(2,10)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 1024
+ },
+ {
+  "expr": "MOD(10,3)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 1
+ },
+ {
+  "expr": "PMT(0,12,-1200)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 100
+ },
+ {
+  "expr": "FV(0.01,12,-100)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 1268.2503013196979
+ },
+ {
+  "expr": "PV(0.01,12,-100)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 1125.5077473484635
+ },
+ {
+  "expr": "NPER(0.01,-100,1000)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 10.58864445942323
+ },
+ {
+  "expr": "EXP(0)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 1
+ },
+ {
+  "expr": "LN(1)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 0
+ },
+ {
+  "expr": "X*2",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 4
+ },
+ {
+  "expr": "  =x + 1 ",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 3
+ },
+ {
+  "expr": "amount*rate",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 425000
+ },
+ {
+  "expr": "3-(-2)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": 5
+ },
+ {
+  "expr": "2*-3",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "value": -6
+ },
+ {
+  "expr": "1/0",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "error": "#DIV/0!"
+ },
+ {
+  "expr": "SQRT(-1)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "error": "#NUM!"
+ },
+ {
+  "expr": "LN(0)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "error": "#NUM!"
+ },
+ {
+  "expr": "1<2",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "error": "#VALUE!"
+ },
+ {
+  "expr": "MOD(5,0)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "error": "#DIV/0!"
+ },
+ {
+  "expr": "NOW()",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "A1",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "rate+",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "1 +* 2",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "\"a\"",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "Sheet1!A1",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "PMT(1)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "unknownvar*2",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "INDIRECT(\"A1\")",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "SUM(A1:A3)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "=",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "rate rate",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "(1",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "1)",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "1,2",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "$A$1",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "rate!",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "((((((((((1))))))))))",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ },
+ {
+  "expr": "x$",
+  "vars": {
+   "rate": 0.085,
+   "years": 20,
+   "amount": 5000000,
+   "x": 2
+  },
+  "invalid": true
+ }
+]

@@ -1715,5 +1715,412 @@
   "issues": [
    "dropped_empty"
   ]
+ },
+ {
+  "name": "formula_emi_valid",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":0.2,\"value\":0.085},{\"type\":\"slider\",\"label\":\"Years\",\"min\":1,\"max\":40,\"value\":20},{\"type\":\"slider\",\"label\":\"Amount\",\"min\":0,\"max\":10000000,\"value\":5000000},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=PMT(rate/12, years*12, -amount)\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 0.2,
+    "value": 0.085
+   },
+   {
+    "type": "slider",
+    "label": "Years",
+    "min": 1,
+    "max": 40,
+    "value": 20
+   },
+   {
+    "type": "slider",
+    "label": "Amount",
+    "min": 0,
+    "max": 10000000,
+    "value": 5000000
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat",
+    "formula": "=PMT(rate/12, years*12, -amount)"
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "formula_unknown_function",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=NOW()+rate\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_unknown_name",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=rate*tenure\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_cell_reference",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=A1+rate\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_too_long",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=rate+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_string_literal",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=IF(rate>1,\\\"a\\\",2)\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_syntax_error",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=rate+*2\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_too_deep",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=((((((((((rate))))))))))\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_wrong_arity",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=PMT(rate)\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_slug_and_duplicates",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Interest rate (%)\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"slider\",\"label\":\"Interest rate (%)\",\"min\":0,\"max\":100,\"value\":6},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=interest_rate+interest_rate_2\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Interest rate (%)",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "slider",
+    "label": "Interest rate (%)",
+    "min": 0,
+    "max": 100,
+    "value": 6
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat",
+    "formula": "=interest_rate+interest_rate_2"
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "formula_stat_is_not_an_input",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=rate*2\"},{\"type\":\"stat\",\"label\":\"Double\",\"value\":\"1\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=emi*2\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat",
+    "formula": "=rate*2"
+   },
+   {
+    "type": "stat",
+    "label": "Double",
+    "value": "1",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": [
+   "bad_formula"
+  ]
+ },
+ {
+  "name": "formula_input_in_section",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"section\",\"title\":\"Inputs\",\"open\":true,\"children\":[{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5}]},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"=rate*2\"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "section",
+    "title": "Inputs",
+    "open": true,
+    "children": [
+     {
+      "type": "slider",
+      "label": "Rate",
+      "min": 0,
+      "max": 100,
+      "value": 5
+     }
+    ]
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat",
+    "formula": "=rate*2"
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "formula_blank_ignored",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":\"   \"}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": []
+ },
+ {
+  "name": "formula_not_text",
+  "input": "[{\"type\":\"text\",\"md\":\"Loan\"},{\"type\":\"slider\",\"label\":\"Rate\",\"min\":0,\"max\":100,\"value\":5},{\"type\":\"stat\",\"label\":\"EMI\",\"value\":\"43,391\",\"delta\":\"\",\"trend\":\"flat\",\"formula\":42}]",
+  "nodes": [
+   {
+    "type": "text",
+    "md": "Loan"
+   },
+   {
+    "type": "slider",
+    "label": "Rate",
+    "min": 0,
+    "max": 100,
+    "value": 5
+   },
+   {
+    "type": "stat",
+    "label": "EMI",
+    "value": "43,391",
+    "delta": "",
+    "trend": "flat"
+   }
+  ],
+  "issues": []
  }
 ]
