@@ -1,6 +1,7 @@
 // The standalone viewer, as source text for the exported HTML file (spec section 6). Plain JS, no framework, no
 // network, no eval / new Function / innerHTML: every share string goes in through textContent. It embeds the very
-// same canon() function as the signer. Formula re-evaluation (spec 8) is not in v1 of the file viewer: stored
+// same canon() function as the signer. Embedded functions are bound to their own names (`var canon = (...)`) because a
+// minified bundle renames them and Function.prototype.toString() would carry the minified name. Formula re-evaluation (spec 8) is not in v1 of the file viewer: stored
 // values are shown (the spec guarantees every formula widget carries its last value).
 import { canon } from "./canon.js";
 import { createFx } from "./fx_subset.js";
@@ -9,10 +10,10 @@ import { lookupSnapshot, formatValue } from "./app_export.js";
 /** The viewer's source text. `live` adds the formula subset (fx_subset.js, about 9 KB) for a Live app; every other
  *  share and a Snapshot app leave it out. */
 export const viewerSource = (live = false) => `"use strict";
-${canon.toString()}
-${lookupSnapshot.toString()}
-${formatValue.toString()}
-${live ? createFx.toString() : ""}
+var canon = (${canon.toString()});
+var lookupSnapshot = (${lookupSnapshot.toString()});
+var formatValue = (${formatValue.toString()});
+${live ? `var createFx = (${createFx.toString()});` : ""}
 (function () {
   var DOMAIN = "pocagi.share.v1\\0";
   var MAX_NODES = 200;
