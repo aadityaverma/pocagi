@@ -125,6 +125,8 @@ class PeerLink {
     this.have = new Set();
     this.bad = false;
     this.uploading = 0;
+    this.downloading = 0;
+    this.slotWaiters = [];
     this.pending = new Map(); // id -> download state
     channel.binaryType = "arraybuffer";
     channel.onmessage = (ev) => this.onMessage(ev.data);
@@ -142,9 +144,12 @@ class PeerLink {
     if (typeof data !== "string") {
       const c = decodeChunk(data);
       const d = c && this.pending.get(c.id);
-      if (d && d.reasm) {
-        d.reasm.add(c.seq, c.payload);
+      if (d) {
+        // the channel may reorder: a chunk can beat its `meta`, and `end` can beat the last chunks
+        if (d.reasm) d.reasm.add(c.seq, c.payload);
+        else d.early.push(c);
         d.touch();
+        d.check();
       }
       return;
     }
@@ -166,11 +171,16 @@ class PeerLink {
       const d = this.pending.get(m.id);
       if (d) {
         d.reasm = new Reassembler(m.size);
+        for (const c of d.early.splice(0)) d.reasm.add(c.seq, c.payload);
         d.touch();
+        d.check();
       }
     } else if (m.t === "end") {
       const d = this.pending.get(m.id);
-      if (d) d.done(m.n);
+      if (d) {
+        d.expectedChunks = m.n;
+        d.check();
+      }
     } else if (m.t === "none" || m.t === "busy") {
       const d = this.pending.get(m.id);
       if (d) d.fail(m.t);
@@ -212,12 +222,32 @@ class PeerLink {
   }
 
   /** Download `url` from this peer; rejects on refusal, stall, or closed channel. */
-  download(url, { stallMs }) {
+  async download(url, { stallMs }) {
+    // the serving side allows MAX_UPLOADS at once: queue here instead of being told "busy"
+    while (this.downloading >= MAX_UPLOADS) await new Promise((r) => this.slotWaiters.push(r));
+    this.downloading++;
+    try {
+      return await this.download1(url, { stallMs });
+    } finally {
+      this.downloading--;
+      this.slotWaiters.shift()?.();
+    }
+  }
+
+  download1(url, { stallMs }) {
     const id = this.owner.nextId++;
     return new Promise((resolve, reject) => {
       let timer;
       const state = {
         reasm: null,
+        early: [],
+        expectedChunks: undefined,
+        check: () => {
+          // finish once `end` has arrived AND every byte is here (stall timer covers a lost tail)
+          if (state.expectedChunks === undefined || !state.reasm) return;
+          if (state.reasm.got < state.reasm.size || state.reasm.parts.size < state.expectedChunks) return;
+          state.done(state.expectedChunks);
+        },
         touch: () => {
           clearTimeout(timer);
           timer = setTimeout(() => state.fail("stall"), stallMs);
@@ -255,7 +285,7 @@ export class ModelShare {
    * @param {(url:string) => Promise<Uint8Array|null>} deps.readCached
    * @param {number} [deps.stallMs]
    */
-  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000 }) {
+  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000, busyRetryMs = 500 }) {
     this.listCachedShards = listCachedShards;
     this.readCached = readCached;
     this.stallMs = stallMs;
@@ -266,6 +296,7 @@ export class ModelShare {
     this.haveWaiters = new Set();
     this.waitedForHave = false;
     this.haveWaitMs = haveWaitMs;
+    this.busyRetryMs = busyRetryMs;
   }
 
   onHave() {
@@ -344,7 +375,16 @@ export class ModelShare {
     }
     for (const link of candidates) {
       try {
-        const bytes = await link.download(url, { stallMs: this.stallMs });
+        let bytes;
+        for (let tries = 0; ; tries++) {
+          try {
+            bytes = await link.download(url, { stallMs: this.stallMs });
+            break;
+          } catch (e) {
+            if (String(e?.message) !== "busy" || tries >= 20) throw e; // other lanes of this peer are uploading: retry shortly
+            await new Promise((r) => setTimeout(r, this.busyRetryMs));
+          }
+        }
         if (await verifyShard(bytes, expected)) {
           this.stats.fromPeers++;
           return bytes;

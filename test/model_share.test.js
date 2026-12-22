@@ -222,3 +222,36 @@ test("getShard waits for a late holdings message and asks the peer to re-send (s
   assert.equal(await client.getShard(URL1.replace("0", "9"), { sha256: "a".repeat(64), size: 1 }), null);
   assert.ok(Date.now() - t0 < 2500);
 });
+
+test("download tolerates a reordering channel (end before the last chunks, chunks before meta)", async () => {
+  const shard = bytesOf(5 * CHUNK + 100);
+  const client = holder(new Map());
+  const [a, b] = pair();
+  client.addPeer("s", a);
+  const link = client.peers.get("s");
+  const p = link.download(URL1, { stallMs: 500 });
+  const id = [...link.pending.keys()][0];
+  const chunks = chunkBytes(shard);
+  const deliver = (d) => a.onmessage({ data: d });
+  deliver(encodeChunk(id, 2, chunks[2])); // chunk before meta
+  deliver(JSON.stringify({ t: "meta", id, size: shard.length }));
+  for (const i of [0, 1, 3]) deliver(encodeChunk(id, i, chunks[i]));
+  deliver(JSON.stringify({ t: "end", id, n: chunks.length })); // end before the last chunks
+  deliver(encodeChunk(id, 5, chunks[5]));
+  deliver(encodeChunk(id, 4, chunks[4]));
+  assert.deepEqual(await p, shard);
+});
+
+test("getShard retries a busy peer and never has more than MAX_UPLOADS downloads in flight per link", async () => {
+  const map = new Map([[URL1, bytesOf(40000)]]);
+  const { client } = await connect(map);
+  client.busyRetryMs = 5;
+  const link = client.peers.get("server") ?? [...client.peers.values()][0];
+  let max = 0;
+  const orig = link.download1.bind(link);
+  link.download1 = (...a) => { max = Math.max(max, link.downloading); return orig(...a); };
+  const exp = { sha256: await sha256Hex(map.get(URL1)), size: 40000 };
+  const rs = await Promise.all([1, 2, 3, 4].map(() => client.getShard(URL1, exp)));
+  assert.ok(rs.every(Boolean));
+  assert.ok(max <= 2, `max in flight ${max}`);
+});
