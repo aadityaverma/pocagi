@@ -264,10 +264,10 @@ test("8 a csv alone answers a question; the panel's Remove button (with its conf
   const a = await d.waitAnswer(mark);
   expect(a.run.res.error).toBeFalsy();
   expect(a.run.res.summary ?? JSON.stringify(a.run.res.rows)).toMatch(/\b16\b/);
-  await d.click(997, 244); // Remove (the first, only file; ready layout of a csv) asks "Remove this file?"
+  await d.click(997, 265); // Remove (the first, only file; ready layout of a csv, with the Audit row) asks "Remove this file?"
   await sleep(500);
   await d.shot(testInfo, "confirm-remove");
-  await d.click(1098, 244); // Yes, remove
+  await d.click(1098, 265); // Yes, remove
   const end = Date.now() + 10_000;
   let l = await d.list();
   while (l.length && Date.now() < end) { await sleep(200); l = await d.list(); }
