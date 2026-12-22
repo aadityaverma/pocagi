@@ -103,6 +103,7 @@ function lowerBound(arr, x) {
  * @property {string} f
  * @property {Array<Object>} refs     Single-cell {sheet,row,col} or range {sheet,from,to} references (ranges bounded to the used range).
  * @property {string[]} names         Defined names used.
+ * @property {string[]} missingSheets Sheet names referenced that do not exist in the workbook.
  * @property {Set<string>} precedents Formula-cell keys this cell reads (directly or inside ranges).
  * @property {"unsupported"|"volatile"|null} status
  * @property {string|null} reason
@@ -141,7 +142,7 @@ export function buildGraph(workbook) {
       if (c.f) {
         formulas.set(key, {
           key, sheet: sh.name, row: p.row, col: p.col, f: c.f.replace(/^=/, "").replace(/_xlfn\.|_xlws\./g, ""),
-          refs: [], names: [], precedents: new Set(), status: null, reason: null,
+          refs: [], names: [], missingSheets: [], precedents: new Set(), status: null, reason: null,
         });
       }
     }
@@ -203,7 +204,11 @@ export function buildGraph(workbook) {
     }
     const seen = new Set();
     for (const r of found) {
-      if (!sheetSet.has(r.sheet)) continue;
+      if (!sheetSet.has(r.sheet)) {
+        // A reference to a sheet that is not in the workbook (deleted/renamed): not a dependency, but the audit reports it.
+        if (typeof r.sheet === "string" && r.sheet && !/[[\]:]/.test(r.sheet) && !fc.missingSheets.includes(r.sheet)) fc.missingSheets.push(r.sheet);
+        continue;
+      }
       const b = bounds.get(r.sheet);
       let ref;
       if (r.from) {

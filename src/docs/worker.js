@@ -185,6 +185,9 @@ export function createDocsWorker(deps = {}) {
     if (detail === undefined) delete s.detail; else s.detail = detail;
   }
   function setIssues(e, issues) {
+    // audit findings survive the re-sets done by the pipeline: they are put in front (the panel shows the first 20)
+    e.baseIssues = issues;
+    if (e.auditIssues) issues = [...e.auditIssues, ...issues];
     e.status.issues = countIssues(issues);
     e.status.issueList = issues.slice(0, 20);
   }
@@ -587,6 +590,25 @@ export function createDocsWorker(deps = {}) {
       return peer.log();
     },
 
+    /**
+     * Audit a workbook (formula/audit.js). Returns {findings}; the findings also become issues on the file
+     * (errors and warnings first), replacing the previous audit's.
+     */
+    async audit(id) {
+      await init();
+      const e = files.get(id);
+      if (!e || !e.parsed) throw new Error("This file is not ready yet.");
+      if (!e.parsed.workbook) throw new Error("Only spreadsheets can be audited.");
+      const f = await loadFormula();
+      let g = graphs.get(id);
+      if (!g) { g = f.buildGraph(e.parsed.workbook); graphs.set(id, g); }
+      const { audit, findingsToIssues } = await import("./formula/audit.js");
+      const findings = audit(g, e.parsed.workbook);
+      e.auditIssues = findingsToIssues(findings);
+      setIssues(e, e.baseIssues || e.parsed.issues || []);
+      return { findings };
+    },
+
     /** Test and diagnostics helper: resolves when no file is parsing or embedding any more. */
     async idle() {
       await init();
@@ -611,7 +633,7 @@ export function createDocsWorker(deps = {}) {
 
 // ---- message handling -----------------------------------------------------------------------------
 
-const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "peerLog"]);
+const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "peerLog", "audit"]);
 
 /** Handle one {id, method, args} message; `post` receives the reply. */
 export async function handle(core, msg, post) {

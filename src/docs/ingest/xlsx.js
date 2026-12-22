@@ -86,6 +86,25 @@ function inferCsvFormat(c) {
   return c.z;
 }
 
+/** Targets of the workbook's external links ([{index, target}], index = the [n] in formulas). Best effort; [] on any problem. */
+function readExternalLinks(bytes) {
+  try {
+    const cfb = XLSX.CFB.read(bytes, { type: "array" });
+    const out = [];
+    cfb.FullPaths.forEach((path, i) => {
+      const m = /xl\/externalLinks\/_rels\/externalLink(\d+)\.xml\.rels$/.exec(path);
+      const content = cfb.FileIndex[i] && cfb.FileIndex[i].content;
+      if (!m || !content) return;
+      const text = new TextDecoder("utf-8").decode(content);
+      const t = /Target="([^"]*)"/.exec(text);
+      if (t) out.push({ index: Number(m[1]), target: t[1].replace(/&amp;/g, "&").replace(/^file:\/\/\//, "") });
+    });
+    return out.sort((a, b) => a.index - b.index);
+  } catch {
+    return [];
+  }
+}
+
 function convertSheet(ws, name, hidden, issues, budget, csv = false) {
   /** @type {import("../model/types.js").Cell[]} */
   const cells = [];
@@ -149,6 +168,8 @@ function convertSheet(ws, name, hidden, issues, budget, csv = false) {
       where: refs.slice(0, 3).join(", ") + (refs.length > 3 ? ", ..." : ""),
     });
   }
+  const hiddenRows = [];
+  (ws["!rows"] || []).forEach((r, i) => { if (r && r.hidden) hiddenRows.push(i + 1); });
   const merges = (ws["!merges"] || []).map((m) => XLSX.utils.encode_range(m));
   const sheet = {
     name,
@@ -158,6 +179,7 @@ function convertSheet(ws, name, hidden, issues, budget, csv = false) {
     merges,
     tables: [],
   };
+  if (hiddenRows.length) sheet.hiddenRows = hiddenRows.slice(0, 5000); // 1-based row numbers; read by the audit
   if (hidden) issues.push({ level: "info", message: `Sheet "${name}" is hidden.`, where: name });
   return sheet;
 }
@@ -192,7 +214,7 @@ export async function parseWorkbook(input, name) {
       const text = new TextDecoder("utf-8").decode(bytes);
       wb = XLSX.read(text, { type: "string", FS: sniffDelimiter(text), cellFormula: true, cellNF: true, cellDates: false, dense: false });
     } else {
-      wb = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, cellDates: false, dense: false });
+      wb = XLSX.read(bytes, { type: "array", cellFormula: true, cellNF: true, cellDates: false, dense: false, cellStyles: true }); // cellStyles: row "hidden" flags, for the audit
     }
   } catch (e) {
     if (e instanceof ParseError) throw e;
@@ -219,6 +241,12 @@ export async function parseWorkbook(input, name) {
   }
   if (!sheets.some((s) => s.cells.length)) issues.push({ level: "warning", message: "No data found in this file." });
 
+  const workbook = { sheets, names };
+  if (kind === "xlsx" && sheets.some((s) => s.cells.some((c) => c.f && EXTERNAL_REF.test(c.f)))) {
+    const links = readExternalLinks(bytes);
+    if (links.length) workbook.externalLinks = links;
+  }
+
   return {
     version: MODEL_VERSION,
     id: await contentId(bytes),
@@ -226,7 +254,7 @@ export async function parseWorkbook(input, name) {
     kind: kind === "csv" ? "csv" : "xlsx",
     size: bytes.length,
     parsedAt: Date.now(),
-    workbook: { sheets, names },
+    workbook,
     issues,
   };
 }
