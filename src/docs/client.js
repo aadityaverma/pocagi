@@ -119,6 +119,8 @@ export function createClient({ makeWorker, document: doc, config } = {}) {
       try { if (!JSON.parse(text)?.refused) globalThis.pocagiMeter?.mark?.("files", new TextEncoder().encode(text).length); } catch {}
       return text;
     },
+    /** A circle question's number from this member's own workbook (src/docs/circle_local.js); only the circles bridge calls it. */
+    circleValue: (j) => out(call("circleValue", [json(j)])),
     peerLog: () => out(call("peerLog", [])),
     audit: (id) => out(call("audit", [String(id)])),
     // share flow (src/share_bridge.js is the only caller)
