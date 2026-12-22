@@ -84,9 +84,70 @@ export function buildCatalog(modelList, device) {
     return { id: e.id, engine: e.engine, family: e.family, label, params: e.params, quant: e.quant, sizeMB: e.sizeMB, lowResource: e.lowResource, ctx: e.ctx, slow: !!e.slow, ...v };
   });
   const gpuOk = models.some((m) => m.engine === "webllm" && m.compatible);
-  return {
+  const catalog = {
     device: { ...device, recommendedEngine: gpuOk ? "webllm" : "transformers", recommendedModel: gpuOk ? DEFAULT_WEBLLM_MODEL : DEFAULT_CPU_MODEL },
     models,
+  };
+  return { ...catalog, tiers: tiers(catalog, device) };
+}
+
+/**
+ * Memory (MB) a model may use on this device, from what the browser reports:
+ * half of `deviceMemoryGB` (Chrome caps it at 8), and 80% of the largest GPU
+ * buffer. WebGPU exposes no VRAM total, so this is a conservative estimate; with
+ * neither figure we assume 2 GB.
+ */
+export function vramBudgetMB(device) {
+  const caps = [];
+  if (typeof device.deviceMemoryGB === "number" && device.deviceMemoryGB > 0) caps.push(device.deviceMemoryGB * 500);
+  if (typeof device.maxBufferSize === "number" && device.maxBufferSize > 0) caps.push(Math.min(4000, (device.maxBufferSize / 1e6) * 0.8));
+  return caps.length ? Math.round(Math.min(...caps)) : 2000;
+}
+
+const NOT_GENERAL = /Coder|Math|Base|Reasoning|RedPajama|Hermes|Embed/i;
+
+function pickTier(models, device, [lo, hi], label) {
+  const inRange = models.filter((m) => {
+    if (m.engine !== "webllm" || NOT_GENERAL.test(m.id)) return false;
+    const b = /^(\d+(?:\.\d+)?)B$/.exec(m.params);
+    return b && +b[1] >= lo && +b[1] <= hi;
+  });
+  const compatible = inRange.filter((m) => m.compatible);
+  if (!inRange.length) return { id: null, reason: `no ${label} model in this catalogue` };
+  if (!compatible.length) return { id: null, reason: inRange[0].why || "not supported on this device" };
+  const budget = vramBudgetMB(device);
+  const fits = compatible.filter((m) => !m.sizeMB || m.sizeMB <= budget);
+  if (!fits.length) {
+    const least = Math.min(...compatible.map((m) => m.sizeMB));
+    return { id: null, reason: `needs about ${least} MB of GPU memory; this device has about ${budget} MB to spare` };
+  }
+  // Instruction-tuned, q4f16 (smaller and faster), enough context for generative UI, then smallest.
+  const rank = (m) => (m.ctx >= MIN_UI_CONTEXT ? 0 : 8) + (/Instruct/i.test(m.id) ? 0 : 4) + (/q4f16/.test(m.id) ? 0 : 2);
+  const best = [...fits].sort((a, b) => rank(a) - rank(b) || a.sizeMB - b.sizeMB)[0];
+  return { id: best.id, engine: "webllm", label: best.label, sizeMB: best.sizeMB, why: "" };
+}
+
+/**
+ * Three presets the picker leads with. Each is {id, engine, label, sizeMB, why}
+ * or, when it can't be offered here, {id: null, reason}. `catalog` is the
+ * buildCatalog output (models already carry verdicts); `device` the probe.
+ */
+export function tiers(catalog, device = catalog.device ?? {}) {
+  const models = catalog.models;
+  const smol = models.find((m) => m.id === DEFAULT_WEBLLM_MODEL);
+  let instant;
+  if (smol?.compatible) instant = { id: smol.id, engine: "webllm", label: smol.label, sizeMB: smol.sizeMB, why: "" };
+  else {
+    const cpu = models.find((m) => m.id === DEFAULT_CPU_MODEL);
+    instant = cpu ? { id: cpu.id, engine: "transformers", label: cpu.label, sizeMB: cpu.sizeMB, why: "" } : { id: null, reason: smol?.why || "unavailable" };
+  }
+  const balanced = pickTier(models, device, [1.5, 1.7], "1.5B");
+  const smart = pickTier(models, device, [3, 4], "3-4B");
+  const wrap = (t, blurb) => (t.id ? { ...t, why: blurb } : t);
+  return {
+    instant: instant.id ? { ...instant, why: "Loads in seconds; good for short answers and simple UI." } : instant,
+    balanced: wrap(balanced, "Noticeably better answers and UI; a larger one-time download."),
+    smart: wrap(smart, "Best quality this device can run; large download, slower first load."),
   };
 }
 
