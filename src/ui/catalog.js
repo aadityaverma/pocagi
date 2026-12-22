@@ -33,6 +33,7 @@ export const LIMITS = {
   statLabel: 30,
   statValue: 16,
   statDelta: 12,
+  formula: 200,
   kvItems: 8,
   kvKey: 30,
   kvValue: 60,
@@ -130,6 +131,13 @@ export const NODES = {
   cfg: { fields: ["title", "blocks", "edges"], leaf: true },
   bubbles: { fields: ["title", "items"], leaf: true },
 };
+
+// Optional fields that are valid on a node but NOT in the constrained-decoding
+// grammar (a model is not asked to emit them yet; shares and sheet-to-app do).
+// `formula`: a spreadsheet-style expression over slider/number labels, see
+// src/docs/formula/expr_syntax.js. Kept out of nodeSchema() so the schema size
+// and the grammar compile time are unchanged.
+export const OPTIONAL_FIELDS = { stat: ["formula"] };
 
 export const VIZ_TYPES = ["chart", "bars", "boxplot", "band", "heatmap", "timeline", "graph", "cfg", "bubbles"];
 
