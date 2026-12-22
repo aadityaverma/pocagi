@@ -194,7 +194,7 @@ class SwarmPeer {
     // chatFirst: no `anchor=` (that pins the Swarm tab); open the chat, visit Swarm once so the session connects.
     const q = swarmQuery({ ...params, action });
     await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${chatFirst ? q.replace("anchor=swarm&", "") + "#llmchat" : q}`);
-    if (chatFirst) { await sleep(4000); await peer.click(572, 13); }
+    if (chatFirst) { await sleep(4000); await peer.click(330, 13); }
     await peer.waitSnap((s) => s.has_agent, 60_000);
     peer.id = await page.evaluate(() => sessionStorage.getItem("pocagi.swarm.peer_id"));
     return peer;
