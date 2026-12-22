@@ -156,6 +156,7 @@ class PeerLink {
     }
     if (m.t === "have" && Array.isArray(m.urls)) {
       this.have = new Set(m.urls.filter((u) => typeof u === "string"));
+      console.info(`Model share: ${this.peerId} advertises ${this.have.size} shard(s)`);
     } else if (m.t === "want") {
       this.serve(m.id, m.url);
     } else if (m.t === "meta") {
@@ -275,9 +276,11 @@ export class ModelShare {
 
   async advertiseTo(link) {
     try {
-      link.send({ t: "have", urls: await this.listCachedShards() });
-    } catch {
-      /* channel closed meanwhile */
+      const urls = await this.listCachedShards();
+      console.info(`Model share: advertising ${urls.length} cached shard(s) to ${link.peerId} (channel ${link.ch.readyState})`);
+      link.send({ t: "have", urls });
+    } catch (e) {
+      console.info(`Model share: advertise to ${link.peerId} failed: ${e?.message ?? e}`);
     }
   }
 
