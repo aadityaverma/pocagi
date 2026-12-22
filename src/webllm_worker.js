@@ -147,7 +147,8 @@ async function handleMessage(event) {
     } else if (type === "catalog") {
       // The picker's data: every model either engine can run, judged against this device.
       const p = await probeWebGPU();
-      const device = { webgpu: p.hasWebGPU, f16: !!p.f16, maxBufferSize: p.maxBufferSize ?? null, ...(p.limits ?? {}) };
+      const dm = typeof self.navigator?.deviceMemory === "number" ? self.navigator.deviceMemory : null;
+      const device = { webgpu: p.hasWebGPU, f16: !!p.f16, maxBufferSize: p.maxBufferSize ?? null, deviceMemoryGB: dm, ...(p.limits ?? {}) };
       self.postMessage({ type: "catalog", data: buildCatalog(prebuiltAppConfig.model_list, device) });
     } else if (type === "generate") {
       if (!engine) throw new Error("Generator not initialized");

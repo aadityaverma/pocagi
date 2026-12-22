@@ -51,3 +51,64 @@ test("a WebLLM pick that can't start falls back to the matching CPU model", () =
   assert.equal(cpuEquivalent("Llama-3.2-3B-Instruct-q4f16_1-MLC"), "HuggingFaceTB/SmolLM2-360M-Instruct");
   assert.ok(CPU_MODELS.every((m) => m.sizeMB > 0));
 });
+
+// ---- tiers (M1) ----
+import { tiers, vramBudgetMB } from "../src/ui/catalog_models.js";
+
+const list = prebuiltAppConfig.model_list;
+const profile = (d) => buildCatalog(list, d);
+const bigGpu = { webgpu: true, f16: true, maxStorageBuffersPerShaderStage: 16, maxBufferSize: 4294967292, deviceMemoryGB: 8 };
+const smallGpu = { webgpu: true, f16: true, maxStorageBuffersPerShaderStage: 16, maxBufferSize: 2 ** 30, deviceMemoryGB: 4 };
+const midGpu = { webgpu: true, f16: true, maxStorageBuffersPerShaderStage: 16, maxBufferSize: 2 ** 32, deviceMemoryGB: 4 };
+
+test("tiers on a big GPU: all three, instruction-tuned q4f16, within budget", () => {
+  const t = profile(bigGpu).tiers;
+  assert.equal(t.instant.id, "SmolLM2-360M-Instruct-q4f16_1-MLC");
+  assert.equal(t.balanced.id, "Qwen2.5-1.5B-Instruct-q4f16_1-MLC");
+  assert.equal(t.smart.id, "Llama-3.2-3B-Instruct-q4f16_1-MLC");
+  for (const k of ["instant", "balanced", "smart"]) assert.ok(t[k].sizeMB > 0 && t[k].why && t[k].engine === "webllm");
+  assert.ok(t.instant.sizeMB < t.balanced.sizeMB && t.balanced.sizeMB < t.smart.sizeMB);
+});
+
+test("tiers on a small GPU: Smart is withheld with a reason that names the memory", () => {
+  const c = profile(midGpu);
+  assert.equal(vramBudgetMB(midGpu), 2000);
+  assert.ok(c.tiers.balanced.id);
+  assert.equal(c.tiers.smart.id, null);
+  assert.match(c.tiers.smart.reason, /needs about \d+ MB.*about 2000 MB/);
+});
+
+test("tiers on a tiny GPU buffer: only Instant, others say why", () => {
+  const t = profile(smallGpu).tiers;
+  assert.equal(t.instant.id, "SmolLM2-360M-Instruct-q4f16_1-MLC");
+  assert.equal(t.balanced.id, null);
+  assert.match(t.balanced.reason, /about 859 MB/);
+  assert.equal(t.smart.id, null);
+});
+
+test("tiers with no GPU: Instant is the CPU model, bigger tiers need WebGPU", () => {
+  const t = profile({ webgpu: false }).tiers;
+  assert.equal(t.instant.id, "HuggingFaceTB/SmolLM2-360M-Instruct");
+  assert.equal(t.instant.engine, "transformers");
+  assert.match(t.balanced.reason, /no WebGPU/);
+  assert.match(t.smart.reason, /no WebGPU/);
+});
+
+test("tiers without shader-f16 only pick models that pass verdict() without f16", () => {
+  const t = profile({ ...bigGpu, f16: false }).tiers;
+  assert.equal(t.instant.id, "HuggingFaceTB/SmolLM2-360M-Instruct", "the 360M WebLLM build needs f16, so Instant falls back to CPU");
+  const c = profile({ ...bigGpu, f16: false });
+  for (const k of ["balanced", "smart"]) assert.ok(c.models.find((m) => m.id === t[k].id).compatible, "chosen model passes verdict() without f16");
+});
+
+test("a GPU that fails verdict() gets no tiers even when memory is plentiful", () => {
+  const t = profile({ ...bigGpu, maxStorageBuffersPerShaderStage: 9 }).tiers;
+  assert.equal(t.instant.engine, "transformers");
+  assert.match(t.balanced.reason, /=9, needs 10/);
+});
+
+test("tiers is pure and never picks Coder/Math/short-context models", () => {
+  const c = profile(bigGpu);
+  assert.deepEqual(tiers(c, bigGpu), c.tiers);
+  for (const k of ["balanced", "smart"]) assert.ok(!/Coder|Math|Base|Reasoning/.test(c.tiers[k].id));
+});

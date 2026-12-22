@@ -1,3 +1,4 @@
+import { stageProgress, switchMode } from "./ui/model_switch.js";
 import { buildSystemPrompt } from "./ui/prompt.js";
 import { installModelShare, SHARD_RE } from "./model_share.js";
 import { ShardSource } from "./model_source.js";
@@ -188,79 +189,81 @@ function ensureWorker() {
     };
     worker.onmessageerror = () => failAll("Worker message could not be deserialized");
 
-    worker.onmessage = (event) => {
-      const { type, data, req } = event.data;
-      switch (type) {
-        case "progress":
-          safeCall(onProgressCallback, data.text, data.progress);
-          break;
-        case "ready": {
-          const r = resolveInit;
-          resolveInit = rejectInit = null;
-          // Progress events can still be in flight behind "ready"; release the
-          // closure now so a late one cannot reach a dropped Rust Closure.
-          onProgressCallback = null;
-          loadedInfo = data ?? null;
-          modelShare?.advertiseAll(); // we now hold the shards: tell peers
-          if (r) r();
-          break;
-        }
-        case "share_get": {
-          // Worker asks for a shard from peers; answer with the bytes (transferred) or null.
-          const reply = (bytes) =>
-            worker?.postMessage({ type: "share_data", data: { id: data.id, bytes } }, bytes ? [bytes.buffer] : []);
-          if (!shardSource) reply(null);
-          else shardSource.get(data.url, data.expected).then(reply, () => reply(null));
-          break;
-        }
-        case "share_provide": {
-          // Model loaded: re-verify each cached shard against its HF hash, then offer it via Helia.
-          if (shardSource) provideCached(data.shards);
-          break;
-        }
-        case "catalog": {
-          const r = resolveCatalog;
-          resolveCatalog = null;
-          if (r) r(JSON.stringify(data));
-          break;
-        }
-        case "token": {
-          // A late token for a retired request must not reach a new caller.
-          if (running && req === running.id) safeCall(running.onToken, data);
-          break;
-        }
-        case "finished": {
-          const job = running;
-          running = null;
-          lastContext = data?.context ?? null;
-          // data carries { elapsedMs, tokens, context } for the tok/s figure.
-          if (job) job.resolve(data ?? {});
-          startNext();
-          break;
-        }
-        case "error": {
-          if (req != null && running && req === running.id) {
-            const job = running;
-            running = null;
-            job.reject(new Error(String(data)));
-            startNext();
-          } else if (req != null) {
-            const job = queue.find((j) => j.id === req);
-            if (job) {
-              rejectJob(job, String(data));
-              if (!running) startNext();
-            }
-          } else {
-            failAll(String(data));
-          }
-          break;
-        }
-        case "unloaded":
-          break;
-      }
-    };
+    worker.onmessage = onWorkerMessage;
   }
   return worker;
+}
+
+function onWorkerMessage(event) {
+    const { type, data, req } = event.data;
+    switch (type) {
+      case "progress":
+        safeCall(onProgressCallback, data.text, data.progress);
+        break;
+      case "ready": {
+        const r = resolveInit;
+        resolveInit = rejectInit = null;
+        // Progress events can still be in flight behind "ready"; release the
+        // closure now so a late one cannot reach a dropped Rust Closure.
+        onProgressCallback = null;
+        loadedInfo = data ?? null;
+        modelShare?.advertiseAll(); // we now hold the shards: tell peers
+        if (r) r();
+        break;
+      }
+      case "share_get": {
+        // Worker asks for a shard from peers; answer with the bytes (transferred) or null.
+        const reply = (bytes) =>
+          worker?.postMessage({ type: "share_data", data: { id: data.id, bytes } }, bytes ? [bytes.buffer] : []);
+        if (!shardSource) reply(null);
+        else shardSource.get(data.url, data.expected).then(reply, () => reply(null));
+        break;
+      }
+      case "share_provide": {
+        // Model loaded: re-verify each cached shard against its HF hash, then offer it via Helia.
+        if (shardSource) provideCached(data.shards);
+        break;
+      }
+      case "catalog": {
+        const r = resolveCatalog;
+        resolveCatalog = null;
+        if (r) r(JSON.stringify(data));
+        break;
+      }
+      case "token": {
+        // A late token for a retired request must not reach a new caller.
+        if (running && req === running.id) safeCall(running.onToken, data);
+        break;
+      }
+      case "finished": {
+        const job = running;
+        running = null;
+        lastContext = data?.context ?? null;
+        // data carries { elapsedMs, tokens, context } for the tok/s figure.
+        if (job) job.resolve(data ?? {});
+        startNext();
+        break;
+      }
+      case "error": {
+        if (req != null && running && req === running.id) {
+          const job = running;
+          running = null;
+          job.reject(new Error(String(data)));
+          startNext();
+        } else if (req != null) {
+          const job = queue.find((j) => j.id === req);
+          if (job) {
+            rejectJob(job, String(data));
+            if (!running) startNext();
+          }
+        } else {
+          failAll(String(data));
+        }
+        break;
+      }
+      case "unloaded":
+        break;
+    }
 }
 
 async function provideCached(shards) {
@@ -322,6 +325,119 @@ export async function initModel(configJson, onProgress) {
   });
 }
 
+// ---- Switching models without losing the current one --------------------------
+// The new model loads in a second ("staging") worker while the current worker
+// keeps answering. Whether both engines may sit in GPU memory at once depends on
+// the device (switchMode): "coexist" keeps the old one until the new one is ready;
+// "swap" releases it when the download ends and the weights start loading into
+// the GPU, and chat waits behind `gate` for that stretch. A failure at any point
+// keeps (or reloads) the old model and rejects with the reason.
+let switching = false;
+let gate = null;
+
+function whenIdle() {
+  return new Promise((resolve) => {
+    const tick = () => (running ? setTimeout(tick, 50) : resolve());
+    tick();
+  });
+}
+
+/**
+ * hintsJson (optional): {"currentMB": n, "nextMB": n} model sizes for the
+ * coexist-or-swap decision. onProgress(text, fraction) gets the staged text.
+ */
+export async function switchModel(configJson, onProgress, hintsJson) {
+  if (switching) throw new Error("A model switch is already running");
+  if (!worker || !loadedInfo) return initModel(configJson, onProgress);
+  configJson = withUrlOverrides(configJson);
+  const oldConfigJson = lastConfigJson;
+  const old = worker;
+  const hints = hintsJson ? JSON.parse(hintsJson) : {};
+  const mode = switchMode({ ...hints, deviceMemoryGB: globalThis.navigator?.deviceMemory });
+  const staging = new Worker(`./webllm_worker.js${BUILD_QUERY}`, { type: "module" });
+  switching = true;
+  let released = false;
+  let finished = false;
+  let openGate = null;
+
+  // Swap mode: free the old engine once its download is done (only when idle).
+  const releaseOld = () => {
+    if (mode !== "swap" || released || running) return;
+    released = true;
+    gate = new Promise((r) => (openGate = r));
+    failAll("Model switch cancels queued generations");
+    old.terminate();
+    worker = null;
+  };
+
+  return new Promise((resolve, reject) => {
+    const fail = async (message) => {
+      if (finished) return;
+      finished = true;
+      staging.terminate();
+      let note = "";
+      if (released) {
+        // The old model is gone: put it back so chat keeps working.
+        try {
+          worker = null;
+          loadedInfo = null;
+          await initModel(oldConfigJson, null);
+          note = " The previous model was reloaded.";
+        } catch (e) {
+          note = ` The previous model could not be reloaded either (${e?.message ?? e}).`;
+        }
+      }
+      switching = false;
+      openGate?.();
+      gate = null;
+      reject(new Error(`${message}${note || " The previous model is still loaded."}`));
+    };
+    staging.onerror = (event) => fail(`Worker error: ${event?.message || "worker failed to start"}`);
+    staging.onmessageerror = () => fail("Worker message could not be deserialized");
+    staging.onmessage = async (event) => {
+      const { type, data } = event.data;
+      if (type === "progress") {
+        const st = stageProgress(data, { mode, oldReleased: released });
+        if (st.phase !== "download") releaseOld();
+        safeCall(onProgress, st.text, st.fraction);
+      } else if (type === "share_get") {
+        const reply = (bytes) => staging.postMessage({ type: "share_data", data: { id: data.id, bytes } }, bytes ? [bytes.buffer] : []);
+        if (!shardSource) reply(null);
+        else shardSource.get(data.url, data.expected).then(reply, () => reply(null));
+      } else if (type === "share_provide") {
+        if (shardSource) provideCached(data.shards);
+      } else if (type === "error") {
+        fail(String(data));
+      } else if (type === "ready") {
+        if (finished) return;
+        if (!released) await whenIdle();
+        finished = true;
+        if (!released) old.terminate();
+        worker = staging;
+        staging.onmessage = onWorkerMessage;
+        staging.onerror = (e) => {
+          worker = null;
+          failAll(`Worker error: ${e?.message || "worker failed"}`);
+        };
+        loadedInfo = data ?? null;
+        lastConfigJson = configJson;
+        try {
+          compiledProfile = JSON.parse(configJson).profile || "full";
+        } catch {
+          compiledProfile = "full";
+        }
+        modelShare?.advertiseAll();
+        switching = false;
+        openGate?.();
+        gate = null;
+        startNext();
+        resolve();
+      }
+    };
+    staging.postMessage({ type: "init", data: { config: configJson } });
+  });
+}
+
 async function recycleForProfile(profile) {
   failAll("Profile switch cancels queued generations");
   if (worker) {
@@ -340,6 +456,8 @@ async function recycleForProfile(profile) {
 // key so the worker can echo it on every token and completion. Without it the
 // bridge generates one internally, which still keeps attribution correct.
 export async function generate(messagesJson, onToken, optionsJson, reqId) {
+  // While a model switch has released the old model (swap mode), wait for the new one.
+  if (gate) await gate;
   const messages = JSON.parse(messagesJson);
   const options = optionsJson ? JSON.parse(optionsJson) : {};
   if (options.ui === "json" && options.constrain !== false && options.profile && options.profile !== compiledProfile && lastConfigJson) {
@@ -411,6 +529,7 @@ export function queueInfo() {
 export function queueLoad() {
   return Math.min(((running ? 1 : 0) + queue.length) / QUEUE_CAP, 1);
 }
+
 
 import { docsMessages } from "./ui/prompt.js";
 
