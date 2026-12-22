@@ -216,6 +216,16 @@ export function createPeer({ kv, now = () => Date.now(), getQuery, graphOf = () 
     async log() {
       return (await loadLog()).slice().reverse();
     },
+    /** The row-set history (shared with peer answers) for a share preview. Read only: the gate never writes it. */
+    async shareHist() {
+      return loadHist();
+    },
+    /** Record what a published share gave away (`commit` objects from shareGate), serialised with peer answers. */
+    shareCommit(commits, t = now()) {
+      const p = chain.then(async () => { for (const c of commits || []) if (c && c.key && Array.isArray(c.sets)) await commitSets(c, t); });
+      chain = p.catch(() => {});
+      return p;
+    },
   };
 }
 

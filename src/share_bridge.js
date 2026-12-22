@@ -1,0 +1,195 @@
+// `globalThis.pocagiShare`: the page-side bridge of the share flow (spec A2-share-format-v1, sections 2-6). The egui chat
+// calls it with JSON strings and gets JSON strings back (like pocagiDocs); every method resolves (never rejects) with
+// `{ok:false, error|errors}` on failure, so the wasm side has one shape to parse.
+//
+//   preview(json)    {question, queries:[Query], options?:{allowRows, shareName, allowWhatIf}} -> redacts through the docs
+//                    worker (the peer gate, unchanged), signs, and returns {ok, envelope (signed, exactly what is shared),
+//                    preview:{summary, removedSummary, counts, sizes, raw, ...}, signer:{peerId}}. Remembers it as "the
+//                    share" for publish() / exportHtml(): what you saw is what goes out.
+//   publish(json)    {target:"server"|"peer"} -> {ok, link, target, bytes, expiresAt?, deleteToken?}. Server: encrypt +
+//                    POST /api/share (key stays in the #fragment). Peer: encrypt + Helia add/provide, link `p1.<cid>.<key>`.
+//   exportHtml()     -> {ok, filename, bytes}; downloads a standalone pocagi-share-<date>.html.
+//   open(link)       link or "#share=..." -> {ok, state:"valid", peerId, envelope} | {ok:false, state, code, message, ...}.
+//                    Strips the fragment from the address bar first (the key must not stay in history).
+//   stopSharing()    stops the page's Helia node (a peer link then stops resolving from this tab).
+//
+// Signing key: a dedicated Ed25519 share key kept in localStorage ("pocagi.share.seed"), NOT the swarm identity. The swarm
+// seed lives in sessionStorage per tab and only exists once the Swarm tab has started, so a share signed with it would
+// change author on every tab and could not be created before the swarm ran. Same key format (32-byte seed, hex), same
+// peer id derivation (SHA-256(pk)[..8]); "signed by a stable key" is what the viewer promises, not "by this swarm peer".
+//
+// Overlap history: the row sets a share released are written (docs worker `shareCommit`) only after the share actually
+// went out (upload ok / Helia add ok / file handed to the browser), once per preview.
+import { signShare, newSeedHex, publicKeyHex, peerId, verifyShare } from "./share/sign.js";
+import { sealShare, buildLink, parseLink, openLink, uploadBlob, DEFAULT_BASE } from "./share/seal.js";
+import { renderShareHtml, exportFileName } from "./share/html.js";
+
+export const SEED_KEY = "pocagi.share.seed";
+const HELIA_PROVIDE_MS = 8_000;
+
+const jsonOf = (v) => (typeof v === "string" && v ? JSON.parse(v) : v || {});
+const fail = (error, extra = {}) => ({ ok: false, error: String(error?.message ?? error), ...extra });
+
+function classify(e) {
+  const m = String(e?.message ?? e);
+  if (m === "incomplete") return { code: "incomplete", message: "The link is incomplete. Ask the sender to copy it again." };
+  if (/not found or expired/.test(m)) return { code: "notfound", message: "This share was not found. It may have expired or been deleted." };
+  if (/timed out|failed to fetch|networkerror|load failed|fetch failed|need a Helia|Helia/i.test(m) || e instanceof TypeError) {
+    return { code: "unreachable", message: "Could not reach the share. Check your connection, or ask the sender (a peer link only works while their tab is open)." };
+  }
+  if (/over the (size )?limit|over the size cap/.test(m)) return { code: "toolarge", message: "This share is larger than allowed and was not opened." };
+  return { code: "invalid", message: "Not a valid share." };
+}
+
+/** @param {object} [d] injectable dependencies (tests); defaults read the page. */
+export function createShareBridge(d = {}) {
+  const g = globalThis;
+  const docs = () => d.docs || g.pocagiDocs;
+  const store = () => { try { return d.storage ?? g.localStorage ?? null; } catch { return null; } };
+  const doFetch = (...a) => (d.fetch || g.fetch.bind(g))(...a);
+  const base = () => d.base ?? (g.location?.origin && /^https?:/.test(g.location.origin) ? g.location.origin + "/" : DEFAULT_BASE);
+  const helia = () => (d.helia ? d.helia() : g.pocagiHelia?.get());
+  const mark = (n) => { try { (d.meter || g.pocagiMeter)?.mark?.("files", n); } catch {} };
+  const build = d.build ?? (() => { try { return (new URL(g.document?.currentScript?.src ?? "").searchParams.get("v") || "web").slice(0, 8); } catch { return "web"; } })();
+
+  let memSeed = null;
+  async function seed() {
+    const s = store();
+    try {
+      const have = s?.getItem(SEED_KEY);
+      if (have && /^[0-9a-f]{64}$/.test(have)) return have;
+    } catch {}
+    const fresh = memSeed || newSeedHex();
+    try { s?.setItem(SEED_KEY, fresh); } catch { memSeed = fresh; }
+    return fresh;
+  }
+
+  let last = null; // {signed, token, committed, preview}
+
+  async function commit() {
+    if (!last || last.committed || !last.token) return;
+    last.committed = true;
+    try { await docs().shareCommit(last.token); } catch { /* history is best effort; the share already went out */ }
+  }
+
+  const api = {
+    async preview(input) {
+      try {
+        const req = jsonOf(input);
+        const built = jsonOf(await docs().shareBuild({ ...req, app: { build, web: "pocagi" } }));
+        if (!built.ok) return JSON.stringify({ ok: false, errors: built.errors || ["Nothing can be shared."], removed: built.removed || [] });
+        const sk = await seed();
+        const signed = await signShare(built.envelope, sk);
+        last = { signed, token: built.token, committed: false, preview: built.preview };
+        return JSON.stringify({ ok: true, errors: [], envelope: signed, preview: built.preview, removed: built.removed || [], signer: { peerId: await peerId(signed.pk) } });
+      } catch (e) {
+        return JSON.stringify({ ok: false, errors: [String(e?.message ?? e)] });
+      }
+    },
+
+    async publish(input) {
+      try {
+        if (!last) return JSON.stringify(fail("Preview the share first."));
+        const target = jsonOf(input).target === "peer" ? "peer" : "server";
+        if (target === "server") {
+          const { blob, key } = await sealShare(last.signed, { target: "server" });
+          const up = await uploadBlob(blob, { fetch: doFetch, base: base() });
+          mark(blob.length);
+          await commit();
+          return JSON.stringify({ ok: true, target, link: buildLink({ kind: "s1", ref: up.id, key, base: base() }), bytes: blob.length, expiresAt: up.expiresAt, deleteToken: up.deleteToken });
+        }
+        const { blob, key } = await sealShare(last.signed, { target: "helia" });
+        const h = await helia();
+        const cid = await h.node.add(blob);
+        let timer;
+        await Promise.race([h.node.provide(cid), new Promise((r) => { timer = setTimeout(r, HELIA_PROVIDE_MS); })]).catch(() => {}).finally(() => clearTimeout(timer));
+        mark(blob.length);
+        await commit();
+        return JSON.stringify({ ok: true, target, link: buildLink({ kind: "p1", ref: cid, key, base: base() }), bytes: blob.length });
+      } catch (e) {
+        return JSON.stringify(fail(e));
+      }
+    },
+
+    async exportHtml() {
+      try {
+        if (!last) return JSON.stringify(fail("Preview the share first."));
+        const html = await renderShareHtml(last.signed);
+        const filename = exportFileName(last.signed.createdAt);
+        if (d.download) d.download(filename, html);
+        else {
+          const url = g.URL.createObjectURL(new g.Blob([html], { type: "text/html" }));
+          const a = g.document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          a.style.display = "none";
+          g.document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => g.URL.revokeObjectURL(url), 10_000);
+        }
+        await commit();
+        return JSON.stringify({ ok: true, filename, bytes: new TextEncoder().encode(html).length });
+      } catch (e) {
+        return JSON.stringify(fail(e));
+      }
+    },
+
+    async open(link) {
+      const text = String(link || "");
+      try { // the key must not stay in the address bar or history
+        if (text.includes("#share=") && g.location?.hash?.startsWith("#share=")) g.history?.replaceState?.(null, "", g.location.pathname + g.location.search);
+      } catch {}
+      const p = parseLink(text);
+      if (!p) return JSON.stringify({ ok: false, state: "error", code: "invalid", message: "Not a valid share link." });
+      let envelope;
+      try {
+        envelope = await openLink(p, {
+          fetch: doFetch,
+          base: base(),
+          cat: async (cid) => {
+            const h = await helia();
+            const chunks = [];
+            let n = 0;
+            for await (const c of h.node.cat(cid, { signal: AbortSignal.timeout(20_000) })) { chunks.push(c); n += c.length; }
+            const out = new Uint8Array(n);
+            let o = 0;
+            for (const c of chunks) { out.set(c, o); o += c.length; }
+            return out;
+          },
+        });
+      } catch (e) {
+        return JSON.stringify({ ok: false, state: "error", ...classify(e) });
+      }
+      const v = await verifyShare(envelope);
+      if (v.ok) return JSON.stringify({ ok: true, state: "valid", peerId: v.peerId, envelope });
+      const t = (x) => (typeof x === "string" ? x.slice(0, 4000) : "");
+      const messages = {
+        bad: "This share was changed or is not signed. It was not opened.",
+        unsigned: "This share was changed or is not signed. It was not opened.",
+        newer: "This share needs a newer version of the app.",
+        invalid: "Not a valid share.",
+      };
+      // only plain text of the question and summary is offered for "show anyway"; nothing is rendered as widgets
+      return JSON.stringify({ ok: false, state: v.state, code: v.state, message: messages[v.state] || "Not a valid share.", question: t(envelope?.question), summary: t(envelope?.summary) });
+    },
+
+    async stopSharing() {
+      try { await (await helia()).node.stop(); return JSON.stringify({ ok: true }); } catch (e) { return JSON.stringify(fail(e)); }
+    },
+
+    /** Public key of the share signer (hex), for tests and a future "who am I" line. */
+    async signerKey() { return publicKeyHex(await seed()); },
+  };
+  return api;
+}
+
+export function install(scope = globalThis) {
+  if (scope.pocagiShare) return scope.pocagiShare;
+  scope.pocagiShare = createShareBridge();
+  return scope.pocagiShare;
+}
+
+if (typeof document !== "undefined" && typeof globalThis.window !== "undefined" && !globalThis.__POCAGI_NO_SHARE) {
+  try { install(globalThis); } catch (_) { /* never break the page */ }
+}

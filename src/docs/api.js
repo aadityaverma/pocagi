@@ -37,6 +37,9 @@
 //                              "info"|"warning"|"error", sheet, cells: string[] (A1, at most 50), message, evidence}; check is
 //                              circular | external-link | ref-error | hard-coded | pattern-break | total-range | hidden | truncated.
 //                              The findings are also added to the file's issues (FileStatus.issueList, issues counts), in front.
+//   shareBuild(json)        -> JSON {ok, errors, envelope, preview, removed, token}  {question, queries: Query[], options?} a redacted
+//                              pocagi.share/v1 preview (share/redact.js); only src/share_bridge.js calls it. shareCommit(token) -> JSON bool
+//                              records the released row sets in the overlap history (on Publish only).
 //   peerLog()               -> JSON PeerLogEntry[]  newest first, last 500: {at, from, q, files, outcome}
 //
 // Only files with flags.enabled take part in cards/search/resolve (all files
