@@ -154,6 +154,8 @@ export function createDocsWorker(deps = {}) {
   let embedChain = Promise.resolve();
   let queryMod = null;
   let order = 0;
+  let commitSeq = 0;
+  const shareCommits = new Map(); // token -> overlap-history commits of a built share
 
   const getQuery = async () => (queryMod ||= await loadQuery());
 
@@ -584,6 +586,44 @@ export function createDocsWorker(deps = {}) {
       return peer.answer(input);
     },
 
+    /**
+     * Build a redacted share preview (share/redact.js, spec A2 section 2) from queries the user's chat ran.
+     * Input {question, queries: Query[], options?: {allowRows, allowWhatIf, shareName}, app?}. Returns
+     * {ok, errors, envelope (unsigned), preview, removed, token}; `token` stands for the overlap-history commits
+     * and is spent by shareCommit when the user publishes. The gate is the peer one; nothing is written here.
+     */
+    async shareBuild(input) {
+      await init();
+      const { buildShare } = await import("../share/redact.js");
+      const items = [];
+      for (const query of Array.isArray(input?.queries) ? input.queries.slice(0, 12) : []) {
+        const e = query && typeof query === "object" ? files.get(query.file) : null;
+        if (!e || !e.parsed || e.status.stage === "error") return { ok: false, errors: ["That file is not ready, so it cannot be shared."], removed: [] };
+        items.push({ query, file: { id: e.status.id, name: e.status.name, parsed: e.parsed, flags: { ...e.status.flags } } });
+      }
+      if (!items.length) return { ok: false, errors: ["Only answers computed from a spreadsheet can be shared."], removed: [] };
+      const ctx = { qm: await getQuery(), graphOf: (id) => graphs.get(id), hist: await peer.shareHist(), t: Date.now() };
+      const built = await buildShare({ question: input.question, items, ctx, options: input.options || {}, app: input.app, matchRate: input.matchRate ?? null });
+      const { commits, ...rest } = built;
+      if (built.ok) {
+        const token = `c${++commitSeq}`;
+        shareCommits.set(token, commits || []);
+        while (shareCommits.size > 20) shareCommits.delete(shareCommits.keys().next().value);
+        rest.token = token;
+      }
+      return rest;
+    },
+
+    /** Spend a shareBuild token: record the row sets the share released (call on Publish / export only). */
+    async shareCommit(token) {
+      await init();
+      const commits = shareCommits.get(token);
+      if (!commits) return false;
+      shareCommits.delete(token);
+      await peer.shareCommit(commits);
+      return true;
+    },
+
     /** Requests peers made, newest first: [{at, from, q, files, outcome}], at most 500. */
     async peerLog() {
       await init();
@@ -633,7 +673,7 @@ export function createDocsWorker(deps = {}) {
 
 // ---- message handling -----------------------------------------------------------------------------
 
-const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "peerLog", "audit"]);
+const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "peerLog", "audit", "shareBuild", "shareCommit"]);
 
 /** Handle one {id, method, args} message; `post` receives the reply. */
 export async function handle(core, msg, post) {
