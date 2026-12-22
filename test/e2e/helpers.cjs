@@ -42,12 +42,12 @@ const INIT = () => {
     const d = globalThis.pocagiDocs;
     if (!d || d.__wrapped) return;
     d.__wrapped = true;
-    for (const k of ["resolve", "run", "search"]) {
+    for (const k of ["resolve", "run", "search", "audit"]) {
       const orig = d[k].bind(d);
       d[k] = async (arg) => {
         const t0 = performance.now();
         const res = await orig(arg);
-        window.__docsLog.push({ k, arg: JSON.parse(arg), res: JSON.parse(res), ms: Math.round(performance.now() - t0) });
+        window.__docsLog.push({ k, arg: k === "audit" ? arg : JSON.parse(arg), res: JSON.parse(res), ms: Math.round(performance.now() - t0) });
         return res;
       };
     }
