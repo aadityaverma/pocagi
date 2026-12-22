@@ -69,7 +69,7 @@ async function openOffline(browser, file) {
   const context = await browser.newContext({ viewport: VIEWPORT, offline: true });
   closers.push(context);
   const requests = [];
-  await context.route("**/*", (route) => { requests.push(route.request().url()); route.abort(); });
+  await context.route(/^(https?|wss?):/, (route) => { requests.push(route.request().url()); route.abort(); });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -169,7 +169,7 @@ test("Snapshot: the size is shown before building, the file is tiny, and values 
   // an oversize grid is refused with the reason, before anything is built
   await cmd(d.page, "input:Inputs!B2|Interest rate|0.0001|0.5|0.00001");
   const over = await until(d.page, (x) => settled(x) && !x.canBuild, "the oversize grid was not blocked");
-  expect(over.previewErrors === null || over.previewErrors.length >= 0).toBe(true);
+  expect(over.snapshot, "the dialog still shows the grid size it refused").toBeGreaterThan(512 * 1024);
   await cmd(d.page, "input:Inputs!B2|Interest rate|0.06|0.12|0.005");
   await until(d.page, (x) => settled(x) && x.canBuild, "the grid did not recover");
   await cmd(d.page, "build");
