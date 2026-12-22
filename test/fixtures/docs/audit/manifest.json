@@ -1,0 +1,177 @@
+[
+  {
+    "file": "clean_budget.xlsx",
+    "clean": true,
+    "expected": [],
+    "acceptable": []
+  },
+  {
+    "file": "clean_loan.xlsx",
+    "clean": true,
+    "expected": [],
+    "acceptable": []
+  },
+  {
+    "file": "clean_forecast.xlsx",
+    "clean": true,
+    "expected": [],
+    "acceptable": []
+  },
+  {
+    "file": "fault_circular.xlsx",
+    "clean": false,
+    "expected": [
+      {
+        "check": "circular",
+        "sheet": "Model",
+        "cell": "B2"
+      },
+      {
+        "check": "circular",
+        "sheet": "Model",
+        "cell": "B3"
+      },
+      {
+        "check": "circular",
+        "sheet": "Model",
+        "cell": "E1"
+      },
+      {
+        "check": "circular",
+        "sheet": "Model",
+        "cell": "B4"
+      }
+    ],
+    "acceptable": []
+  },
+  {
+    "file": "fault_external.xlsx",
+    "clean": false,
+    "expected": [
+      {
+        "check": "external-link",
+        "sheet": "Plan",
+        "cell": "C2"
+      },
+      {
+        "check": "external-link",
+        "sheet": "Plan",
+        "cell": "C3"
+      }
+    ],
+    "acceptable": []
+  },
+  {
+    "file": "fault_ref.xlsx",
+    "clean": false,
+    "expected": [
+      {
+        "check": "ref-error",
+        "sheet": "Calc",
+        "cell": "B2"
+      },
+      {
+        "check": "ref-error",
+        "sheet": "Calc",
+        "cell": "B3"
+      },
+      {
+        "check": "ref-error",
+        "sheet": "Calc",
+        "cell": "B4"
+      },
+      {
+        "check": "ref-error",
+        "sheet": "Calc",
+        "cell": "C2"
+      },
+      {
+        "check": "hidden",
+        "sheet": "Calc",
+        "cell": "B6"
+      },
+      {
+        "check": "hidden",
+        "sheet": "Calc",
+        "cell": "B13"
+      },
+      {
+        "check": "hidden",
+        "sheet": "(workbook)",
+        "cell": "name:Rate"
+      }
+    ],
+    "acceptable": []
+  },
+  {
+    "file": "fault_hardcode.xlsx",
+    "clean": false,
+    "expected": [
+      {
+        "check": "hard-coded",
+        "sheet": "Model",
+        "cell": "E2"
+      },
+      {
+        "check": "hard-coded",
+        "sheet": "Model",
+        "cell": "E3"
+      },
+      {
+        "check": "hard-coded",
+        "sheet": "Model",
+        "cell": "E4"
+      },
+      {
+        "check": "hard-coded",
+        "sheet": "Model",
+        "cell": "F2"
+      },
+      {
+        "check": "hard-coded",
+        "sheet": "Model",
+        "cell": "D12"
+      }
+    ],
+    "acceptable": []
+  },
+  {
+    "file": "fault_pattern.xlsx",
+    "clean": false,
+    "expected": [
+      {
+        "check": "pattern-break",
+        "sheet": "Model",
+        "cell": "D6"
+      },
+      {
+        "check": "pattern-break",
+        "sheet": "Model",
+        "cell": "E14"
+      }
+    ],
+    "acceptable": []
+  },
+  {
+    "file": "fault_totals.xlsx",
+    "clean": false,
+    "expected": [
+      {
+        "check": "total-range",
+        "sheet": "S",
+        "cell": "B13"
+      },
+      {
+        "check": "total-range",
+        "sheet": "S",
+        "cell": "C10"
+      },
+      {
+        "check": "total-range",
+        "sheet": "S",
+        "cell": "D10"
+      }
+    ],
+    "acceptable": []
+  }
+]

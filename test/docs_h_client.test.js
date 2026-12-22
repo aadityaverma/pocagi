@@ -41,7 +41,7 @@ test("the worker starts lazily on first call", async () => {
 
 test("exposes exactly the api.js method list, strings in and out", async () => {
   const c = createClient({ makeWorker: fakeWorkerFactory(), config: {} });
-  assert.deepEqual(Object.keys(c).filter((k) => !k.startsWith("_")).sort(), ["add", "answerPeer", "cards", "list", "peerLog", "pickFiles", "preview", "ready", "remove", "resolve", "run", "search", "setFlags"]);
+  assert.deepEqual(Object.keys(c).filter((k) => !k.startsWith("_")).sort(), ["add", "answerPeer", "audit", "cards", "list", "peerLog", "pickFiles", "preview", "ready", "remove", "resolve", "run", "search", "setFlags"]);
   const bytes = new TextEncoder().encode("Refunds are paid within 14 days.");
   const id = await c.add("terms.txt", bytes);
   assert.equal(typeof id, "string");

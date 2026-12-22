@@ -33,6 +33,10 @@
 //                              Returns {answer, citations:[{name, ref?, page?, section?}], refused?, reason?}.
 //                              Never returns an id or a raw row unless allowRows; name is "a shared file" unless
 //                              shareName. Rate-limited per `from` (6/min, 60/day, persisted).
+//   audit(id)               -> JSON {findings: Finding[]}   spreadsheet audit (formula/audit.js). Finding = {check, severity:
+//                              "info"|"warning"|"error", sheet, cells: string[] (A1, at most 50), message, evidence}; check is
+//                              circular | external-link | ref-error | hard-coded | pattern-break | total-range | hidden | truncated.
+//                              The findings are also added to the file's issues (FileStatus.issueList, issues counts), in front.
 //   peerLog()               -> JSON PeerLogEntry[]  newest first, last 500: {at, from, q, files, outcome}
 //
 // Only files with flags.enabled take part in cards/search/resolve (all files

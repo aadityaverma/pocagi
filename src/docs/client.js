@@ -120,6 +120,7 @@ export function createClient({ makeWorker, document: doc, config } = {}) {
       return text;
     },
     peerLog: () => out(call("peerLog", [])),
+    audit: (id) => out(call("audit", [String(id)])),
     /** For tests and the panel's "reset": stop the worker; the next call starts a new one. */
     _stop() { try { worker?.terminate?.(); } catch {} worker = null; pending.clear(); },
   };
