@@ -22,6 +22,7 @@ const holder = (map) => new ModelShare({
   listCachedShards: async () => [...map.keys()],
   readCached: async (u) => map.get(u) ?? null,
   stallMs: 50,
+  haveWaitMs: 0,
 });
 const settle = () => new Promise((r) => setTimeout(r, 5));
 
@@ -184,4 +185,73 @@ test("prefetchViaPeers is a no-op when the HF API is unreachable", async () => {
   const r = await prefetchViaPeers({ modelUrl: "https://huggingface.co/a/b", fetchImpl: async () => { throw new Error("offline"); },
     cache: {}, getFromPeers: async () => assert.fail("must not be asked") });
   assert.deepEqual(r, { fromPeers: 0, skipped: 0 });
+});
+
+test("removePeer is identity-checked: a late close of a replaced channel keeps the re-added peer", async () => {
+  const hub = holder(new Map());
+  const [a1] = pair();
+  const [a2] = pair();
+  hub.addPeer("P", a1);
+  const first = hub.peers.get("P");
+  hub.addPeer("P", a2); // mesh re-adds the same peer id
+  const second = hub.peers.get("P");
+  assert.notEqual(first, second);
+  assert.ok(a1.closed, "old channel closed");
+  a1.onclose(); // the old channel's close event fires late
+  assert.equal(hub.peers.get("P"), second, "new link survives the late close");
+  a2.onclose();
+  assert.equal(hub.peers.has("P"), false, "closing the current link removes it");
+  assert.equal(hub.removePeer("P"), false);
+});
+
+test("getShard waits for a late holdings message and asks the peer to re-send (sync)", async () => {
+  const shard = bytesOf(40000);
+  const server = new ModelShare({ listCachedShards: async () => [], readCached: async (u) => (u === URL1 ? shard : null), stallMs: 500, haveWaitMs: 0 });
+  const client = new ModelShare({ listCachedShards: async () => [], readCached: async () => null, stallMs: 500, haveWaitMs: 2000 });
+  const [a, b] = pair();
+  server.addPeer("c", a);
+  client.addPeer("s", b);
+  await settle();
+  assert.equal(client.peers.get("s").have.size, 0, "empty holdings advertised first");
+  // the server obtains the shard later; only a sync request will make it advertise
+  server.listCachedShards = async () => [URL1];
+  const got = await client.getShard(URL1, { sha256: await sha256Hex(shard), size: shard.length });
+  assert.deepEqual(got, shard);
+  // nothing to wait for twice: peers that truly lack a shard do not stall every call
+  const t0 = Date.now();
+  assert.equal(await client.getShard(URL1.replace("0", "9"), { sha256: "a".repeat(64), size: 1 }), null);
+  assert.ok(Date.now() - t0 < 2500);
+});
+
+test("download tolerates a reordering channel (end before the last chunks, chunks before meta)", async () => {
+  const shard = bytesOf(5 * CHUNK + 100);
+  const client = holder(new Map());
+  const [a, b] = pair();
+  client.addPeer("s", a);
+  const link = client.peers.get("s");
+  const p = link.download(URL1, { stallMs: 500 });
+  const id = [...link.pending.keys()][0];
+  const chunks = chunkBytes(shard);
+  const deliver = (d) => a.onmessage({ data: d });
+  deliver(encodeChunk(id, 2, chunks[2])); // chunk before meta
+  deliver(JSON.stringify({ t: "meta", id, size: shard.length }));
+  for (const i of [0, 1, 3]) deliver(encodeChunk(id, i, chunks[i]));
+  deliver(JSON.stringify({ t: "end", id, n: chunks.length })); // end before the last chunks
+  deliver(encodeChunk(id, 5, chunks[5]));
+  deliver(encodeChunk(id, 4, chunks[4]));
+  assert.deepEqual(await p, shard);
+});
+
+test("getShard retries a busy peer and never has more than MAX_UPLOADS downloads in flight per link", async () => {
+  const map = new Map([[URL1, bytesOf(40000)]]);
+  const { client } = await connect(map);
+  client.busyRetryMs = 5;
+  const link = client.peers.get("server") ?? [...client.peers.values()][0];
+  let max = 0;
+  const orig = link.download1.bind(link);
+  link.download1 = (...a) => { max = Math.max(max, link.downloading); return orig(...a); };
+  const exp = { sha256: await sha256Hex(map.get(URL1)), size: 40000 };
+  const rs = await Promise.all([1, 2, 3, 4].map(() => client.getShard(URL1, exp)));
+  assert.ok(rs.every(Boolean));
+  assert.ok(max <= 2, `max in flight ${max}`);
 });

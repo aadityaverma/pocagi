@@ -125,13 +125,15 @@ class PeerLink {
     this.have = new Set();
     this.bad = false;
     this.uploading = 0;
+    this.downloading = 0;
+    this.slotWaiters = [];
     this.pending = new Map(); // id -> download state
     channel.binaryType = "arraybuffer";
     channel.onmessage = (ev) => this.onMessage(ev.data);
     const open = () => this.owner.advertiseTo(this);
     if (channel.readyState === "open") open();
     else channel.onopen = open;
-    channel.onclose = () => this.owner.removePeer(peerId);
+    channel.onclose = () => this.owner.removePeer(peerId, this);
   }
 
   send(obj) {
@@ -142,9 +144,12 @@ class PeerLink {
     if (typeof data !== "string") {
       const c = decodeChunk(data);
       const d = c && this.pending.get(c.id);
-      if (d && d.reasm) {
-        d.reasm.add(c.seq, c.payload);
+      if (d) {
+        // the channel may reorder: a chunk can beat its `meta`, and `end` can beat the last chunks
+        if (d.reasm) d.reasm.add(c.seq, c.payload);
+        else d.early.push(c);
         d.touch();
+        d.check();
       }
       return;
     }
@@ -154,19 +159,28 @@ class PeerLink {
     } catch {
       return;
     }
-    if (m.t === "have" && Array.isArray(m.urls)) {
+    if (m.t === "sync") {
+      this.owner.advertiseTo(this); // peer asks for a fresh holdings list
+    } else if (m.t === "have" && Array.isArray(m.urls)) {
       this.have = new Set(m.urls.filter((u) => typeof u === "string"));
+      console.info(`Model share: ${this.peerId} advertises ${this.have.size} shard(s)`);
+      this.owner.onHave?.();
     } else if (m.t === "want") {
       this.serve(m.id, m.url);
     } else if (m.t === "meta") {
       const d = this.pending.get(m.id);
       if (d) {
         d.reasm = new Reassembler(m.size);
+        for (const c of d.early.splice(0)) d.reasm.add(c.seq, c.payload);
         d.touch();
+        d.check();
       }
     } else if (m.t === "end") {
       const d = this.pending.get(m.id);
-      if (d) d.done(m.n);
+      if (d) {
+        d.expectedChunks = m.n;
+        d.check();
+      }
     } else if (m.t === "none" || m.t === "busy") {
       const d = this.pending.get(m.id);
       if (d) d.fail(m.t);
@@ -208,12 +222,32 @@ class PeerLink {
   }
 
   /** Download `url` from this peer; rejects on refusal, stall, or closed channel. */
-  download(url, { stallMs }) {
+  async download(url, { stallMs }) {
+    // the serving side allows MAX_UPLOADS at once: queue here instead of being told "busy"
+    while (this.downloading >= MAX_UPLOADS) await new Promise((r) => this.slotWaiters.push(r));
+    this.downloading++;
+    try {
+      return await this.download1(url, { stallMs });
+    } finally {
+      this.downloading--;
+      this.slotWaiters.shift()?.();
+    }
+  }
+
+  download1(url, { stallMs }) {
     const id = this.owner.nextId++;
     return new Promise((resolve, reject) => {
       let timer;
       const state = {
         reasm: null,
+        early: [],
+        expectedChunks: undefined,
+        check: () => {
+          // finish once `end` has arrived AND every byte is here (stall timer covers a lost tail)
+          if (state.expectedChunks === undefined || !state.reasm) return;
+          if (state.reasm.got < state.reasm.size || state.reasm.parts.size < state.expectedChunks) return;
+          state.done(state.expectedChunks);
+        },
         touch: () => {
           clearTimeout(timer);
           timer = setTimeout(() => state.fail("stall"), stallMs);
@@ -251,7 +285,7 @@ export class ModelShare {
    * @param {(url:string) => Promise<Uint8Array|null>} deps.readCached
    * @param {number} [deps.stallMs]
    */
-  constructor({ listCachedShards, readCached, stallMs = STALL_MS }) {
+  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000, busyRetryMs = 500 }) {
     this.listCachedShards = listCachedShards;
     this.readCached = readCached;
     this.stallMs = stallMs;
@@ -259,22 +293,66 @@ export class ModelShare {
     this.uploading = 0;
     this.nextId = 1;
     this.stats = { fromPeers: 0, rejected: 0, fallbacks: 0 };
+    this.haveWaiters = new Set();
+    this.waitedForHave = false;
+    this.haveWaitMs = haveWaitMs;
+    this.busyRetryMs = busyRetryMs;
+  }
+
+  onHave() {
+    for (const fn of [...this.haveWaiters]) fn();
+  }
+
+  /**
+   * No connected peer lists `url` yet: a peer may still be loading, or its holdings message
+   * may be late or lost. Ask for a fresh list and wait (once per session) for one that has it.
+   */
+  async waitForHolder(url) {
+    const has = () => [...this.peers.values()].some((p) => !p.bad && p.have.has(url));
+    if (has() || !this.peers.size || this.waitedForHave || !this.haveWaitMs) return has();
+    for (const link of this.peers.values()) {
+      try {
+        link.send({ t: "sync" });
+      } catch {
+        /* channel closed meanwhile */
+      }
+    }
+    await new Promise((resolve) => {
+      const done = () => {
+        if (!has()) return;
+        clearTimeout(timer);
+        this.haveWaiters.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        this.haveWaiters.delete(done);
+        resolve();
+      }, this.haveWaitMs);
+      this.haveWaiters.add(done);
+    });
+    if (!has()) this.waitedForHave = true; // peers really have nothing: do not stall every shard
+    return has();
   }
 
   addPeer(peerId, channel) {
     this.peers.get(peerId)?.ch.close?.();
     this.peers.set(peerId, new PeerLink(peerId, channel, this));
+    console.info(`Model share: peer ${peerId} linked (${this.peers.size} peer(s))`);
   }
 
-  removePeer(peerId) {
-    this.peers.delete(peerId);
+  /** Remove `peerId`; with `link`, only if the map still holds that exact link (a late close of a replaced channel must not drop its successor). */
+  removePeer(peerId, link) {
+    if (link !== undefined && this.peers.get(peerId) !== link) return false;
+    return this.peers.delete(peerId);
   }
 
   async advertiseTo(link) {
     try {
-      link.send({ t: "have", urls: await this.listCachedShards() });
-    } catch {
-      /* channel closed meanwhile */
+      const urls = await this.listCachedShards();
+      console.info(`Model share: advertising ${urls.length} cached shard(s) to ${link.peerId} (channel ${link.ch.readyState})`);
+      link.send({ t: "have", urls });
+    } catch (e) {
+      console.info(`Model share: advertise to ${link.peerId} failed: ${e?.message ?? e}`);
     }
   }
 
@@ -290,18 +368,32 @@ export class ModelShare {
    */
   async getShard(url, expected) {
     if (!expected?.sha256) return null; // no trusted hash: never accept peer bytes
+    await this.waitForHolder(url);
     const candidates = [...this.peers.values()].filter((p) => !p.bad && p.have.has(url));
+    if (!candidates.length) {
+      console.info(`Model share: no peer advertises ${url.split("/").pop()} (${this.peers.size} peer(s), have: ${[...this.peers.values()].map((p) => p.have.size).join(",")})`);
+    }
     for (const link of candidates) {
       try {
-        const bytes = await link.download(url, { stallMs: this.stallMs });
+        let bytes;
+        for (let tries = 0; ; tries++) {
+          try {
+            bytes = await link.download(url, { stallMs: this.stallMs });
+            break;
+          } catch (e) {
+            if (String(e?.message) !== "busy" || tries >= 20) throw e; // other lanes of this peer are uploading: retry shortly
+            await new Promise((r) => setTimeout(r, this.busyRetryMs));
+          }
+        }
         if (await verifyShard(bytes, expected)) {
           this.stats.fromPeers++;
           return bytes;
         }
         link.bad = true;
         this.stats.rejected++;
-      } catch {
+      } catch (e) {
         // refusal/stall: try the next peer, do not mark bad (may just be busy)
+        console.info(`Model share: ${link.peerId} did not deliver ${url.split("/").pop()}: ${e?.message ?? e}`);
       }
     }
     this.stats.fallbacks++;

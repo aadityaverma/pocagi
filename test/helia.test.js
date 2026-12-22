@@ -117,21 +117,21 @@ function source({ helia, peers }) {
   return new ShardSource({ helia: async () => helia, peers, heliaTimeoutMs: 200 });
 }
 
-test("order: Helia first; peers only if Helia misses; null (-> Hugging Face) if both miss", async () => {
+test("order: mesh peers first; Helia only if peers miss; null (-> Hugging Face) if both miss", async () => {
   const shard = bytesOf(64);
   const calls = [];
   const helia = { fetch: async () => (calls.push("helia"), shard), provide: async () => calls.push("provide") };
-  const peers = { getShard: async () => (calls.push("peers"), null) };
+  const peers = { getShard: async () => (calls.push("peers"), shard) };
   let s = source({ helia, peers });
   assert.deepEqual(await s.get(URL1, expectedOf(shard)), shard);
-  assert.deepEqual(calls.slice(0, 1), ["helia"]);
-  assert.ok(!calls.includes("peers"));
+  assert.equal(calls[0], "peers");
+  assert.ok(!calls.includes("helia"), "Helia is not even asked when a peer delivers");
 
   calls.length = 0;
-  s = source({ helia: { fetch: async () => (calls.push("helia"), null), provide: async () => {} }, peers: { getShard: async () => (calls.push("peers"), shard) } });
+  s = source({ helia: { fetch: async () => (calls.push("helia"), shard), provide: async () => {} }, peers: { getShard: async () => (calls.push("peers"), null) } });
   assert.deepEqual(await s.get(URL1, expectedOf(shard)), shard);
-  assert.deepEqual(calls, ["helia", "peers"]);
-  assert.equal(s.stats.peers, 1);
+  assert.deepEqual(calls.slice(0, 2), ["peers", "helia"]);
+  assert.equal(s.stats.helia, 1);
 
   s = source({ helia: { fetch: async () => null, provide: async () => {} }, peers: { getShard: async () => null } });
   assert.equal(await s.get(URL1, expectedOf(shard)), null);
@@ -170,6 +170,15 @@ test("Helia that throws, hangs or is unavailable never blocks the fallbacks", as
   assert.deepEqual(await s.get(URL1, expectedOf(shard)), shard);
 });
 
+test("a hanging Helia is capped per shard (seconds, not a minute)", async () => {
+  const shard = bytesOf(16);
+  const s = new ShardSource({ helia: async () => ({ fetch: () => new Promise(() => {}), provide: async () => {} }), peers: null, heliaTimeoutMs: 50 });
+  const t0 = Date.now();
+  assert.equal(await s.get(URL1, expectedOf(shard)), null);
+  assert.ok(Date.now() - t0 < 2000);
+  assert.equal(new ShardSource({ helia: null, peers: null }).heliaTimeoutMs <= 10_000, true, "default cap is a few seconds");
+});
+
 test("provide-after-verify: a verified peer shard is added to Helia; unverified bytes are not", async () => {
   const shard = bytesOf(48);
   const added = [];
@@ -183,14 +192,14 @@ test("provide-after-verify: a verified peer shard is added to Helia; unverified 
   assert.equal(await sha256Hex(shard), hex(shard));
 });
 
-test("end to end over the fake net: B gets A's shard via Helia while the peers path is never used", async () => {
+test("end to end over the fake net: B gets A's shard via Helia when no peer has it", async () => {
   const net = new Net();
   const a = mk(net, "A"), b = mk(net, "B");
   const shard = bytesOf(300);
   const exp = expectedOf(shard);
   await new ShardSource({ helia: async () => a, peers: null }).provide(exp, shard);
   await until(() => b.has(exp.sha256));
-  const s = new ShardSource({ helia: async () => b, peers: { getShard: async () => assert.fail("not needed") } });
+  const s = new ShardSource({ helia: async () => b, peers: { getShard: async () => null } });
   assert.deepEqual(await s.get(URL1, exp), shard);
   // a malicious announcer pointing the sha at other content: rejected by the gate
   const evilBytes = bytesOf(300, 77);
