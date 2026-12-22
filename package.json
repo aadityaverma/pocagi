@@ -23,6 +23,7 @@
     "pdf-lib": "^1.17.1"
   },
   "dependencies": {
+    "@noble/curves": "^2.5.1",
     "@formulajs/formulajs": "^4.6.1",
     "@helia/unixfs": "^8.0.9",
     "@huggingface/transformers": "^3.3.3",

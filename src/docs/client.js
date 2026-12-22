@@ -112,7 +112,13 @@ export function createClient({ makeWorker, document: doc, config } = {}) {
     search: (j) => out(call("search", [json(j)])),
     resolve: (j) => out(call("resolve", [json(j)])),
     run: (j) => out(call("run", [json(j)])),
-    answerPeer: (j) => out(call("answerPeer", [json(j)])),
+    // The answer goes back to the asking peer: count it as bytes derived from the user's files
+    // (privacy meter, src/privacy_meter.js). Refusals carry no file content and are not counted.
+    answerPeer: async (j) => {
+      const text = await out(call("answerPeer", [json(j)]));
+      try { if (!JSON.parse(text)?.refused) globalThis.pocagiMeter?.mark?.("files", new TextEncoder().encode(text).length); } catch {}
+      return text;
+    },
     peerLog: () => out(call("peerLog", [])),
     /** For tests and the panel's "reset": stop the worker; the next call starts a new one. */
     _stop() { try { worker?.terminate?.(); } catch {} worker = null; pending.clear(); },

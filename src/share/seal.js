@@ -132,6 +132,7 @@ export async function deleteBlob(id, deleteToken, { fetch, base = DEFAULT_BASE }
 export async function publishToServer(signedEnvelope, opts = {}) {
   const { blob, key } = await sealShare(signedEnvelope, { target: "server" });
   const up = await uploadBlob(blob, opts);
+  try { globalThis.pocagiMeter?.mark?.("files", blob.length); } catch {} // privacy meter: a share is file-derived
   return { link: buildLink({ kind: "s1", ref: up.id, key, base: opts.base }), ...up, bytes: blob.length };
 }
 
