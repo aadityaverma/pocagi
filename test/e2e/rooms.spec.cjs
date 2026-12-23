@@ -94,7 +94,7 @@ test("team room: invite, member list, outsider with the wrong secret sees nothin
   expect(created.room.invite, "invite carries the secret in the fragment").toMatch(/#swarm\?room=.+&k=.+/);
   expect(created.room.transport_room, "transport room is derived, not the bare name").not.toBe(created.room.name);
   const frag = new URL(created.room.invite).hash;
-  const wrongFrag = frag.replace(/k=[^&]+/, "k=wrongsecret0123456789");
+  const wrongFrag = frag.replace(/k=[^&]+/, "k=wrongsecret01234567890");
   expect(wrongFrag).not.toBe(frag);
   await a.command({ room: ROOM, action: "connect", lend: "1" });
   await a.waitSnap((s) => s.has_agent, 60_000, "A connected");
@@ -148,4 +148,56 @@ test("team room: invite, member list, outsider with the wrong secret sees nothin
   peers = peers.filter((p) => p !== a);
   const gone = await b.waitSnap((s) => s.borrow.offer === "no_lender", 60_000, "lender gone");
   expect(others(gone)).toHaveLength(0);
+});
+
+// H2: a borrowed turn is a direct task for the chosen lender only, and carries the chat text but
+// not the document answers from earlier in the conversation (unless the user opts in per turn).
+test("borrowed turn reaches only the chosen lender and leaves document answers out", async ({ browser }) => {
+  test.skip(!relay, `relay binary not built at ${RELAY_BIN}`);
+  test.setTimeout(360_000);
+
+  const a = await Peer.open(browser, "p1", { room: ROOM, action: "create_room", lend: "1" });
+  peers.push(a);
+  const created = await a.waitSnap((s) => s.room?.team && s.room.invite, 60_000, "room created");
+  expect(created.room.invite.split("#")[0], "the secret is not in the query string").not.toMatch(/k=/);
+  const frag = new URL(created.room.invite).hash;
+  const secret = /k=([^&]+)/.exec(frag)[1];
+  expect(secret.length, "generated secret has at least 22 base64url chars (128 bits)").toBeGreaterThanOrEqual(22);
+  await a.command({ room: ROOM, action: "connect", lend: "1" });
+  await a.waitSnap((s) => s.has_agent, 60_000, "A connected");
+
+  const b = await Peer.open(browser, "p2", { action: "connect", nogpu: "1" }, frag);
+  peers.push(b);
+  const d = await Peer.open(browser, "p4", { action: "connect", lend: "1" }, frag);
+  peers.push(d);
+  const sb = await b.waitSnap((s) => others(s).length === 2 && s.borrow?.offer === "available", 150_000, "B sees two lenders");
+  const lenderId = sb.borrow.peer;
+  // Which of A and D was chosen? The one whose own member id is the borrow target.
+  await a.waitSnap((s) => others(s).length === 2, 120_000, "A sees B and D");
+  const lenderPeer = (await a.snap()).room.members.find((m) => m.me).id === lenderId ? a : d;
+  const bystander = lenderPeer === a ? d : a;
+
+  // Without opt-in: the lender gets the chat history only.
+  await b.command({ action: "borrow_submit", text: "hello borrowed gpu one", nogpu: "1" });
+  const got = await lenderPeer.waitSnap((s) => (s.borrow_received || []).some((m) => m.includes("hello borrowed gpu one")), 90_000, "lender received the turn");
+  const turn = got.borrow_received.find((m) => m.includes("hello borrowed gpu one"));
+  expect(turn).toContain("earlier chat question");
+  expect(turn, "document answer left out").not.toContain("DOCSECRET");
+  expect(turn).not.toContain("Q3 payroll");
+  await b.waitSnap((s) => quorum(s), 90_000, "borrowed task closed");
+
+  // The other lending peer never received it: not in its model input, not in its task tree.
+  await sleep(8_000);
+  const by = await bystander.snap();
+  expect(by.borrow_received || [], "a third lending peer in the room received nothing").toHaveLength(0);
+  expect(by.tree.filter((n) => /borrowed|hello borrowed/.test(n.label || "")), "no task for the bystander").toHaveLength(0);
+  const bTree = (await b.snap()).tree;
+  expect(bTree.some((n) => n.assignee === sb.room.members.find((m) => m.id === lenderId).short), "answered by the lender").toBe(true);
+
+  // With the per-turn opt-in the document context is included.
+  await b.command({ action: "borrow_submit", text: "hello borrowed gpu two", docs: "1", nogpu: "1" });
+  const got2 = await lenderPeer.waitSnap((s) => (s.borrow_received || []).some((m) => m.includes("hello borrowed gpu two")), 90_000, "lender received the opted-in turn");
+  expect(got2.borrow_received.find((m) => m.includes("hello borrowed gpu two"))).toContain("DOCSECRET-PAYROLL");
+  await sleep(5_000);
+  expect((await bystander.snap()).borrow_received || [], "still nothing for the bystander").toHaveLength(0);
 });
