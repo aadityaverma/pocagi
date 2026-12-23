@@ -27,6 +27,9 @@ export const RETRY_MS = 60 * 1000;
 const HEX64 = /^[0-9a-f]{64}$/;
 const STAMP = /^\d{14}$/;
 const MAX_HINTS = 256;
+export const HAVE_WINDOW_MS = 60 * 1000;
+export const HAVE_PER_PEER = 4; // unsigned claims tried per peer per window
+export const HAVE_TOTAL = 16; // and over all peers
 const SOURCE_RANK = { peers: 0, helia: 1, origin: 2 };
 
 /** "peers" | "origin" | "mixed" as the sw's commit record wants it (helia counts as peers). */
@@ -78,7 +81,8 @@ export class Updater {
     this.sw_ = { installedBuild: null, committed: [] };
     this.hints = new Map(); // `${build}:${hash}` -> {state:"seen"|"busy"|"done"|"refused", at}
     this.firstHash = new Map(); // build -> first SIGNED manifestHash seen (announcement or manifest): first wins
-    this.pendingHave = new Set(); // unsigned `${build}:${hash}` claims being tried; forgotten when the try ends
+    this.pendingHave = false; // at most one unsigned claim is being tried
+    this.haveTried = new Map(); // `${build}:${hash}` -> {at, peer}: the unsigned claims of the current window
     this.queue = Promise.resolve();
     this.staged = null; // {build, manifestHash, source}
     this.stats = { hints: 0, dropped: 0, refused: 0, equivocations: 0, staged: 0, fromPeers: 0, fromHelia: 0, fromOrigin: 0, badChunks: 0 };
@@ -142,7 +146,10 @@ export class Updater {
       const prevHave = peers.onHave;
       peers.onHave = (link) => {
         try { prevHave?.call(peers, link); } catch { /* ignore */ }
-        for (const [build, mh] of link.builds ?? []) this.consider({ build, manifestHash: mh, from: link.peerId, carrier: "have" }).catch(() => {});
+        // newest first: one claim is tried at a time
+        for (const [build, mh] of [...(link.builds ?? [])].sort((a, b) => (a[0] < b[0] ? 1 : -1))) {
+          this.consider({ build, manifestHash: mh, from: link.peerId, carrier: "have" }).catch(() => {});
+        }
       };
       const prevAnn = peers.onAnnounce;
       peers.onAnnounce = (msg, peerId) => {
@@ -223,16 +230,28 @@ export class Updater {
     const prev = this.hints.get(key);
     if (prev && (prev.state !== "seen" || this.now() - prev.at < RETRY_MS)) return Promise.resolve({ ok: false, reason: "duplicate" });
     if (unsigned) {
-      if (this.pendingHave.has(key)) return Promise.resolve({ ok: false, reason: "duplicate" });
-      this.pendingHave.add(key);
+      const no = this.admitHave(key, h.from);
+      if (no) return Promise.resolve({ ok: false, reason: no });
+      this.pendingHave = true;
     } else {
       this.setFirstHash(build, mh);
       this.mark(h, key, "seen");
     }
     let run = this.queue.then(() => this.update(h, key));
-    if (unsigned) run = run.finally(() => this.pendingHave.delete(key));
+    if (unsigned) run = run.finally(() => { this.pendingHave = false; });
     this.queue = run.catch(() => {});
     return run;
+  }
+
+  /** Why an unsigned claim is not tried now, or null (and then it is counted). A later `have` may bring it back. */
+  admitHave(key, peer) {
+    const now = this.now();
+    for (const [k, v] of this.haveTried) if (now - v.at >= HAVE_WINDOW_MS) this.haveTried.delete(k);
+    if (this.haveTried.has(key)) return "duplicate";
+    if (this.pendingHave) return "busy";
+    if (this.haveTried.size >= HAVE_TOTAL || [...this.haveTried.values()].filter((v) => v.peer === peer).length >= HAVE_PER_PEER) return "have-limit";
+    this.haveTried.set(key, { at: now, peer });
+    return null;
   }
 
   // ---- the flow ----------------------------------------------------------------------------------------------------
@@ -272,7 +291,8 @@ export class Updater {
     }
 
     // 2. manifest: peers first, then origin. Each candidate is fully verified; a bad one falls through to the next source.
-    const got = await this.fetchManifest(build, mh);
+    // an unsigned claim never causes an origin request: the signed latest.json is polled anyway
+    const got = await this.fetchManifest(build, mh, { origin: h.carrier !== "have" });
     if (!got.ok) return this.refuse(h, key, got.reason, got.detail, { retry: got.retry });
     const manifest = got.manifest;
     this.setFirstHash(build, mh); // the manifest is signed: this is now the hash of this build
@@ -374,7 +394,7 @@ export class Updater {
     return { ok: true, manifest: p.manifest, hash: v.hash };
   }
 
-  async fetchManifest(build, mh) {
+  async fetchManifest(build, mh, { origin = true } = {}) {
     let last = { reason: "unavailable", detail: "no source had the manifest", retry: true };
     const accept = async (m, source) => {
       const c = await this.check(m);
@@ -389,7 +409,7 @@ export class Updater {
         if (m) { const ok = await accept(m, "peers"); if (ok) return ok; }
       } catch { /* next source */ }
     }
-    if (this.fetch) {
+    if (origin && this.fetch) {
       try {
         const res = await this.timedFetch(`${this.origin}release/manifest-${build}.json`, { cache: "no-store" });
         if (res.ok) {

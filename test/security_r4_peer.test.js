@@ -44,7 +44,7 @@ test("R4-07 an unsigned peer `have` cannot block the real signed announcement fo
   assert.notEqual(r.reason, "equivocation");
 });
 
-test("R4-08 a flood of unsigned `have` claims does not become a flood of origin requests", TODO, async () => {
+test("R4-08 a flood of unsigned `have` claims does not become a flood of origin requests", async () => {
   let requests = 0;
   const u = updater({ fetch: async () => { requests++; return new Response("", { status: 404 }); } });
   await Promise.all(Array.from({ length: 200 }, (_, i) => u.consider({ build: String(20261222100000 + i), manifestHash: "e".repeat(64), carrier: "have" })));
@@ -203,4 +203,23 @@ test("R4-07 a `have` for the real (build, hash) that fails to fetch does not mak
   const ann = await signRecord("latest", { schema: "pocagi.latest/v1", build: B_NEW, manifestHash: rel.hash, keyId: K.release_A.keyId, ts: NOW / 1000 }, K.release_A.seed);
   const r = await u.onAnnouncement(ann, { carrier: "origin" });
   assert.equal(r.reason, "http-404", "the signed announcement was tried");
+});
+
+test("R4-08 `have` claims are deduplicated and capped per peer and overall, and never reach the origin", async () => {
+  let origin = 0, asked = 0, now = NOW;
+  const peers = { caps: {}, getManifest: async () => { asked++; return null; }, sync() {} };
+  const u = updater({ peers, peerFetch: () => true, now: () => now, fetch: async () => { origin++; return new Response("", { status: 404 }); } });
+  const claim = (i, from) => u.consider({ build: String(20261222100000 + i), manifestHash: "e".repeat(64), from, carrier: "have" });
+  const burst = await Promise.all(Array.from({ length: 50 }, (_, i) => claim(i, "a")));
+  assert.equal(asked, 1, "one pending candidate");
+  assert.equal(burst.filter((r) => r.reason === "busy").length, 49);
+  assert.equal((await claim(0, "a")).reason, "duplicate");
+  for (let i = 1; i < 10; i++) await claim(i, "a");
+  assert.equal(asked, 4, "per peer");
+  for (let i = 0; i < 100; i++) await claim(100 + i, `sybil-${i}`);
+  assert.equal(asked, 16, "overall");
+  assert.equal(origin, 0);
+  now += 60_000;
+  await claim(1, "a");
+  assert.equal(asked, 17, "a new window");
 });
