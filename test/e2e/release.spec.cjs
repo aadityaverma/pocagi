@@ -67,6 +67,22 @@ async function waitEvent(t, pred, what, timeout = 15_000) {
   }
   throw new Error(`no ${what}; got ${JSON.stringify(await events(t))}`);
 }
+// POCAGI_ROOT mode runs the real app, which has none of the generated pages' elements (#build, #variant), global
+// (app.js) or payload.json. copyReal (release/builds.cjs) adds e2e-variant.json to each build instead: a release file
+// with the build's stamp and variant, served by the worker like any other.
+const REAL = !!process.env.POCAGI_ROOT;
+
+/** The page is release `build`, down to the content of its files (an equivocation has the same stamp). */
+async function expectShows(page, build, what) {
+  expect(await page.evaluate(() => __rel.documentBuild()), what).toBe(build.stamp);
+  if (!REAL) {
+    expect(await page.locator("#build").textContent(), what).toBe(build.stamp);
+    expect(await page.locator("#variant").textContent(), what).toBe(build.variant);
+    return;
+  }
+  const marker = await page.evaluate(async () => { const { stamp, variant } = await (await fetch("./e2e-variant.json")).json(); return { stamp, variant }; });
+  expect(marker, what).toEqual({ stamp: build.stamp, variant: build.variant });
+}
 const nonSwHits = (host, from) => origin.hits(host).slice(from).filter((h) => !/^\/(sw\.js|favicon\.ico)/.test(h.path));
 
 /** A seeder: origin serves `build`; the tab stages it from its own origin and commits it, so it holds a committed copy. */
@@ -136,8 +152,7 @@ test("B upgrades from A over peers with the origin down", async ({ browser }) =>
 
   expect(await send(b, { t: "switch-build", build: fx.n2.stamp })).toMatchObject({ ok: true });
   await b.page.reload();
-  expect(await b.page.evaluate(() => __rel.documentBuild()), "the page is now N+1").toBe(fx.n2.stamp);
-  expect(await b.page.locator("#build").textContent()).toBe(fx.n2.stamp);
+  await expectShows(b.page, fx.n2, "the page is now N+1");
   expect(nonSwHits(b.host, b.downAt), "nothing but the browser's own sw.js update probe reached the origin").toEqual([]);
   expect(b.errors).toEqual([]);
 });
@@ -217,12 +232,13 @@ test("after upgrading, B boots from its own storage on N+1 with the origin down"
   const fresh = await b.context.newPage(); // a new tab, a cold start: the worker answers the navigation from chunks
   const resp = await fresh.goto(b.url);
   expect(resp.status()).toBe(200);
-  expect(await fresh.evaluate(() => __rel.documentBuild())).toBe(fx.n2.stamp);
-  expect(await fresh.locator("#build").textContent()).toBe(fx.n2.stamp);
+  await expectShows(fresh, fx.n2);
   // other staged files load too (app.js sets a global, payload.json is served with its signed content type)
-  expect(await fresh.evaluate(() => window.__E2E_BUILD ?? null)).toBe(fx.n2.stamp);
-  const payload = await fresh.evaluate(async () => { const r = await fetch("./payload.json"); return { ct: r.headers.get("content-type"), n: (await r.arrayBuffer()).byteLength, src: r.headers.get("x-pocagi-source") }; });
-  const f = fx.n2.manifest.files.find((x) => x.path === "payload.json");
+  if (REAL) test.info().annotations.push({ type: "skipped-assertion", description: "window.__E2E_BUILD: only the generated app.js sets it" });
+  else expect(await fresh.evaluate(() => window.__E2E_BUILD ?? null)).toBe(fx.n2.stamp);
+  const name = REAL ? "e2e-variant.json" : "payload.json"; // the real build has no payload.json
+  const payload = await fresh.evaluate(async (n) => { const r = await fetch(`./${n}`); return { ct: r.headers.get("content-type"), n: (await r.arrayBuffer()).byteLength, src: r.headers.get("x-pocagi-source") }; }, name);
+  const f = fx.n2.manifest.files.find((x) => x.path === name);
   expect(payload).toEqual({ ct: f.type, n: f.size, src: "staged" });
   expect(nonSwHits(b.host, b.downAt)).toEqual([]);
 });
@@ -246,7 +262,7 @@ test("a second signed manifest for the same build is refused as equivocation and
   expect(st.installedBuild).toBe(fx.n2.stamp);
   expect(st.committed).toEqual([{ build: fx.n2.stamp, manifestHash: fx.n2.hash }]);
   await b.page.reload();
-  expect(await b.page.locator("#variant").textContent(), "still the first release").toBe(fx.n2.variant);
+  await expectShows(b.page, fx.n2, "still the first release");
 });
 
 // ---- 7. a revoke makes the client fall back ----------------------------------------------------------------------
