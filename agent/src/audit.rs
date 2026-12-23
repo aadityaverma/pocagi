@@ -3,13 +3,16 @@
 //! The file is opened with `O_APPEND` and only ever written by appending whole
 //! lines; this module offers no way to rewrite or truncate it. A local user
 //! with file permissions can still edit the file. [`AuditLog::open_chained`]
-//! (the Android build) makes that visible: each line carries a MAC over the
-//! previous line's MAC and itself, and a MACed `<log>.head` records how long
-//! the chain is, so edits, removals and truncation are detected.
+//! (the Android build) makes that visible: each line carries a SHA-256 over the
+//! previous line's hash and itself, and `<log>.head`, MACed under a
+//! [`KeyGuard`] key, records the length and last hash, so edits, removals and
+//! truncation are detected. Only the head needs the key: a hardware key store
+//! is slow, and is asked once per write or check, not once per line.
 
 use crate::keyguard::KeyGuard;
 use crate::policy::hex_encode;
 use crate::proto::AuditEntry;
+use sha2::{Digest, Sha256};
 use std::io::{Error, ErrorKind};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
@@ -47,8 +50,8 @@ fn mac_hex(guard: &dyn KeyGuard, label: &str, text: &str) -> std::io::Result<Str
     guard.mac(format!("{label}\0{text}").as_bytes()).map(|m| hex_encode(&m)).map_err(Error::other)
 }
 
-fn line_mac(guard: &dyn KeyGuard, prev: &str, json: &str) -> std::io::Result<String> {
-    mac_hex(guard, "audit-line", &format!("{prev}\n{json}"))
+fn line_hash(prev: &str, json: &str) -> String {
+    hex_encode(&Sha256::digest(format!("{prev}\n{json}")))
 }
 
 fn write_head(path: &Path, chain: &Chain) -> std::io::Result<()> {
@@ -60,7 +63,7 @@ fn write_head(path: &Path, chain: &Chain) -> std::io::Result<()> {
     std::fs::rename(tmp, head)
 }
 
-/// Walk the whole chain. Returns how many lines it has and the last MAC.
+/// Walk the whole chain. Returns how many lines it has and the last hash.
 fn verify(path: &Path, guard: &dyn KeyGuard) -> std::io::Result<(u64, String)> {
     let read = |p: &Path| match std::fs::read_to_string(p) {
         Ok(t) => Ok(Some(t)),
@@ -85,14 +88,14 @@ fn verify(path: &Path, guard: &dyn KeyGuard) -> std::io::Result<(u64, String)> {
     }
     let (mut n, mut prev, mut at_head) = (0u64, String::new(), String::new());
     for line in log.lines() {
-        let (entry, mac) = line
+        let (entry, hash) = line
             .strip_suffix("\"}")
-            .and_then(|l| l.rsplit_once(",\"mac\":\""))
-            .ok_or_else(|| invalid("audit line without a MAC"))?;
-        if line_mac(guard, &prev, &format!("{entry}}}"))? != mac {
+            .and_then(|l| l.rsplit_once(",\"hash\":\""))
+            .ok_or_else(|| invalid("audit line without a hash"))?;
+        if line_hash(&prev, &format!("{entry}}}")) != hash {
             return Err(invalid(format!("audit chain broken at line {}", n + 1)));
         }
-        prev = mac.to_string();
+        prev = hash.to_string();
         n += 1;
         if n == count {
             at_head = prev.clone();
@@ -155,19 +158,19 @@ impl AuditLog {
         let mut line = serde_json::to_string(entry).map_err(std::io::Error::other)?;
         let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let Inner { file, chain } = &mut *g;
-        let mut mac = None;
+        let mut hash = None;
         if let Some(c) = chain {
-            let m = line_mac(&*c.guard, &c.last, &line)?;
+            let h = line_hash(&c.last, &line);
             line.pop(); // the closing brace
-            line.push_str(&format!(",\"mac\":\"{m}\"}}"));
-            mac = Some(m);
+            line.push_str(&format!(",\"hash\":\"{h}\"}}"));
+            hash = Some(h);
         }
         line.push('\n');
         file.write_all(line.as_bytes())?;
         file.flush()?;
-        if let (Some(c), Some(m)) = (chain, mac) {
+        if let (Some(c), Some(h)) = (chain, hash) {
             c.count += 1;
-            c.last = m;
+            c.last = h;
             write_head(&self.path, c)?;
         }
         Ok(())
@@ -237,7 +240,7 @@ mod tests {
             |t| t.lines().enumerate().filter(|(i, _)| *i != 1).map(|(_, l)| format!("{l}\n")).collect(),
             |t| t.lines().take(2).map(|l| format!("{l}\n")).collect(),
             |_| String::new(),
-            |t| format!("{t}{{\"mac\":\"0\"}}\n"),
+            |t| format!("{t}{{\"hash\":\"0\"}}\n"),
         ];
         for (i, f) in damage.iter().enumerate() {
             let (_d, p) = filled();
@@ -246,6 +249,20 @@ mod tests {
             assert!(log.verify_chain().is_err(), "running: {i}");
             assert!(open(&p).is_err(), "restart: {i}");
         }
+        // A chain redone around an edit still does not match the MACed head.
+        let (_d, p) = filled();
+        let mut prev = String::new();
+        let redone: String = std::fs::read_to_string(&p)
+            .unwrap()
+            .lines()
+            .map(|l| {
+                let entry = format!("{}}}", l.rsplit_once(",\"hash\"").unwrap().0).replace("entry 1", "entry X");
+                prev = line_hash(&prev, &entry);
+                format!("{},\"hash\":\"{prev}\"}}\n", &entry[..entry.len() - 1])
+            })
+            .collect();
+        std::fs::write(&p, redone).unwrap();
+        assert!(open(&p).is_err(), "redone chain");
         let (_d, p) = filled();
         std::fs::remove_file(head_path(&p)).unwrap();
         assert!(open(&p).is_err(), "head removed");

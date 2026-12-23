@@ -14,8 +14,8 @@
 //! arbitrary code as this app could be kept out of that folder.
 //!
 //! **Tamper evidence.** The state file (opt-in, kill switch, grants) carries a
-//! MAC and the audit log is a MAC chain, both under a [`KeyGuard`] key, and
-//! the device key is sealed with it. On any mismatch everything is refused
+//! MAC and the audit log is a hash chain with a MACed head, both under a
+//! [`KeyGuard`] key, and the device key is sealed with it. On any mismatch everything is refused
 //! until the app's storage is cleared; the files are left as evidence.
 
 use std::io::Write;
