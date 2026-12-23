@@ -281,3 +281,26 @@ test('cacheBackend scope prefix is used for keys', async () => {
   const keys = (await (await caches.open(CHUNK_CACHE)).keys()).map((k) => k.url);
   assert.deepEqual(keys, ['https://pocagi.com/__pocagi/chunk/abc']);
 });
+
+test('dropBuild frees only the unshared chunks of that build', async () => {
+  const { store } = setup({ opts: { keep: 3 } });
+  const a = makeRelease('20261201000000', [{ path: 'a', size: 2048, seed: 'A' }, { path: 's', size: 1024, seed: 'S' }]);
+  const b = makeRelease('20261202000000', [{ path: 's', size: 1024, seed: 'S' }, { path: 'b', size: 1024, seed: 'B' }]);
+  await commit(store, a); await commit(store, b);
+  assert.equal(await store.dropBuild(a.manifest.build), true);
+  assert.deepEqual((await store.state()).builds, [b.manifest.build]);
+  for (const h of a.chunkBytes.keys()) assert.equal(await store.has(h), b.chunkBytes.has(h));
+  for (const h of b.chunkBytes.keys()) assert.equal(await store.has(h), true);
+  assert.equal(await store.dropBuild(a.manifest.build), false);
+});
+
+test('dropBuild refuses the active build until setActive(null)', async () => {
+  const { store } = setup();
+  const r = rel('20261201000000', 'r1');
+  await commit(store, r);
+  await assert.rejects(store.dropBuild(r.manifest.build), { code: 'in-use' });
+  for (const h of r.chunkBytes.keys()) assert.equal(await store.has(h), true);
+  await store.setActive(null);
+  assert.equal(await store.dropBuild(r.manifest.build), true);
+  for (const h of r.chunkBytes.keys()) assert.equal(await store.has(h), false);
+});

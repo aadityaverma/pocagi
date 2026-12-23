@@ -326,13 +326,31 @@ export function createChunkStore(opts = {}) {
       });
     },
 
-    // switch-build back to an older kept build (revoke fallback)
+    // switch-build back to an older kept build (revoke fallback). null: no
+    // build is active (the origin serves), so the old one may be dropped.
     setActive(build) {
       return serial(async () => {
         const ix = await readIndex();
-        if (!ix.builds[build]) throw new StoreError('unknown-build');
-        ix.active = String(build);
+        if (build !== null && !ix.builds[build]) throw new StoreError('unknown-build');
+        ix.active = build === null ? null : String(build);
         await writeIndex(ix);
+      });
+    },
+
+    // Forget a committed build and collect the chunks no other build or pending
+    // stage references. Refuses the active build (StoreError 'in-use'). Answers
+    // false for a build that is not committed.
+    async dropBuild(build) {
+      return serial(async () => {
+        const ix = await readIndex();
+        const n = String(build);
+        if (!ix.builds[n]) return false;
+        if (n === ix.active) throw new StoreError('in-use', `build ${n} is in use`);
+        delete ix.builds[n];
+        await writeIndex(ix);
+        note({ step: 'build', build: n });
+        await gcIx(ix);
+        return true;
       });
     },
 
