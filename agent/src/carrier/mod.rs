@@ -7,6 +7,7 @@
 
 pub mod mqtt;
 pub mod rtc;
+pub mod switches;
 pub mod trystero;
 
 use crate::seed::channel::Frame;
@@ -22,6 +23,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use trystero::{decode_action, encode_action, Body, Identity, Responder, Room};
 
+/// `STUN` in `src/signal_trystero.js`.
+pub const DEFAULT_STUN: &str = "stun.l.google.com:19302";
 const ANNOUNCE: Duration = Duration::from_millis(5333);
 const FETCH_EVERY: Duration = Duration::from_secs(5 * 60);
 /// A peer's record can ask for an early fetch, no oftener than this.
@@ -130,9 +133,8 @@ impl Carrier {
     /// One turn of the loop. True while there is data to move.
     pub fn step(&mut self) -> bool {
         let on = self.seeder.allowed();
-        // Always drained, so nothing stale is answered after switching on.
-        let messages: Vec<_> = self.rendezvous.iter_mut().flat_map(|r| r.poll()).collect();
         if on {
+            let messages: Vec<_> = self.rendezvous.iter_mut().flat_map(|r| r.poll()).collect();
             if self.announced.is_none_or(|t| t.elapsed() >= ANNOUNCE) {
                 self.announced = Some(Instant::now());
                 let root = self.cfg.room.root_topic();
@@ -141,6 +143,10 @@ impl Carrier {
             for (topic, text) in messages {
                 self.on_signal(&topic, &text);
             }
+        }
+        if !on {
+            // Off means no connection to any broker.
+            self.rendezvous.iter_mut().for_each(|r| r.close());
         }
         self.fetch();
         self.drive();

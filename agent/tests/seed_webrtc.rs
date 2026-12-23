@@ -16,6 +16,7 @@ use pocagi_agent::seed::{SeedConfig, Seeder, UploadSlots};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -30,16 +31,24 @@ const NOW: u64 = 1_798_027_200_000;
 type Subscribers = Arc<Mutex<Vec<(HashSet<String>, Sender<Vec<u8>>)>>>;
 
 fn broker() -> String {
+    counting_broker().0
+}
+
+/// Also counts who connects.
+fn counting_broker() -> (String, Arc<AtomicUsize>) {
+    let connections = Arc::new(AtomicUsize::new(0));
+    let count = connections.clone();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("ws://{}/mqtt", listener.local_addr().unwrap());
     let subs = Subscribers::default();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             let subs = subs.clone();
+            count.fetch_add(1, Ordering::SeqCst);
             std::thread::spawn(move || serve(stream, subs));
         }
     });
-    url
+    (url, connections)
 }
 
 #[allow(clippy::result_large_err)]
@@ -380,7 +389,7 @@ fn a_revoke_from_the_page_stops_the_build_being_served() {
 #[test]
 fn seeding_off_answers_nobody() {
     for (enabled, granted) in [(false, true), (true, false), (false, false)] {
-        let url = broker();
+        let (url, connections) = counting_broker();
         let room = Room::new(trystero::APP_ID, "test-off");
         let mut a = agent(&url, &room, enabled, granted);
         let mut p = Page::new(&url, &room, &a.peer_id);
@@ -391,5 +400,6 @@ fn seeding_off_answers_nobody() {
         run(&mut a, &mut p, 10, "quiet", |_, _| Instant::now() > until);
         assert_eq!((p.announcements_heard, a.carrier.connections()), (0, 0), "enabled {enabled}, granted {granted}");
         assert!(p.answer.is_empty());
+        assert_eq!(connections.load(Ordering::SeqCst), 1, "only the test peer reached the broker");
     }
 }

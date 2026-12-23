@@ -18,6 +18,8 @@ pub trait Rendezvous {
     fn publish(&mut self, topic: &str, payload: &str);
     /// What arrived, without blocking for long. Reconnects as needed.
     fn poll(&mut self) -> Vec<(String, String)>;
+    /// Disconnect, until the next poll.
+    fn close(&mut self) {}
 }
 
 /// `DEFAULT_URLS.mqtt` in `src/signal_trystero.js`.
@@ -184,6 +186,11 @@ impl MqttBroker {
 }
 
 impl Rendezvous for MqttBroker {
+    fn close(&mut self) {
+        self.session = None;
+        self.retry_at = Instant::now();
+    }
+
     fn publish(&mut self, topic: &str, payload: &str) {
         let Some(s) = self.session.as_mut() else { return };
         let body = [&string(topic)[..], payload.as_bytes()].concat();
