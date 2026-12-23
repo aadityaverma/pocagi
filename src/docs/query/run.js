@@ -265,19 +265,23 @@ function runWhatIf(files, q) {
     seen.add(k);
     if (notes.length < 8) notes.push(`${c.cell} could not be recalculated (${c.reason}).`);
   }
+  const sets = [];
   for (const [k, v] of Object.entries(set)) {
     const old = idx.graph.vals.get(k);
     const lab = labelOf(idx, k);
     const oldPv = publicValue(old);
+    sets.push({ ref: k, label: lab ?? null, value: formatCell(idx, k, { v }), before: formatCell(idx, k, oldPv) });
     setDesc.push(`${lab ? `${lab} (${k})` : k} = ${formatCell(idx, k, typeof v === "number" ? { v } : { v })} (was ${formatCell(idx, k, oldPv)})`);
   }
   const lines = [];
   const rows = [];
+  const outputs = []; // structured twin of `lines`, so a sharer never has to parse the text
   for (const k of watch) {
     const b = r.before[k], a = r.after[k];
     const lab = labelOf(idx, k);
     const delta = typeof b?.v === "number" && typeof a?.v === "number" ? a.v - b.v : null;
     rows.push([k, lab, formatCell(idx, k, b), formatCell(idx, k, a), delta === null ? null : fmtNum(delta)]);
+    outputs.push({ ref: k, label: lab ?? null, after: formatCell(idx, k, a), before: formatCell(idx, k, b), error: a?.t === "error" ? String(a.v) : null, change: delta === null ? null : `${delta >= 0 ? "+" : ""}${fmtNum(delta)}` });
     if (a?.t === "error") lines.push(`${lab ?? k} (${k}) becomes the error ${a.v}`);
     else lines.push(`${lab ?? k} (${k}) goes from ${formatCell(idx, k, b)} to ${formatCell(idx, k, a)}${delta === null ? "" : ` (change ${delta >= 0 ? "+" : ""}${fmtNum(delta)})`}`);
   }
@@ -290,7 +294,7 @@ function runWhatIf(files, q) {
     kind: "whatif",
     columns: [{ name: "cell", type: "text" }, { name: "label", type: "text" }, { name: "before", type: "text" }, { name: "after", type: "text" }, { name: "change", type: "text" }],
     rows, totalRows: rows.length, sources, notes, summary,
-    whatif: { before: r.before, after: r.after, changed: r.topChanged, cannotRecalc: r.cannotRecalc ?? [] },
+    whatif: { sets, outputs, changedCount: r.changedCount, before: r.before, after: r.after, changed: r.topChanged, cannotRecalc: r.cannotRecalc ?? [] },
   };
 }
 

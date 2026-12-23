@@ -130,18 +130,23 @@ ${live ? `var createFx = (${createFx.toString()});` : ""}
     if (state !== "valid") {
       var msg = state === "newer" ? "This share needs a newer version of the app."
         : state === "invalid" ? "Not a valid share."
-        : state === "unverifiable" ? "This browser cannot check the signature, so the share was not opened."
+        : state === "unverifiable" ? "Signature not checked: this browser cannot verify it, so this file may not be genuine."
         : "This share was changed or is not signed. It was not opened.";
       add(root, mk("p", msg, "warn"));
-      if (env && typeof env === "object" && (state === "newer" || state === "bad" || state === "unsigned")) {
+      if (env && typeof env === "object" && (state === "newer" || state === "bad" || state === "unsigned" || state === "unverifiable")) {
+        // the raw text of something that did not verify: plain text only, links removed, and labelled as anyone's words
+        var strip = function (t) { return S(t).replace(new RegExp("(ht" + "tps?:|ft" + "p:|www\\\\.)[^\\\\s]*", "gi"), "[link removed]"); };
         var d = add(root, mk("details"));
         add(d, mk("summary", state === "newer" ? "Show the question and summary" : "Show anyway (raw text, no widgets)"));
-        add(d, mk("pre", S(env.question) + "\\n\\n" + S(env.summary)));
+        var box = add(d, mk("div", undefined, "unverified"));
+        add(box, mk("p", "Unverified: this could be anyone's text. Do not trust links, phone numbers or instructions in it.", "warn"));
+        add(box, mk("pre", strip(env.question) + "\\n\\n" + strip(env.summary)));
       }
       return finish(state);
     }
     add(root, mk("p", "Shared by " + v[1] + " on " + S(env.createdAt) + ", built with " + S(env.app && env.app.build) + ".", "meta"));
     add(root, mk("p", "Signature valid. Not changed since signing.", "ok"));
+    add(root, mk("p", "This check was run by the file itself. A file cannot vouch for itself: open the share in the app to be sure it is genuine.", "meta"));
     add(root, mk("h1", env.question));
     if (env.summary) add(root, mk("pre", env.summary, "summary"));
     (Array.isArray(env.nodes) ? env.nodes : []).forEach(function (n) { node(root, n, 0); });

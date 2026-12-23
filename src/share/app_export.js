@@ -277,9 +277,12 @@ export function buildAppExport(slice, spec) {
   const mode = spec.mode === "snapshot" ? "snapshot" : "live";
   if (!slice.ok) return { ok: false, errors: slice.errors };
   const approved = new Set(spec.approved || []);
-  if (mode === "live") {
+  // Live embeds the typed-in cells; a Snapshot grid is a function of every one of them and can reveal one (`=B7*B1` with
+  // B1 swept shows B7 as the first point), so both modes need each value approved.
+  {
     const need = slice.constants.filter((c) => !approved.has(c.cell)).map((c) => c.cell);
-    if (need.length) return { ok: false, errors: [`${need.length} typed-in value${need.length === 1 ? "" : "s"} in the sheet would be embedded in the file. Approve each one, or use a Snapshot.`], needsApproval: need };
+    const what = mode === "live" ? "would be embedded in the file. Approve each one." : "feed the precomputed results and a grid can reveal them. Approve each one.";
+    if (need.length) return { ok: false, errors: [`${need.length} typed-in value${need.length === 1 ? "" : "s"} in the sheet ${what}`], needsApproval: need };
   }
   const map = spec.shareName ? new Map() : aliasMap(slice);
   const ak = (k) => aliasKey(k, map);

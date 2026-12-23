@@ -132,7 +132,17 @@ test("peer target: Helia add + provide, the link opens through cat", async () =>
   assert.equal(pub.ok, true, pub.error);
   assert.match(pub.link, /#share=p1\./);
   assert.deepEqual(s.marks.at(-1), ["files", pub.bytes]);
-  const o = await J(b.open(pub.link));
+  // L3: a peer link does not start the Helia node (or fetch anything) until the user asks for it
+  let started = 0, fetched = 0;
+  const lazy = createShareBridge({ docs: s.docs, storage: s.store, base: "https://t.test/", helia: async () => { started++; return { node: { ...node, cat: async function* (c) { fetched++; yield* node.cat(c); } } }; } });
+  const waiting = await J(lazy.open(pub.link));
+  assert.equal(waiting.ok, false);
+  assert.equal(waiting.state, "needs_peers");
+  assert.equal(started + fetched, 0, "no Helia node, no fetch, before the click");
+  const clicked = await J(lazy.open(pub.link, { peers: true }));
+  assert.equal(clicked.state, "valid");
+  assert.equal(started, 1);
+  const o = await J(b.open(pub.link, { peers: true }));
   assert.equal(o.state, "valid");
   await b.stopSharing();
   assert.equal(node.stopped, true);
@@ -143,6 +153,7 @@ test("export HTML hands a file to the download hook; the signer key is stable ac
   await s.bridge.preview({ question: "revenue by region", queries: [s.q] });
   const r = await J(s.bridge.exportHtml());
   assert.equal(r.ok, true);
+  assert.deepEqual(s.marks.at(-1), ["files", r.bytes], "M7: a downloaded HTML file counts on the privacy meter");
   assert.match(r.filename, /^pocagi-share-\d{4}-\d{2}-\d{2}\.html$/);
   const [name, html] = s.downloads[0];
   assert.equal(name, r.filename);

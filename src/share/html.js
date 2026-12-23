@@ -4,11 +4,11 @@
 import { canon } from "./canon.js";
 import { viewerSource } from "./viewer_script.js";
 
-export const NOTICE = "Anyone who gets this file can read it.";
+export const NOTICE = "Anyone who gets this file can read it. A file cannot prove it is genuine: open shares in the app to check them.";
 const CSS = `body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1b1b1b}
 h1{font-size:1.4rem}table{border-collapse:collapse;margin:.5rem 0}th,td{border:1px solid #ccc;padding:.25rem .6rem;text-align:left}
 .stat{display:inline-block;margin:.3rem 1rem .3rem 0}.stat .val{font-size:1.4rem;font-weight:600}.meta{color:#666;font-size:.85rem}
-.ok{color:#176b2c}.warn{color:#9a1b1b;font-weight:600}.summary{white-space:pre-wrap;background:#f5f5f5;padding:.6rem}.callout{background:#eef4ff;padding:.5rem}
+.unverified{border:2px dashed #9a1b1b;padding:.5rem;margin:.5rem 0}.ok{color:#176b2c}.warn{color:#9a1b1b;font-weight:600}.summary{white-space:pre-wrap;background:#f5f5f5;padding:.6rem}.callout{background:#eef4ff;padding:.5rem}
 .badge{background:#eee;border-radius:4px;padding:0 .4rem}.bar{display:flex;gap:.6rem;align-items:center}
 .app{border:1px solid #ccc;border-radius:6px;padding:.6rem 1rem;margin:.8rem 0}.app .bar label{min-width:10rem}.app input[type=number]{width:8rem}`;
 

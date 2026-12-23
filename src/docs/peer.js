@@ -582,7 +582,7 @@ function answerWhatIf(ctx, q) {
   if (!ctx.flags.allowWhatIf) return refuse("The owner does not share what-if answers.", "refused: what-if not allowed");
   const r = ctx.run(q);
   if (r.error || !r.summary) return refuse(GENERIC_NO, "refused: nothing relevant");
-  return { files: [ctx.f.name], kind: "whatif", answer: r.summary, citations: citationsOf(ctx, r) };
+  return { files: [ctx.f.name], kind: "whatif", answer: r.summary, ...(ctx.flags.structured ? { structured: { sets: r.whatif?.sets || [], outputs: r.whatif?.outputs || [], changedCount: r.whatif?.changedCount ?? 0 } } : {}), citations: citationsOf(ctx, r) };
 }
 
 
@@ -594,7 +594,7 @@ function answerWhatIf(ctx, q) {
  *  peer answer: { answer, citations, kind, files, commit? } or { refused, reason, outcome }. It never writes the
  *  overlap history; the caller records `commit` only when the user publishes. */
 export async function shareGate(query, file, flags, ctx) {
-  const f = { ...file, flags: { ...file.flags, ...flags } };
+  const f = { ...file, flags: { ...file.flags, ...flags, structured: true } }; // `structured`: a what-if also returns its parts (sets/outputs) so a share never parses text
   return answerQuery(query, new Map([[f.id, f]]), ctx.qm, ctx.graphOf || (() => null), ctx.hist || {}, ctx.t ?? Date.now(), ctx.histMax ?? HISTORY_SETS);
 }
 
