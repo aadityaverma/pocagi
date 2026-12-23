@@ -14,14 +14,36 @@ const stripSheet = (ref) => { const i = ref.lastIndexOf("!"); return i < 0 ? ref
 /** Default flags for a share (spec section 2, step 2). */
 export const defaultOptions = () => ({ allowRows: false, allowWhatIf: true, shareName: false });
 
-// Strip step (spec 2, step 5), applied to the gated text: sheet names (unless shareName), and for a what-if the
-// "before" side (the input's old value, the output's old value and the change) so only the chosen result survives.
-const REF = /(?:'(?:[^']|'')+'|[A-Za-z0-9_.]+)!(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)/g;
+// Strip step (spec 2, step 5). A what-if is NOT regex-parsed: the gate hands back its parts (`out.structured`: the inputs
+// set and the watched outputs) and the text is rebuilt from them with only the chosen inputs and results ("after"
+// values), no "was"/"before"/change, and sheet-less labels. Other answers (aggregates, cells) never carry a "before"
+// side; for them the sheet prefix is removed with a pattern that knows quoted names and names with spaces, hyphens
+// and non-ASCII letters. `forbid` lists what must not survive anywhere (sheet names, before values).
+const CELL = "\\$?[A-Z]{1,3}\\$?\\d+(?::\\$?[A-Z]{1,3}\\$?\\d+)?";
+const REF = new RegExp(`(?:'(?:[^']|'')+'|[^!\\s()=;:,'"]+(?: [^!\\s()=;:,'"]+)*)!(${CELL})`, "gu");
+export const stripSheets = (t) => String(t).replace(REF, "$1");
+function whatifText(st, shareName) {
+  const nm = (ref) => (shareName ? ref : stripSheet(ref));
+  const name = (x) => (x.label ? `${x.label} (${nm(x.ref)})` : nm(x.ref));
+  const sets = st.sets.map((x) => `${name(x)} = ${x.value}`).join(" and ");
+  const outs = st.outputs.map((x) => (x.error ? `${name(x)} becomes the error ${x.error}` : `${name(x)} = ${x.after}`));
+  return `If ${sets}: ${outs.length ? outs.join("; ") : `${st.changedCount} cells change`}.`;
+}
 export function stripGated(out, shareName) {
+  if (out.kind === "whatif") {
+    if (!out.structured) return "A what-if was run.";
+    return whatifText(out.structured, shareName);
+  }
   let a = String(out.answer);
-  if (out.kind === "whatif") a = a.replace(/ \(was [^)]*\)/g, "").replace(/ goes from \S+ to (\S+?) \(change [^)]*\)/g, " = $1");
-  if (!shareName) a = a.replace(REF, "$1");
+  if (!shareName) a = stripSheets(a);
   return a;
+}
+/** What a what-if's text must never contain: the "before" side of every input and output. */
+export function beforeValues(out) {
+  const st = out.structured;
+  if (!st) return [];
+  const released = new Set([...st.sets.map((x) => x.value), ...st.outputs.map((x) => x.after)]);
+  return [...st.sets.map((x) => x.before), ...st.outputs.flatMap((x) => [x.before, x.change])].filter((v) => v && String(v).length > 1 && !released.has(v));
 }
 
 // ---- mapper: gated answer text -> allowed nodes. The text is the only input, so a node can never hold more
@@ -83,7 +105,7 @@ function rawValues(parsed) {
 }
 
 /** Raw cell values that appear in the artifact without being in the gated output. Returns a list of findings. */
-export function leakScan(envelope, files, allowedText, allowedNumbers = [], shareName = false) {
+export function leakScan(envelope, files, allowedText, allowedNumbers = [], shareName = false, forbid = []) {
   const findings = [];
   const flat = allowedText.replace(/[,\s]/g, "");
   const body = { ...envelope };
@@ -99,8 +121,10 @@ export function leakScan(envelope, files, allowedText, allowedNumbers = [], shar
     const raw = rawValues(f.parsed);
     for (const [path, s] of strs) {
       for (const r of raw.strings) if (s.includes(r) && !allowedText.includes(r)) findings.push({ path, value: r });
-      if (!shareName) for (const n of raw.names) if (s.includes(n) && !allowedText.includes(n)) findings.push({ path, value: n });
-      if (!shareName && f.name && f.name.length > 3 && s.includes(f.name) && !allowedText.includes(f.name)) findings.push({ path, value: f.name });
+      // sheet and file names are forbidden outright (not "allowed because the stripped text still has them")
+      if (!shareName) for (const n of raw.names) if (s.includes(n)) findings.push({ path, value: n });
+      if (!shareName && f.name && f.name.length > 3 && s.includes(f.name)) findings.push({ path, value: f.name });
+      for (const v of forbid) if (s.includes(v)) findings.push({ path, value: v });
     }
     for (const [path, n] of nums) if (raw.numbers.has(n) && !allowedNumbers.includes(n) && !flat.includes(String(n))) findings.push({ path, value: n });
   }
@@ -119,14 +143,16 @@ export function leakScan(envelope, files, allowedText, allowedNumbers = [], shar
  */
 export async function buildShare({ question, items, ctx, options = {}, app = { build: "dev", web: "pocagi" }, notes = [], matchRate = null, createdAt }) {
   const opt = { ...defaultOptions(), ...options };
-  const nodes = [], citations = [], removed = [], commits = [], files = [], allowed = [], allowedNumbers = [];
+  const nodes = [], citations = [], removed = [], commits = [], files = [], allowed = [], allowedNumbers = [], forbid = [];
   let whatifInputs = null, hiddenGroups = false;
   for (const { query, file } of items) {
     const flags = { allowRows: opt.allowRows, allowWhatIf: opt.allowWhatIf, shareName: opt.shareName, columns: file.flags?.columns || [] };
     const out = await shareGate(query, file, flags, ctx);
     if (out.refused) { removed.push({ kind: query.kind, reason: out.reason, outcome: out.outcome }); continue; }
     if (!files.includes(file)) files.push(file);
+    const before = beforeValues(out);
     out.answer = stripGated(out, opt.shareName);
+    forbid.push(...before.filter((v) => !out.answer.includes(v))); // a value that is also a released one (or part of it) cannot be told apart
     allowed.push(out.answer);
     if (out.commit) commits.push(out.commit);
     if (/left out because they are too small/.test(out.answer)) hiddenGroups = true;
@@ -158,7 +184,7 @@ export async function buildShare({ question, items, ctx, options = {}, app = { b
   const errors = [];
   const v = validateShare(envelope, { requireSig: false });
   if (!v.ok) errors.push(...v.errors);
-  const leaks = leakScan(envelope, files, allowed.join("\n"), allowedNumbers, opt.shareName);
+  const leaks = leakScan(envelope, files, allowed.join("\n"), allowedNumbers, opt.shareName, forbid);
   for (const l of leaks) errors.push(`Blocked: ${l.path} contains a value from the source file that the gate did not release.`);
   let raw;
   try { raw = canon(envelope); } catch (e) { return { ok: false, errors: [...errors, e.message], removed }; }

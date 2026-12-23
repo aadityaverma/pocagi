@@ -725,7 +725,7 @@ export function createDocsWorker(deps = {}) {
         };
       }
       if (input.dryRun || (mode === "snapshot" && !estimate.snapshot.ok)) {
-        const needsApproval = mode === "live" ? slice.constants.filter((c) => !(input.approved || []).includes(c.cell)).map((c) => c.cell) : [];
+        const needsApproval = slice.constants.filter((c) => !(input.approved || []).includes(c.cell)).map((c) => c.cell); // Snapshot too: a grid can reveal a constant (=B7*B1)
         return view({ errors: mode === "snapshot" && !estimate.snapshot.ok ? [estimate.snapshot.reason] : [], warnings, needsApproval, estimate, matchRate, dryRun: true });
       }
       const built = A.buildAppExport(slice, spec);

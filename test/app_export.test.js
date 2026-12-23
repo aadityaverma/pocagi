@@ -219,8 +219,10 @@ test("Snapshot: grid equals the engine at every point, snaps to the nearest step
     axes,
     evalPoint: (pt) => { const r = whatIf(graph, { set: { "Inputs!B2": pt[0], "Inputs!B3": pt[1] }, watch: ["Inputs!B4", "Inputs!B5"] }).after; return [r["Inputs!B4"].v, r["Inputs!B5"].v]; },
   });
-  // Snapshot needs no constants approved: no raw cell leaves
-  const b = A.buildAppExport(slice, { ...spec, approved: [] });
+  // a grid is a function of every typed-in cell in the slice, so Snapshot needs each one approved like Live (M2)
+  const noOk = A.buildAppExport(slice, { ...spec, approved: [] });
+  assert.ok(!noOk.ok && noOk.needsApproval?.length, "an unapproved constant blocks a Snapshot");
+  const b = A.buildAppExport(slice, { ...spec, approved: noOk.needsApproval });
   assert.ok(b.ok, b.errors.join());
   const sn = b.appExport.snapshot;
   assert.deepEqual(sn.shape, [13, 5]);
@@ -424,7 +426,10 @@ test("bridge: suggest, a dry run lists every constant to confirm, approval build
 
 test("bridge: a Snapshot build computes the grid with the engine; an oversize grid is refused with the reason", async () => {
   const { id, b } = await bridge();
-  const snap = REQ(id, { mode: "snapshot", approved: [], axes: [{ cell: "Inputs!B2", from: 0.06, to: 0.12, step: 0.005 }], inputs: [{ cell: "Inputs!B2", label: "Rate", min: 0.06, max: 0.12, step: 0.005 }] });
+  const snap = REQ(id, { mode: "snapshot", approved: ["Inputs!B1"], axes: [{ cell: "Inputs!B2", from: 0.06, to: 0.12, step: 0.005 }], inputs: [{ cell: "Inputs!B2", label: "Rate", min: 0.06, max: 0.12, step: 0.005 }] });
+  const unapproved = JSON.parse(await b.appBuild({ ...snap, approved: [], dryRun: true }));
+  assert.deepEqual(unapproved.needsApproval, ["Inputs!B1"], "Snapshot lists the typed-in cells it needs approved");
+  assert.equal(JSON.parse(await b.appBuild({ ...snap, approved: [] })).ok, false);
   const dry = JSON.parse(await b.appBuild({ ...snap, dryRun: true }));
   assert.equal(dry.estimate.snapshot.combos, 13);
   assert.equal(dry.estimate.snapshot.bytes, 13 * 8);
@@ -451,4 +456,22 @@ test("bridge: refusals reach the dialog (typed-in output, unknown file, gate)", 
   await core.setFlags(id, { columns: ["Month"] });
   const gated = JSON.parse(await b.appBuild(REQ(id, { dryRun: true })));
   assert.ok(typeof gated.ok === "boolean");
+});
+
+// M2: `=B7*B1` with B1 swept: the first grid point is exactly the private B7. Snapshot must ask for B7 like Live does.
+test("Snapshot of =B7*B1 cannot ship B7 without approval", async () => {
+  const wb = { sheets: [{ name: "S", hidden: false, range: "A1:B7", cells: [
+    { a: "B1", t: "number", v: 1 }, { a: "B7", t: "number", v: 87654 }, { a: "B8", t: "number", v: 0, f: "B7*B1" }], merges: [], tables: [] }], names: [] };
+  const g = buildGraph(wb);
+  const vals = new Map([...g.vals, ...recalc(g)._vals]);
+  const slice = A.extractSlice({ ...g, vals }, { inputs: ["S!B1"], outputs: ["S!B8"], vals });
+  assert.ok(slice.ok, slice.errors?.join());
+  assert.deepEqual(slice.constants.map((c) => c.cell), ["S!B7"]);
+  const spec = { mode: "snapshot", approved: [], inputs: [{ cell: "S!B1", label: "k", min: 1, max: 10, step: 1 }], outputs: [{ cell: "S!B8", label: "out" }], axes: [{ cell: "S!B1", from: 1, to: 10, step: 1 }],
+    evalPoint: (pt) => [whatIf({ ...g, vals }, { set: { "S!B1": pt[0] }, watch: ["S!B8"] }).after["S!B8"].v] };
+  const refused = A.buildAppExport(slice, spec);
+  assert.ok(!refused.ok && !refused.appExport && JSON.stringify(refused.needsApproval) === '["S!B7"]');
+  const ok = A.buildAppExport(slice, { ...spec, approved: ["S!B7"] });
+  assert.ok(ok.ok, ok.errors.join());
+  assert.equal(ok.appExport.snapshot.values[0][0], 87654, "the grid really does reveal B7");
 });
