@@ -149,12 +149,28 @@ test("R4-11 a peer that stops reading is timed out and loses its upload slot", a
   }
 });
 
-test("R4-15 the daily upload budget survives a reload", TODO, () => {
+test("R4-15 the daily upload budget survives a reload", () => {
   const ls = new Map();
   const g = () => ({ localStorage: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v) }, navigator: {} });
   const deps = { store: {}, committed: () => [] }; // exactly what bootRelease passes
   installBundlePeers(deps, g()).charge("p", 150_000_000);
   assert.equal(installBundlePeers(deps, g()).budgetLeft("p"), 0);
+});
+
+test("R4-15 two tabs share one budget, and made-up peer ids cannot grow the store without bound", () => {
+  const ls = new Map();
+  const g = { localStorage: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v) }, navigator: {} };
+  const deps = { store: {}, committed: () => [] };
+  const a = installBundlePeers(deps, g), b = installBundlePeers(deps, g);
+  a.charge("p", 100);
+  b.charge("q", 50);
+  a.charge("p", 1);
+  assert.equal(b.budgetLeft("p"), 150_000_000 - 101);
+  assert.equal(b.budget.total, 151);
+  for (let i = 0; i < 1000; i++) a.charge(`sybil-${i}`, 1);
+  assert.equal(Object.keys(a.budget.peers).length <= 256, true);
+  assert.equal(Object.keys(JSON.parse([...ls.values()][0]).peers).length <= 256, true);
+  assert.equal(a.budget.total, 1151); // the daily total still counts every byte
 });
 
 test("R4-18 an honest peer asking for chunks back to back is not disconnected", async () => {

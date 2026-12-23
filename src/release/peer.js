@@ -57,7 +57,8 @@ export const GOSSIP_INTERVAL_MS = 10_000; // 12.1: `announce` and `sync` are eac
 export const GOSSIP_BURST = 2; // ... with room for the one sent on open
 export const MAX_GOSSIP_DROPPED = 100; // ignored frames (less one per interval) before the link is closed
 const HEX64 = /^[0-9a-f]{64}$/;
-const FIVE_MIN = 5 * 60_000;
+export const BUDGET_KEY = "pocagi.hosting.budget.v1";
+export const MAX_BUDGET_PEERS = 256;
 
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -429,7 +430,8 @@ export class BundlePeers {
    * @param {{mark:(cat:string,n:number)=>void}} [deps.meter] (installBundlePeers passes globalThis.pocagiMeter)
    * @param {object} [deps.env] {now, isMobile, connectionType, visible}; absent = desktop, always allowed (see browserEnv)
    * @param {(msg:object, peerId:string)=>void} [deps.onAnnounce] a parsed announcement from a peer (hint only)
-   * @param {{load:()=>object|null, save:(o:object)=>void}} [deps.persist] daily budget persistence
+   * @param {{load:()=>object|null, save:(o:object)=>void}} [deps.persist] daily budget persistence, re-read before each
+   *        use so tabs share it (installBundlePeers passes localStorage)
    */
   constructor({ store, committed, storageLow, caps, meter, env, onAnnounce, persist, slots, stallMs = STALL_MS, busyRetryMs = 500, chunkSize = LIMITS.chunkSize, drainMs = DRAIN_TIMEOUT_MS, minBytesPerSecond = MIN_BYTES_PER_SECOND } = {}) {
     this.store = store;
@@ -450,12 +452,7 @@ export class BundlePeers {
     this.nextId = 1;
     this.stats = { fromPeers: 0, rejected: 0, violations: 0, served: 0, servedBytes: 0 };
     this.budget = { day: null, total: 0, peers: {} };
-    try {
-      const b = persist?.load?.();
-      if (b && typeof b.day === "string" && Number.isFinite(b.total)) this.budget = { day: b.day, total: b.total, peers: b.peers || {} };
-    } catch {
-      /* a broken store only resets the budget */
-    }
+    this.syncBudget();
     this.hiddenSince = null;
   }
 
@@ -472,11 +469,31 @@ export class BundlePeers {
 
   // ---- caps (9.5) ----
 
+  /** Today's budget: ours merged with what is stored (another tab, or this one before a reload). The larger wins. */
+  syncBudget() {
+    try {
+      const b = this.persist?.load?.();
+      if (!b || typeof b.day !== "string" || !Number.isFinite(b.total)) return;
+      if (this.budget.day !== null && b.day < this.budget.day) return;
+      if (b.day !== this.budget.day) this.budget = { day: b.day, total: 0, peers: {} };
+      this.budget.total = Math.max(this.budget.total, b.total);
+      for (const [id, n] of Object.entries(b.peers || {})) {
+        if (Number.isFinite(n)) this.budget.peers[id] = Math.max(this.budget.peers[id] || 0, n);
+      }
+    } catch {
+      /* a broken store only resets the budget */
+    }
+  }
   rollDay() {
+    this.syncBudget();
     const day = utcDay(this.now());
     if (this.budget.day !== day) this.budget = { day, total: 0, peers: {} };
   }
-  /** Bytes still allowed to `peerId` today: the smaller of the daily and per-peer allowance. */
+  /**
+   * Bytes still allowed to `peerId` today: the smaller of the daily and per-peer allowance.
+   * LIMIT: a data channel carries no stable identity, the id is the peer's own choice, so a peer that changes its id
+   * gets a new per-peer allowance. Only the daily total bounds such a peer.
+   */
   budgetLeft(peerId) {
     this.rollDay();
     return Math.min(this.caps.dailyBytes - this.budget.total, this.caps.perPeerDailyBytes - (this.budget.peers[peerId] || 0));
@@ -485,6 +502,10 @@ export class BundlePeers {
     this.rollDay();
     this.budget.total += n;
     this.budget.peers[peerId] = (this.budget.peers[peerId] || 0) + n;
+    const used = Object.entries(this.budget.peers);
+    if (used.length > MAX_BUDGET_PEERS) { // made-up ids must not fill the store: forget the smallest users
+      this.budget.peers = Object.fromEntries(used.sort((a, b) => b[1] - a[1]).slice(0, MAX_BUDGET_PEERS));
+    }
     this.stats.servedBytes += n;
     this.stats.served++;
     try {
@@ -683,9 +704,17 @@ export function browserEnv(g = globalThis) {
   };
 }
 
+/** The daily budget in localStorage: survives a reload and is shared by the tabs of this origin. */
+export function browserPersist(g = globalThis, key = BUDGET_KEY) {
+  return { // every access may throw (private mode, blocked storage); the hub catches it
+    load: () => JSON.parse(g.localStorage.getItem(key) ?? "null"),
+    save: (o) => g.localStorage.setItem(key, JSON.stringify(o)),
+  };
+}
+
 /** Browser wiring: creates the hub and publishes it for the egui mesh. */
 export function installBundlePeers(deps, g = globalThis) {
-  const hub = new BundlePeers({ env: browserEnv(g), meter: g.pocagiMeter, slots: sharedUploadSlots(g), ...deps });
+  const hub = new BundlePeers({ env: browserEnv(g), meter: g.pocagiMeter, slots: sharedUploadSlots(g), persist: browserPersist(g), ...deps });
   g.pocagiBundle = hub;
   return hub;
 }
