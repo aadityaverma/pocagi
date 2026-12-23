@@ -12,12 +12,13 @@
 //! for a full shell. There is no autostart and no install step.
 //!
 //! The `desktop` feature (default) holds the PTY shells, the MCP server and the
-//! transports. Without it the crate is the library the Android app builds on.
+//! transports. Without it the crate is the library the Android app builds on; it runs no programs.
 
 #[cfg(feature = "desktop")]
 pub mod agent;
 pub mod audit;
 pub mod authorizer;
+#[cfg(feature = "desktop")]
 pub mod exec;
 pub mod jail;
 pub mod keyguard;
@@ -30,6 +31,7 @@ pub mod pairing;
 pub mod policy;
 pub mod policy_authorizer;
 pub mod proto;
+#[cfg(feature = "desktop")]
 pub mod registry;
 pub mod seed;
 #[cfg(feature = "desktop")]

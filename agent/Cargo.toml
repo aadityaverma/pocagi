@@ -22,7 +22,7 @@ required-features = ["desktop"]
 [features]
 default = ["desktop"]
 # PTY shells, the MCP server, the WebSocket and swarm transports. Off for the
-# Android library (seeding, jail, policy, pairing, audit, one-shot commands).
+# Android library (seeding, jail, policy, pairing, audit, jailed file commands).
 desktop = ["dep:portable-pty", "dep:sysinfo", "dep:tungstenite", "dep:pocagi-swarm-core"]
 # Exposes the allow-all Authorizer. Never enable in a release build.
 test-util = []

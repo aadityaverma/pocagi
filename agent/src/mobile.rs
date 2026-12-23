@@ -1,20 +1,26 @@
 //! What the Android app calls (lane R6-android, D9 provisional): release
-//! seeding, pairing and grants, and one-shot commands that start in the app's
-//! own sandbox folder. JSON in, JSON out ([`Mobile::dispatch`]), so the JNI
+//! seeding, pairing and grants, and a fixed set of file commands ([`ops`])
+//! jailed to the app's sandbox folder. JSON in, JSON out ([`Mobile::dispatch`]), so the JNI
 //! layer stays a few lines and everything here is tested on the host.
 //!
 //! **Security model.** The screen of this phone is the owner's approval
 //! window: [`Mobile`] holds the [`OwnerConsole`], so only the app's own UI may
 //! call it, never anything that arrives over a network. Every command waits for
-//! an approval of its exact text. The folder jail sets the starting directory
-//! only; what bounds a command is Android's per-app user. It can therefore also
-//! reach this app's own state (grants, audit log), which is why the text is
-//! shown before it runs.
+//! an approval of its exact text.
+//!
+//! **No program is ever run.** A command is one of the built-ins in [`ops`], so
+//! the folder jail is what bounds it: nothing can reach `files/agent` (grants,
+//! audit log, device key). There is no shell, because no process that runs
+//! arbitrary code as this app could be kept out of that folder.
+//!
+//! **Tamper evidence.** The state file (opt-in, kill switch, grants) carries a
+//! MAC and the audit log is a MAC chain, both under a [`KeyGuard`] key, and
+//! the device key is sealed with it. On any mismatch everything is refused
+//! until the app's storage is cleared; the files are left as evidence.
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
 use rand::RngCore;
@@ -22,22 +28,21 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::audit::{now_ms, AuditLog};
-use crate::exec::run_command;
 use crate::jail::Jail;
+use crate::keyguard::KeyGuard;
 use crate::pairing::{PairRequest, PairingConfig, PairingSession};
 use crate::policy::{
-    peer_from_hex, peer_to_hex, Approver, Decision as PolicyDecision, Grant, OwnerConsole, PeerKey, Policy,
-    PolicyConfig, PolicyEngine, Role, SystemClock, Tool, ToolArgs,
+    hex_decode, hex_encode, peer_from_hex, peer_to_hex, Approver, Decision as PolicyDecision, Grant, GrantSpec,
+    OwnerConsole, PeerKey, Policy, PolicyConfig, PolicyEngine, Role, SystemClock, Tool, ToolArgs,
 };
 use crate::proto::{AuditEntry, Decision, Peer};
-use crate::registry::Registry;
 use crate::seed::manifest::ReleaseKey;
 use crate::seed::origin::OriginClient;
 use crate::seed::store::ChunkStore;
 use crate::seed::{SeedConfig, Seeder, UploadSlots};
 
-const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_OUTPUT: usize = 64 * 1024;
+mod ops;
+
 const MAX_COMMAND: usize = 4096;
 const MAX_SUMMARY: usize = 500;
 
@@ -47,15 +52,26 @@ pub fn seed_gate(opted_in: bool, unmetered_wifi: bool, stopped: bool) -> bool {
     opted_in && unmetered_wifi && !stopped
 }
 
-/// Persisted between starts. The network state is not: it starts as "no".
-#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+/// Persisted between starts, under a MAC. The network state is not: it starts
+/// as "no".
+#[derive(Clone, Default, Serialize, Deserialize)]
 struct Saved {
     opted_in: bool,
     stopped: bool,
+    grants: Vec<Grant>,
+}
+
+/// `state.json`: the [`Saved`] text and its MAC.
+#[derive(Serialize, Deserialize)]
+struct Sealed {
+    body: String,
+    mac: String,
 }
 
 struct Flags {
     saved: Saved,
+    /// `state.json` as this process last wrote or accepted it.
+    written: Vec<u8>,
     unmetered_wifi: bool,
 }
 
@@ -87,8 +103,12 @@ pub struct Mobile {
     sandbox: PathBuf,
     engine: PolicyEngine,
     console: OwnerConsole,
-    registry: Arc<Registry>,
-    audit: Arc<AuditLog>,
+    guard: Arc<dyn KeyGuard>,
+    sealed_key: Vec<u8>,
+    /// `None` when the stored files did not check out at start.
+    audit: Option<Arc<AuditLog>>,
+    /// Why everything is refused, once something did not check out.
+    tampered: Mutex<Option<String>>,
     /// This phone's public key: the agent key of a pairing and the local owner.
     device: PeerKey,
     release_keys: Vec<ReleaseKey>,
@@ -118,24 +138,61 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
-/// The phone's identity: 32 random bytes made once, private to the app.
-fn device_key(path: &Path) -> Result<PeerKey, String> {
+fn state_mac(guard: &dyn KeyGuard, body: &str) -> Result<Vec<u8>, String> {
+    guard.mac(format!("state\0{body}").as_bytes())
+}
+
+fn state_bytes(guard: &dyn KeyGuard, saved: &Saved) -> Result<Vec<u8>, String> {
+    let body = serde_json::to_string(saved).map_err(text)?;
+    let mac = hex_encode(&state_mac(guard, &body)?);
+    serde_json::to_vec(&Sealed { body, mac }).map_err(text)
+}
+
+struct Stored {
+    saved: Saved,
+    written: Vec<u8>,
+    /// `identity.key` as read: the seed, sealed.
+    sealed_key: Vec<u8>,
+    audit: AuditLog,
+    device: PeerKey,
+}
+
+/// Read, or on a first start create, everything under `dir`. The device key is
+/// 32 random bytes, on disk only as the guard sealed them.
+fn load(dir: &Path, guard: &Arc<dyn KeyGuard>) -> Result<Stored, String> {
+    let state_path = dir.join("state.json");
+    let key_path = dir.join("identity.key");
+    let log_path = dir.join("audit.jsonl");
+    // Only a folder with none of these is new. A missing one is otherwise a
+    // removed one, and removing the state must not lift the kill switch.
+    let fresh = [&state_path, &key_path, &log_path, &crate::audit::head_path(&log_path)].iter().all(|p| !p.exists());
+    let audit = AuditLog::open_chained(&log_path, guard.clone()).map_err(|e| format!("audit log: {e}"))?;
     let mut seed = [0u8; 32];
-    match std::fs::File::open(path) {
-        Ok(mut f) => f.read_exact(&mut seed).map_err(text)?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            rand::rngs::OsRng.fill_bytes(&mut seed);
-            write_private(path, &seed).map_err(text)?;
-        }
-        Err(e) => return Err(text(e)),
+    if fresh {
+        rand::rngs::OsRng.fill_bytes(&mut seed);
+        write_private(&key_path, &guard.seal(&seed)?).map_err(text)?;
+        write_private(&state_path, &state_bytes(&**guard, &Saved::default())?).map_err(text)?;
     }
-    Ok(SigningKey::from_bytes(&seed).verifying_key().to_bytes())
+    let sealed_key = std::fs::read(&key_path).map_err(|e| format!("device key: {e}"))?;
+    if !fresh {
+        let blob = &sealed_key;
+        let plain = guard.unseal(blob).map_err(|e| format!("device key: {e}"))?;
+        seed = plain.try_into().map_err(|_| "device key: wrong length".to_string())?;
+    }
+    let written = std::fs::read(&state_path).map_err(|e| format!("state: {e}"))?;
+    let sealed: Sealed = serde_json::from_slice(&written).map_err(|e| format!("state: {e}"))?;
+    if hex_decode(&sealed.mac) != Some(state_mac(&**guard, &sealed.body)?) {
+        return Err("state file was changed".into());
+    }
+    let saved = serde_json::from_str(&sealed.body).map_err(|e| format!("state: {e}"))?;
+    Ok(Stored { saved, written, sealed_key, audit, device: SigningKey::from_bytes(&seed).verifying_key().to_bytes() })
 }
 
 impl Mobile {
     /// `files_dir` is the app's private files folder. `release_key` is the
     /// pinned release public key in hex; empty means seeding cannot fetch.
-    pub fn open(files_dir: &Path, release_key: &str) -> Result<Mobile, String> {
+    /// Files that fail their checks open a [`Mobile`] that refuses everything.
+    pub fn open(files_dir: &Path, release_key: &str, guard: Arc<dyn KeyGuard>) -> Result<Mobile, String> {
         let state_dir = files_dir.join("agent");
         std::fs::create_dir_all(&state_dir).map_err(text)?;
         std::fs::create_dir_all(files_dir.join("sandbox")).map_err(text)?;
@@ -145,39 +202,86 @@ impl Mobile {
             "" => Vec::new(),
             hex => vec![ReleaseKey::from_hex(hex)?],
         };
-        let audit = Arc::new(AuditLog::open(state_dir.join("audit.jsonl")).map_err(text)?);
-        let device = device_key(&state_dir.join("identity.key"))?;
         let (engine, console) = Policy::new(PolicyConfig::default(), Arc::new(SystemClock));
 
-        // A state file that exists but cannot be read is an error, not a reset:
-        // a reset would lift the kill switch.
-        let saved: Saved = read_json(&state_dir.join("state.json"))?.unwrap_or_default();
-        let grants: Vec<Grant> = read_json(&state_dir.join("grants.json"))?.unwrap_or_default();
-        console.import_grants(grants).map_err(text)?;
-        // The person holding the phone: owner, inside the sandbox only.
-        let mut owner = crate::policy::GrantSpec::new(device, Role::Owner);
-        owner.folders = vec![sandbox.clone()];
-        console.add_grant(owner, "this phone").map_err(text)?;
-
-        let registry = Registry::new(2);
-        if saved.stopped {
-            console.pause_all();
-            registry.pause_all();
+        let (stored, tampered) = match load(&state_dir, &guard) {
+            Ok(s) => (Some(s), None),
+            Err(e) => (None, Some(e)),
+        };
+        let (saved, written, sealed_key, audit, device) = match stored {
+            Some(s) => (s.saved, s.written, s.sealed_key, Some(Arc::new(s.audit)), s.device),
+            None => (Saved::default(), Vec::new(), Vec::new(), None, [0; 32]),
+        };
+        if audit.is_some() {
+            console.import_grants(saved.grants.clone()).map_err(text)?;
+            // The person holding the phone: owner, inside the sandbox only.
+            let mut owner = GrantSpec::new(device, Role::Owner);
+            owner.folders = vec![sandbox.clone()];
+            console.add_grant(owner, "this phone").map_err(text)?;
         }
-        Ok(Mobile {
+        if saved.stopped || tampered.is_some() {
+            console.pause_all();
+        }
+        let app = Mobile {
             state_dir,
             jail,
             sandbox,
             engine,
             console,
-            registry,
+            guard,
+            sealed_key,
             audit,
+            tampered: Mutex::new(tampered),
             device,
             release_keys,
-            flags: Mutex::new(Flags { saved, unmetered_wifi: false }),
+            flags: Mutex::new(Flags { saved, written, unmetered_wifi: false }),
             pairing: Mutex::new(None),
             syncing: Mutex::new(()),
-        })
+        };
+        if app.audit.is_some() {
+            app.log("agent.start", "opened", None, Decision::Allow, None, 0)?;
+        }
+        Ok(app)
+    }
+
+    /// Why everything is refused, if the stored files stopped checking out.
+    pub fn tampered(&self) -> Option<String> {
+        lock(&self.tampered).clone()
+    }
+
+    fn refuse_all(&self, why: String) -> String {
+        let why = lock(&self.tampered).get_or_insert(why).clone();
+        self.console.pause_all();
+        self.console.set_seeding(false, "tamper check");
+        *lock(&self.pairing) = None;
+        format!("refusing everything: {why}")
+    }
+
+    /// Run before anything that grants, runs or lifts a stop: the files must
+    /// still be what this process wrote.
+    fn check_intact(&self) -> Result<(), String> {
+        if let Some(why) = self.tampered() {
+            return Err(format!("refusing everything: {why}"));
+        }
+        let problem = {
+            let f = lock(&self.flags);
+            match std::fs::read(self.state_dir.join("state.json")) {
+                Ok(bytes) if bytes == f.written => None,
+                _ => Some("state file was changed".to_string()),
+            }
+        };
+        let problem = problem.or_else(|| {
+            let same = std::fs::read(self.state_dir.join("identity.key")).is_ok_and(|k| k == self.sealed_key);
+            (!same).then(|| "device key was changed".to_string())
+        });
+        let problem = problem.or_else(|| match &self.audit {
+            Some(a) => a.verify_chain().err().map(|e| format!("audit log: {e}")),
+            None => Some("no audit log".into()),
+        });
+        match problem {
+            None => Ok(()),
+            Some(why) => Err(self.refuse_all(why)),
+        }
     }
 
     pub fn sandbox(&self) -> &Path {
@@ -224,14 +328,15 @@ impl Mobile {
             Request::Grants => Ok(self.grants()),
             Request::Revoke { peer } => self.revoke(&peer),
             Request::Audit { limit } => {
-                let all = AuditLog::read_all(self.audit.path()).map_err(text)?;
+                let all = AuditLog::read_all(self.state_dir.join("audit.jsonl")).map_err(text)?;
                 Ok(json!(all.iter().rev().take(limit.min(200)).collect::<Vec<_>>()))
             }
         }
     }
 
     fn log(&self, tool: &str, summary: &str, cwd: Option<&Path>, decision: Decision, exit_code: Option<i32>, ms: u64) -> Result<(), String> {
-        self.audit
+        let audit = self.audit.as_ref().ok_or("audit log: did not check out")?;
+        audit
             .append(&AuditEntry {
                 ts_ms: now_ms(),
                 peer: Peer::new(peer_to_hex(&self.device), "this phone"),
@@ -247,28 +352,38 @@ impl Mobile {
 
     // ---- seeding ----
 
-    fn save(&self, saved: Saved) -> Result<(), String> {
-        let bytes = serde_json::to_vec(&saved).map_err(text)?;
-        write_private(&self.state_dir.join("state.json"), &bytes).map_err(text)
+    /// Write the flags and the current grants. Never over a tampered file.
+    fn save(&self, f: &mut Flags, mut saved: Saved) -> Result<(), String> {
+        if let Some(why) = self.tampered() {
+            return Err(format!("not saved: {why}"));
+        }
+        saved.grants = self.console.export_grants().into_iter().filter(|g| g.peer != self.device).collect();
+        let bytes = state_bytes(&*self.guard, &saved)?;
+        write_private(&self.state_dir.join("state.json"), &bytes).map_err(text)?;
+        f.saved = saved;
+        f.written = bytes;
+        Ok(())
     }
 
     /// Called with the flags locked, so two callers cannot leave a stale grant.
     fn apply_seeding(&self, f: &Flags) {
-        let on = seed_gate(f.saved.opted_in, f.unmetered_wifi, f.saved.stopped);
+        let on = seed_gate(f.saved.opted_in, f.unmetered_wifi, f.saved.stopped) && self.tampered().is_none();
         self.console.set_seeding(on, "this phone");
     }
 
     pub fn set_opt_in(&self, on: bool) -> Result<(), String> {
+        if on {
+            self.check_intact()?;
+        }
         let mut f = lock(&self.flags);
-        let saved = Saved { opted_in: on, ..f.saved };
+        let saved = Saved { opted_in: on, ..f.saved.clone() };
         // Turning off takes effect even if it cannot be saved.
         if !on {
-            f.saved = saved;
+            f.saved.opted_in = false;
             self.apply_seeding(&f);
         }
-        self.save(saved)?;
         self.log("seed.opt_in", if on { "on" } else { "off" }, None, Decision::Allow, None, 0)?;
-        f.saved = saved;
+        self.save(&mut f, saved)?;
         self.apply_seeding(&f);
         Ok(())
     }
@@ -287,6 +402,7 @@ impl Mobile {
     }
 
     fn sync_at(&self, origin: &dyn OriginClient, clock: impl Fn() -> u64 + Send + 'static) -> Result<Value, String> {
+        self.check_intact()?;
         if self.release_keys.is_empty() {
             return Err("this build has no release key, so it cannot verify a release".into());
         }
@@ -294,8 +410,8 @@ impl Mobile {
         let mut cfg = SeedConfig::new(self.release_keys.clone());
         cfg.enabled = true;
         let store = ChunkStore::open(self.state_dir.join("seed")).map_err(text)?;
-        let mut seeder =
-            Seeder::new(cfg, store, self.engine.clone(), self.audit.clone(), UploadSlots::default()).with_clock(clock);
+        let audit = self.audit.clone().ok_or("audit log: did not check out")?;
+        let mut seeder = Seeder::new(cfg, store, self.engine.clone(), audit, UploadSlots::default()).with_clock(clock);
         let f = seeder.sync(origin).map_err(|e| format!("fetch: {e}"))?;
         Ok(json!({ "build": f.build, "bytes": f.bytes, "chunks": f.chunks }))
     }
@@ -307,13 +423,15 @@ impl Mobile {
     }
 
     pub fn status(&self) -> Value {
-        let (saved, wifi) = {
+        let (opted_in, stopped, wifi) = {
             let f = lock(&self.flags);
-            (f.saved, f.unmetered_wifi)
+            (f.saved.opted_in, f.saved.stopped, f.unmetered_wifi)
         };
+        let tampered = self.tampered();
         json!({
-            "opted_in": saved.opted_in,
-            "stopped": saved.stopped,
+            "opted_in": opted_in,
+            "stopped": stopped || tampered.is_some(),
+            "tampered": tampered,
             "unmetered_wifi": wifi,
             "seeding": self.engine.seeding_allowed(),
             "has_release_key": !self.release_keys.is_empty(),
@@ -325,28 +443,26 @@ impl Mobile {
 
     // ---- kill switch ----
 
-    /// Kill running commands, refuse new ones, stop seeding and drop any
+    /// End a running command, refuse new ones, stop seeding and drop any
     /// pairing. Stays so across restarts until [`resume`](Self::resume).
     pub fn stop(&self) -> Result<(), String> {
         let mut f = lock(&self.flags);
         f.saved.stopped = true;
         self.console.pause_all();
-        self.registry.pause_all();
         self.apply_seeding(&f);
         *lock(&self.pairing) = None;
-        let saved = self.save(f.saved);
         let logged = self.log("agent.stop", "kill switch", None, Decision::Allow, None, 0);
-        saved.and(logged)
+        let saved = f.saved.clone();
+        self.save(&mut f, saved).and(logged)
     }
 
     pub fn resume(&self) -> Result<(), String> {
+        self.check_intact()?;
         let mut f = lock(&self.flags);
-        let saved = Saved { stopped: false, ..f.saved };
-        self.save(saved)?;
+        let saved = Saved { stopped: false, ..f.saved.clone() };
         self.log("agent.resume", "kill switch off", None, Decision::Allow, None, 0)?;
-        f.saved = saved;
+        self.save(&mut f, saved)?;
         self.console.resume();
-        self.registry.resume();
         self.apply_seeding(&f);
         Ok(())
     }
@@ -355,6 +471,7 @@ impl Mobile {
 
     /// Queue a command for approval. Nothing runs here.
     pub fn request_command(&self, command: &str, cwd: Option<&str>) -> Result<Value, String> {
+        self.check_intact()?;
         if command.trim().is_empty() || command.len() > MAX_COMMAND || command.contains('\0') {
             return Err(format!("a command is 1 to {MAX_COMMAND} bytes of text"));
         }
@@ -392,6 +509,7 @@ impl Mobile {
     /// The owner pressed "Run". A command this phone asked for runs now and its
     /// output is returned; another peer's is only marked approved.
     pub fn approve(&self, id: &str) -> Result<Value, String> {
+        self.check_intact()?;
         let p = self.console.pending().into_iter().find(|p| p.id == id).ok_or("no such pending request")?;
         self.console.approve(id, Approver::LocalWindow).map_err(text)?;
         if p.peer != self.device || p.tool != Tool::RunCommand {
@@ -408,7 +526,7 @@ impl Mobile {
         let cwd = self.jail.resolve_dir(p.args.cwd.as_ref().and_then(|c| c.to_str())).map_err(text)?;
         // An action that cannot be logged does not happen.
         self.log("run_command", command, Some(&cwd), Decision::Allow, None, 0)?;
-        let out = run_command(&self.registry, command, &cwd, COMMAND_TIMEOUT, MAX_OUTPUT).map_err(text)?;
+        let out = ops::run(&self.jail, &cwd, command, &|| self.engine.is_paused());
         self.log("run_command.done", command, Some(&cwd), Decision::Allow, out.exit_code, out.duration_ms)?;
         serde_json::to_value(out).map_err(text)
     }
@@ -424,6 +542,7 @@ impl Mobile {
     // ---- pairing and grants ----
 
     pub fn pair_start(&self, role: &str) -> Result<Value, String> {
+        self.check_intact()?;
         let role = match role {
             "operator" => Role::Operator,
             "viewer" => Role::Viewer,
@@ -451,6 +570,7 @@ impl Mobile {
 
     /// The owner says both screens show the same number.
     pub fn pair_confirm(&self) -> Result<Value, String> {
+        self.check_intact()?;
         let mut guard = lock(&self.pairing);
         let session = guard.as_mut().ok_or("no pairing in progress")?;
         let peer = session.verified_peer().ok_or("no device has answered yet")?;
@@ -475,12 +595,13 @@ impl Mobile {
     }
 
     fn save_grants(&self) -> Result<(), String> {
-        let others: Vec<Grant> = self.console.export_grants().into_iter().filter(|g| g.peer != self.device).collect();
-        let bytes = serde_json::to_vec(&others).map_err(text)?;
-        write_private(&self.state_dir.join("grants.json"), &bytes).map_err(text)
+        let mut f = lock(&self.flags);
+        let saved = f.saved.clone();
+        self.save(&mut f, saved)
     }
 
     pub fn revoke(&self, peer: &str) -> Result<Value, String> {
+        self.check_intact()?;
         let key = peer_from_hex(peer).ok_or("bad peer key")?;
         if key == self.device {
             return Err("this phone's own grant stays".into());
@@ -489,14 +610,6 @@ impl Mobile {
         self.save_grants()?;
         self.log("pair.revoke", peer, None, Decision::Allow, None, 0)?;
         Ok(json!(had))
-    }
-}
-
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>, String> {
-    match std::fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(|e| format!("{}: {e}", path.display())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {e}", path.display())),
     }
 }
 

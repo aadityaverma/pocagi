@@ -13,7 +13,6 @@ use std::time::{Duration, Instant};
 /// Kill `pid` and all of its descendants (and, on unix, its process group).
 /// Best effort: a process that double-forks and escapes between our snapshot
 /// and the kill can survive.
-#[cfg(feature = "desktop")]
 pub fn kill_tree(pid: u32) {
     use sysinfo::{Pid, ProcessesToUpdate, System};
     let mut sys = System::new();
@@ -36,43 +35,6 @@ pub fn kill_tree(pid: u32) {
     for p in victims.iter().rev() {
         if let Some(proc_) = sys.process(*p) {
             proc_.kill();
-        }
-    }
-}
-
-/// The same without `sysinfo` (the Android build): descendants from `/proc`.
-#[cfg(all(unix, not(feature = "desktop")))]
-pub fn kill_tree(pid: u32) {
-    let parents: Vec<(u32, u32)> = std::fs::read_dir("/proc")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let child: u32 = e.file_name().to_str()?.parse().ok()?;
-            let stat = std::fs::read_to_string(e.path().join("stat")).ok()?;
-            // `pid (comm) state ppid ...`; comm may itself hold spaces or ')'.
-            let ppid = stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()?;
-            Some((child, ppid))
-        })
-        .collect();
-    let mut victims = vec![pid];
-    let mut i = 0;
-    while i < victims.len() {
-        let parent = victims[i];
-        for &(child, ppid) in &parents {
-            if ppid == parent && !victims.contains(&child) {
-                victims.push(child);
-            }
-        }
-        i += 1;
-    }
-    // SAFETY: kill(2) takes no pointers. A pid of 0 or 1 is never passed.
-    unsafe {
-        if pid > 1 {
-            libc::kill(-(pid as i32), libc::SIGKILL);
-        }
-        for &p in victims.iter().rev().filter(|p| **p > 1) {
-            libc::kill(p as i32, libc::SIGKILL);
         }
     }
 }
