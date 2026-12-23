@@ -1,5 +1,6 @@
 import { serve } from "bun";
 import { join, normalize } from "path";
+import { handleShare } from "./share_api.ts";
 import { proxyDecision } from "../src/proxy_policy.js";
 
 const POCAGI_ROOT = process.env.POCAGI_ROOT ?? "/home/ubuntu/egui_demo/web_demo";
@@ -7,7 +8,8 @@ const POCAGI_ROOT = process.env.POCAGI_ROOT ?? "/home/ubuntu/egui_demo/web_demo"
 // Large immutable-ish runtime blobs. Filenames are not content-hashed, so we
 // cannot cache them blindly -- instead we revalidate cheaply and answer 304,
 // which turns a 21 MB refetch into an empty response.
-const REVALIDATE = /\.(wasm|mjs|js|ico)$/;
+// sw.js is left out: it gets no-store like index.html, so Cloudflare cannot stretch it to a 4 h browser TTL.
+const REVALIDATE = /(?<!(^|\/)sw)\.(wasm|mjs|js|ico)$/;
 
 // Hosts that serve the pocagi app. The tailnet name is listed so the chat can
 // be demoed over Tailscale without going through Cloudflare -- note that
@@ -162,6 +164,10 @@ const server = serve({
     }
 
     if (isPocagiHost(host)) {
+      // Encrypted share blobs (share_api.ts); before static files so /api/share never falls back to index.html.
+      const ip = req.headers.get("cf-connecting-ip") ?? server.requestIP(req)?.address ?? "unknown";
+      const shared = await handleShare(req, url, ip);
+      if (shared) return shared;
       const path = url.pathname === "/" ? "/index.html" : url.pathname;
       const hit = await serveFile(req, POCAGI_ROOT, path);
       if (hit) return hit;
