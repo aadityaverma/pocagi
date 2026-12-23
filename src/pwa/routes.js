@@ -43,3 +43,30 @@ export function decide(req, ctx) {
   if (SHELL_RE.test(path) && url.searchParams.get("v") === ctx.build) return "cache-first";
   return "bypass";
 }
+
+// canCacheIndex(meta, ctx) -> boolean. Decides whether a navigation response may replace the
+// offline shell (the single "index.html" cache entry) for this build. Pure: the caller passes
+// the response's metadata and body text.
+//   meta: { status, type, redirected, url, contentType, body }
+//   ctx:  { origin, build }
+// Refused: non-200, opaque/error/cors responses, redirects, cross-origin URLs, paths other than
+// "/" or an index.html (so a link to another page or /api/* never overwrites the shell), a
+// Content-Type other than text/html, and any body not stamped with this build (v=<build>).
+export function canCacheIndex(meta, ctx) {
+  if (!meta || meta.status !== 200) return false;
+  if (meta.type !== "basic" || meta.redirected === true) return false;
+  if (!meta.url) return false;
+  let url;
+  try {
+    url = new URL(meta.url, ctx.origin);
+  } catch (_) {
+    return false;
+  }
+  if (url.origin !== ctx.origin) return false;
+  const p = url.pathname;
+  if (!(p === "/" || p.endsWith("/") || p.endsWith("/index.html"))) return false;
+  const ct = String(meta.contentType || "").trim().toLowerCase();
+  if (!(ct === "text/html" || ct.startsWith("text/html;"))) return false;
+  if (typeof meta.body !== "string" || !meta.body.includes(`v=${ctx.build}`)) return false;
+  return true;
+}

@@ -15,7 +15,7 @@
 // Updates: skipWaiting + clients.claim, no second prompt. The existing
 // "A new version of pocagi is available" notice (index.html) is what asks the user.
 
-import { decide, NAV_TIMEOUT_MS } from "./routes.js";
+import { decide, canCacheIndex, NAV_TIMEOUT_MS } from "./routes.js";
 
 const BUILD = "__BUILD__";
 const PREFIX = "pocagi-shell-";
@@ -57,8 +57,13 @@ async function networkFirst(req) {
   const isNav = req.mode === "navigate";
   // Navigations all share one cached entry: this build's index.html.
   const key = isNav ? new URL("./index.html", self.registration.scope).href : req;
-  const net = fetch(req).then((res) => {
-    if (res.ok && res.type === "basic") cache.put(key, res.clone());
+  const net = fetch(req).then(async (res) => {
+    if (isNav) {
+      // Only this build's own index.html may replace the offline shell (see canCacheIndex).
+      if (await shellCacheable(res)) cache.put(key, res.clone());
+    } else if (res.ok && res.type === "basic") {
+      cache.put(key, res.clone());
+    }
     return res;
   });
   net.catch(() => {}); // rejections are handled below; avoid an unhandled-rejection warning
@@ -88,4 +93,18 @@ async function networkFirst(req) {
   const hit = await cache.match(key);
   if (hit) return hit;
   return net; // nothing cached and the network is slow: wait for it
+}
+
+// Reads the navigation response through a clone, so the page still gets an unread body.
+async function shellCacheable(res) {
+  let body = "";
+  try {
+    if (res.status === 200 && res.type === "basic" && !res.redirected) body = await res.clone().text();
+  } catch (_) {
+    return false;
+  }
+  return canCacheIndex(
+    { status: res.status, type: res.type, redirected: res.redirected, url: res.url, contentType: res.headers.get("content-type"), body },
+    { origin: self.location.origin, build: BUILD },
+  );
 }

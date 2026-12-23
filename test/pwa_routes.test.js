@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide, NAV_TIMEOUT_MS } from "../src/pwa/routes.js";
+import { decide, canCacheIndex, NAV_TIMEOUT_MS } from "../src/pwa/routes.js";
 
 const ORIGIN = "https://pocagi.com";
 const BUILD = "20261222120000";
@@ -57,4 +57,56 @@ test("non-GET requests bypass", () => {
 test("relative and unparsable URLs resolve safely", () => {
   assert.equal(decide(get(`./egui_demo_app.js?v=${BUILD}`), ctx), "cache-first");
   assert.equal(decide(get("http://[bad"), ctx), "bypass");
+});
+
+// ---- which navigation responses may replace the offline shell (L6) ----
+const goodIndex = { status: 200, type: "basic", redirected: false, url: `${ORIGIN}/`, contentType: "text/html; charset=utf-8", body: `<script src="./egui_demo_app.js?v=${BUILD}"></script>` };
+const cacheOk = (over = {}) => canCacheIndex({ ...goodIndex, ...over }, ctx);
+
+test("the current build's index.html is cacheable as the shell", () => {
+  assert.equal(cacheOk(), true);
+  assert.equal(cacheOk({ url: `${ORIGIN}/index.html` }), true);
+  assert.equal(cacheOk({ contentType: "TEXT/HTML" }), true);
+});
+
+test("errors, opaque and redirected responses are never cached", () => {
+  assert.equal(cacheOk({ status: 404 }), false);
+  assert.equal(cacheOk({ status: 500 }), false);
+  assert.equal(cacheOk({ status: 0 }), false);
+  assert.equal(cacheOk({ type: "opaque" }), false);
+  assert.equal(cacheOk({ type: "opaqueredirect", status: 200 }), false);
+  assert.equal(cacheOk({ type: "cors" }), false);
+  assert.equal(cacheOk({ type: "error" }), false);
+  assert.equal(cacheOk({ redirected: true }), false);
+});
+
+test("another same-origin page or an API response never replaces the shell", () => {
+  assert.equal(cacheOk({ url: `${ORIGIN}/about` }), false);
+  assert.equal(cacheOk({ url: `${ORIGIN}/api/share/abc` }), false);
+  assert.equal(cacheOk({ url: `${ORIGIN}/fonts/x.html` }), false);
+});
+
+test("cross-origin response URLs are refused", () => {
+  assert.equal(cacheOk({ url: "https://evil.example/" }), false);
+  assert.equal(cacheOk({ url: "https://pocagi.com.evil.example/index.html" }), false);
+  assert.equal(cacheOk({ url: "" }), false);
+});
+
+test("only text/html is cached", () => {
+  assert.equal(cacheOk({ contentType: "application/octet-stream" }), false);
+  assert.equal(cacheOk({ contentType: "application/json" }), false);
+  assert.equal(cacheOk({ contentType: "" }), false);
+  assert.equal(cacheOk({ contentType: null }), false);
+});
+
+test("a body not stamped with this build is refused", () => {
+  assert.equal(cacheOk({ body: "<html>old build</html>" }), false);
+  assert.equal(cacheOk({ body: `<script src="./egui_demo_app.js?v=20261220000000"></script>` }), false);
+  assert.equal(cacheOk({ body: "" }), false);
+  assert.equal(cacheOk({ body: undefined }), false);
+});
+
+test("missing metadata is refused", () => {
+  assert.equal(canCacheIndex(null, ctx), false);
+  assert.equal(canCacheIndex(undefined, ctx), false);
 });

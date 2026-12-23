@@ -12,6 +12,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import XLSX from "xlsx";
+import { parseWorkbook } from "../src/docs/ingest/xlsx.js";
+import { buildGraph, recalc, matchReport } from "../src/docs/formula/index.js";
 
 XLSX.set_fs(fs);
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "samples");
@@ -38,9 +40,38 @@ function sheet(cells, fmt = {}, widths = []) {
   if (widths.length) ws["!cols"] = widths.map((wch) => ({ wch }));
   return ws;
 }
-function write(file, sheets) {
+/**
+ * SheetJS writes formulas without results, so a saved file would show "#ERROR!" in every formula
+ * cell until Excel recalculates it. Load the workbook through the app's own ingest path, recalculate
+ * it with the app's formula engine, and store each formula's result as its cached value (`v`, `t`).
+ * Refuses to write a sample whose engine does not match its own values (100% required).
+ */
+async function withCachedValues(file, wb) {
+  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+  const parsed = await parseWorkbook(new Uint8Array(buf), file);
+  const { values } = recalc(buildGraph(parsed.workbook));
+  const T = { number: "n", string: "s", boolean: "b" };
+  let n = 0;
+  for (const [name, ws] of Object.entries(wb.Sheets)) {
+    for (const a of Object.keys(ws)) {
+      if (a.startsWith("!") || !ws[a].f) continue;
+      const r = values[`${name}!${a}`];
+      if (!r || r.t === "error" || r.t === "empty" || !T[r.t]) throw new Error(`${file} ${name}!${a}: no usable result (${r ? r.t : "missing"})`);
+      ws[a] = { ...ws[a], t: T[r.t], v: r.v };
+      n++;
+    }
+  }
+  // Round-trip: the saved values must agree with a fresh recalculation (the same check the app runs).
+  const check = await parseWorkbook(new Uint8Array(XLSX.write(wb, { type: "buffer", bookType: "xlsx" })), file);
+  const rep = matchReport(buildGraph(check.workbook));
+  if (rep.matchRate !== 1) throw new Error(`${file}: engine match ${(rep.matchRate * 100).toFixed(1)}% (${rep.mismatch} mismatches)`);
+  console.log(`${file}: ${n} formulas cached, engine match 100%`);
+  return wb;
+}
+async function write(file, sheets) {
   const wb = XLSX.utils.book_new();
   for (const [n, ws] of Object.entries(sheets)) XLSX.utils.book_append_sheet(wb, ws, n);
+  await withCachedValues(file, wb);
   XLSX.writeFile(wb, path.join(OUT, file));
 }
 const serial = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000;
@@ -81,7 +112,7 @@ const serial = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 8
     c[`${x}${t}`] = `=SUM(${x}2:${x}${N})`;
     fmt[`${x}${t}`] = INR2;
   }
-  write("gst_invoice_register.xlsx", { Invoices: sheet(c, fmt, [16, 12, 20, 14, 15, 9, 13, 13, 15]) });
+  await write("gst_invoice_register.xlsx", { Invoices: sheet(c, fmt, [16, 12, 20, 14, 15, 9, 13, 13, 15]) });
 }
 
 // ---- 2. Monthly budget vs actual (clean) --------------------------------------------------------
@@ -127,7 +158,7 @@ const serial = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 8
   for (const x of "BCD") { summary[`${x}${tr}`] = `=SUM(${x}2:${x}${tr - 1})`; fmtS[`${x}${tr}`] = INR; }
   summary[`E${tr}`] = `=ROUND(D${tr}/B${tr},4)`;
   fmtS[`E${tr}`] = "0.0%";
-  write("monthly_budget_vs_actual.xlsx", {
+  await write("monthly_budget_vs_actual.xlsx", {
     Summary: sheet(summary, fmtS, [20, 14, 14, 14, 12]),
     Budget: sheet(budget, fmtB, [20]),
     Actual: sheet(actual, fmtA, [20]),
@@ -150,6 +181,6 @@ const serial = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 8
     s[`F${r}`] = `=B${r}-E${r}`;
     for (const x of "BCDEF") fs_[`${x}${r}`] = INR2;
   }
-  write("loan_emi_schedule.xlsx", { Inputs: sheet(inp, fi, [22, 16]), Schedule: sheet(s, fs_, [8, 16, 14, 14, 14, 16]) });
+  await write("loan_emi_schedule.xlsx", { Inputs: sheet(inp, fi, [22, 16]), Schedule: sheet(s, fs_, [8, 16, 14, 14, 14, 16]) });
 }
 console.log("wrote", fs.readdirSync(OUT).join(", "));
