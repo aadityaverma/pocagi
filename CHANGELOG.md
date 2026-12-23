@@ -1,5 +1,40 @@
 # Pocagi Changelog
 
+## [Unreleased] - 2026-12-23 (private spreadsheet analyst: share, apps, teams, paid lane)
+### Added
+- **Landing page** replaces the demo gallery (demos move to a menu). Three sample workbooks (GST invoice register, budget, loan EMI) open in one click; the privacy meter in the corner counts every byte that leaves the device by kind (files, model, peers).
+- **Formula audit**: finds hard-coded numbers inside formula ranges, totals that stop short of their data, mixed units and broken references, with the cells highlighted. The GST sample has two planted faults to show it.
+- **Share an analysis**: a signed, encrypted `pocagi.share/v1` copy of an answer (aggregates only, under the same privacy gate peers use), as a link to an encrypted server copy (the key stays in the `#fragment`), a peer-to-peer link (fetched only when you click "Fetch from peers") or a standalone HTML file with a strict CSP. Tampered copies show an error.
+- **Make an app from a sheet**: pick inputs and outputs and export a self-contained HTML calculator. *Live* recalculates offline with a small built-in evaluator (~24 KB for the loan sample); *Snapshot* ships a precomputed grid. Every typed-in value the file would reveal must be approved one by one.
+- **Formula widgets**: generated UI can show a `stat` computed by a whitelisted formula (16 functions), evaluated in JS and Rust with shared fixtures.
+- **Team rooms**: a private room from an invite link whose secret lives only in the `#fragment` (132-bit secrets) and is mixed into sealing. A browser without WebGPU can borrow a team member's GPU; the borrowed turn carries only the chat text and goes only to the lender you chose (document context only if you tick a box for that turn).
+- **Benchmarking circles**: 5+ members learn the average of a column without anyone seeing anyone else's value (pairwise masks over signed, sealed frames). Every member computes the result itself and a mismatch marks it disputed; repeat rounds with a slightly changed membership are refused so nobody can be singled out by subtraction.
+- **Paid Priority lane (mock credits only, no money)**: vouchers, signed receipts and escrowed holds between peers, a local reputation score per provider (validator results, speed, spot checks) and failover to the free swarm. Shown only with `paid=1`; credits are a per-browser mock.
+- **Model picker**: tiers (fast / balanced / best) with sizes, a one-tap upgrade chip, and switching models without a reload.
+- **Installable app (PWA)**: manifest, icons and an offline service worker with a kill switch.
+- **Calculation fallback** for word problems the model gets wrong (off by default; evaluated on 58 problems + 26 negatives, deterministic only).
+
+### Fixed
+- The peer-to-peer model transfer now works (peers first, Helia capped at 8 s, ordered chunks); its browser test passes.
+- Sample workbooks store real computed values instead of `#ERROR!`.
+- Two bridges imported functions with the same Rust name (`preview`, `call`); wasm-bindgen merged them, so the share dialog called the documents bridge and the wallet called the circles bridge. Renamed, with a test that refuses such clashes.
+
+### Security
+- Review of everything that leaves the device (`specs/W4-security-review.md` in the planning notes): 0 critical, 2 high, 7 medium, 6 low, all fixed:
+  - circles: churn/cooldown keyed by what is measured (not the question id), no single combiner, aborted rounds no longer lock everyone out, replayed `open` frames and request floods refused, per-day routing tags and 4 KiB padding;
+  - borrowed GPU turns no longer send document answers or attachments, and no longer go to the whole room;
+  - share redaction rebuilt from structured parts and checked against the original values (sheet names with spaces, any number format); Snapshot exports need the same approval as Live; multi-query shares can't difference out a row; the standalone viewer says "Signature not checked" when it can't verify;
+  - mock credits are conserved (renewals capped at the hold, earnings idempotent and capped);
+  - the privacy meter now counts circle contributions, borrowed turns, peer file answers, HTML exports and spot checks;
+  - test hooks are compiled out unless built with `POCAGI_TEST_HOOKS=1`; the service worker only caches this build's real `index.html`.
+
+### Known gaps
+- Not deployed. The server-side share endpoint (`/api/share`) and a `Cache-Control: no-cache` header for `sw.js` still have to be added on the server by hand.
+- Saved team rooms with secrets shorter than 22 characters are dropped and must be re-created.
+- A circle invite rides in `?circle=` (removed from the address bar on load, but seen once by the server); the owner still approves each member.
+- A provider can't check a buyer's wallet, so a fresh mock identity can still earn up to one voucher's cap.
+- The calculation fallback has no real-model evaluation yet; reputation weights are untuned.
+
 ## [Unreleased] - 2026-12-20 (chat with your spreadsheets and documents)
 ### Added
 - **Ask questions about your own files**: drop or pick Excel (`.xlsx`/`.xls`), CSV, Word (`.docx`), PDF and images (PNG/JPEG) into the new Documents panel and tick "Ask my documents". Everything is parsed in a worker in your browser; files never leave the device. Answers cite their source (sheet and cell range, page, section) and the chips open a preview at that place.
