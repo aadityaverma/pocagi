@@ -23,6 +23,8 @@
     "docx": "^9.16.2",
     "esbuild": "^0.25.0",
     "fake-indexeddb": "^6.2.9",
+    "ipfs-unixfs-exporter": "^16.2.2",
+    "ipfs-unixfs-importer": "^17.1.1",
     "pdf-lib": "^1.17.1"
   },
   "dependencies": {

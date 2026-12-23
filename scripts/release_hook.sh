@@ -41,3 +41,11 @@ fi
 [ "$rc" = "0" ] || exit "$rc"
 node "$TOOL" verify "$OUT_DIR" "$OUT/manifest-$BUILD_ID.json" --keys "$KEYS"
 node "$TOOL" announce "$OUT/manifest-$BUILD_ID.json" --keys "$KEYS" "${SEED[@]}" --out "$OUT/latest.json"
+
+# Mirror (docs/mirror-dnslink.md): with POCAGI_MIRROR=1 also pack the signed build into a UnixFS-directory CAR and write
+# mirror-<build>.json (root CID, DNSLink value) next to the manifest. The manifest bytes are not changed.
+if [ "${POCAGI_MIRROR:-0}" = "1" ]; then
+  echo "=== Mirror CAR (build $BUILD_ID) ==="
+  node scripts/release_car.mjs pack "$OUT_DIR" --manifest "$OUT/manifest-$BUILD_ID.json" --latest "$OUT/latest.json" --out-dir "$OUT"
+  node scripts/release_car.mjs verify "$OUT/mirror-$BUILD_ID.car" --keys "$KEYS"
+fi
