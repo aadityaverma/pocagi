@@ -4,7 +4,9 @@
 //
 // Categories: model (weight downloads), app (same-origin assets), peers (WebSocket /
 // WebRTC / WebTransport swarm + relay traffic), files (bytes from the user's documents;
-// only ever incremented by mark(), see below), other (cross-origin, not a model host).
+// only ever incremented by mark(), see below), hosting (chunk bytes served to other visitors
+// under "Help host pocagi"; incremented by mark() in src/release/peer.js, and a view like
+// `files`: those bytes also appear under `peers`), other (cross-origin, not a model host).
 //
 // Rules for every wrapper: pass through exactly (same return value, errors, `this`);
 // counting is best-effort and its failures are swallowed.
@@ -17,7 +19,7 @@
 // Those bytes also appear under `peers` (or app/other) when they cross a wire; `files` is
 // a "how much of that came from your documents" view, not an extra transfer.
 
-export const CATEGORIES = ["model", "app", "peers", "files", "other"];
+export const CATEGORIES = ["model", "app", "peers", "files", "hosting", "other"];
 
 const MODEL_HOST = /(^|\.)(huggingface\.co|hf\.co|hf-mirror\.com)$|(^|\.)mlc\.ai$/i;
 const MODEL_PATH = /\.(safetensors|gguf|onnx|onnx_data)(\?|$)|params_shard_\d+|ndarray-cache|\/resolve\/[^/]+\/|mlc-chat-config\.json|-webgpu\.wasm(\?|$)/i;
