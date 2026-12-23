@@ -76,7 +76,7 @@ test("R4-10 a peer trickling empty frames cannot hold a chunk request open for e
   assert.equal(out, null);
 });
 
-test("R4-11 a peer that closes while the send buffer is full gives its upload slot back", TODO, async () => {
+test("R4-11 a peer that closes while the send buffer is full gives its upload slot back", async () => {
   const { hub, h } = await hubWith(new Uint8Array(1000));
   const ch = { readyState: "open", bufferedAmount: 1 << 30, send() {}, close() { this.readyState = "closed"; this.onclose?.(); } };
   hub.addPeer("evil", channelTransport(ch));
@@ -86,6 +86,24 @@ test("R4-11 a peer that closes while the send buffer is full gives its upload sl
   ch.close();
   await settle(30);
   assert.equal(hub.slots.n, 0, "slot leaked: two such peers stop all seeding until reload");
+});
+
+test("R4-11 a peer that stops reading is timed out and loses its upload slot", async () => {
+  for (const make of [
+    () => channelTransport({ readyState: "open", bufferedAmount: 1 << 30, send() {}, close() { this.readyState = "closed"; } }),
+    () => wire({ drain: () => new Promise(() => {}) }), // a native adapter whose drain never settles
+  ]) {
+    const { hub, h } = await hubWith(new Uint8Array(1000), { drainMs: 20 });
+    const t = make();
+    let recv;
+    const onMessage = t.onMessage;
+    t.onMessage = (fn) => { recv = fn; onMessage(fn); };
+    hub.addPeer("evil", t);
+    recv(json({ t: "want", id: 1, k: "c", h }));
+    await settle(80);
+    assert.equal(hub.slots.n, 0);
+    assert.equal(t.isOpen(), false);
+  }
 });
 
 test("R4-15 the daily upload budget survives a reload", TODO, () => {

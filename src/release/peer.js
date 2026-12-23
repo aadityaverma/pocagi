@@ -30,7 +30,7 @@
 // whose manifestHash matches the request; its signature is still checked by the
 // caller (manifest.js verifyManifest).
 
-import { CHUNK, HIGH_WATER, STALL_MS, chunkBytes, encodeChunk, decodeChunk, Reassembler, sharedUploadSlots } from "../model_share.js";
+import { CHUNK, STALL_MS, DRAIN_TIMEOUT_MS, waitDrain, chunkBytes, encodeChunk, decodeChunk, Reassembler, sharedUploadSlots } from "../model_share.js";
 import { LIMITS, parseManifest, manifestHash, sha256Hex } from "./manifest.js";
 
 export { STALL_MS, sharedUploadSlots };
@@ -59,17 +59,7 @@ export function channelTransport(ch) {
     send: (d) => ch.send(d),
     close: () => ch.close?.(),
     isOpen: () => ch.readyState === "open",
-    drain() {
-      if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
-      return new Promise((resolve) => {
-        ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
-        const prev = ch.onbufferedamountlow;
-        ch.onbufferedamountlow = () => {
-          ch.onbufferedamountlow = prev ?? null;
-          resolve();
-        };
-      });
-    },
+    drain: () => waitDrain(ch),
     onMessage: (fn) => { ch.onmessage = (ev) => fn(ev.data); },
     onOpen: (fn) => { ch.onopen = fn; },
     onClose: (fn) => { ch.onclose = fn; },
@@ -91,12 +81,14 @@ class BundleLink {
     this.pending = new Map(); // id -> download state
     this.wantTimes = [];
     this.strikes = 0;
+    this.closeWaiters = new Set(); // reject pending drains when the link goes away
     transport.onMessage((data) => this.onMessage(data));
     const open = () => this.owner.advertiseTo(this);
     if (transport.isOpen()) open();
     else transport.onOpen(open);
     transport.onClose(() => {
       for (const d of [...this.pending.values()]) d.fail("closed");
+      this.abortSends();
       this.owner.removePeer(peerId, this);
     });
   }
@@ -105,17 +97,43 @@ class BundleLink {
     this.ch.send(JSON.stringify(obj));
   }
 
+  abortSends() {
+    for (const fail of [...this.closeWaiters]) fail(new Error("closed"));
+  }
+
+  /** `transport.drain()` bounded by the link: rejects on close and after `drainMs`, whatever the adapter does. */
+  drain() {
+    return new Promise((resolve, reject) => {
+      let timer = null;
+      const done = (err) => {
+        clearTimeout(timer);
+        this.closeWaiters.delete(done);
+        if (err) reject(err);
+        else resolve();
+      };
+      this.closeWaiters.add(done);
+      timer = setTimeout(() => done(new Error("drain timeout")), this.owner.drainMs);
+      timer?.unref?.();
+      this.ch.drain().then(() => done(), (e) => done(e));
+    });
+  }
+
+  close() {
+    this.abortSends();
+    try {
+      this.ch.close();
+    } catch {
+      /* already closed */
+    }
+  }
+
   /** Protocol violation: the peer is bad for the session and the link is closed. */
   violation(why) {
     this.bad = true;
     this.owner.stats.violations++;
     console.info(`Bundle: ${this.peerId} violated the protocol (${why}); closing`);
     for (const d of [...this.pending.values()]) d.fail("violation");
-    try {
-      this.ch.close();
-    } catch {
-      /* already closed */
-    }
+    this.close();
     this.owner.removePeer(this.peerId, this);
   }
 
@@ -260,7 +278,12 @@ class BundleLink {
       this.send({ t: "meta", id, size: bytes.length });
       const frames = chunkBytes(bytes);
       for (let i = 0; i < frames.length; i++) {
-        await this.ch.drain();
+        try {
+          await this.drain();
+        } catch {
+          this.close(); // closed, or the peer stopped reading
+          return;
+        }
         if (!this.ch.isOpen()) return;
         this.ch.send(encodeChunk(id, i, frames[i]));
         sent += frames[i].length;
@@ -351,7 +374,7 @@ export class BundlePeers {
    * @param {(msg:object, peerId:string)=>void} [deps.onAnnounce] a parsed announcement from a peer (hint only)
    * @param {{load:()=>object|null, save:(o:object)=>void}} [deps.persist] daily budget persistence
    */
-  constructor({ store, committed, storageLow, caps, meter, env, onAnnounce, persist, slots, stallMs = STALL_MS, busyRetryMs = 500, chunkSize = LIMITS.chunkSize } = {}) {
+  constructor({ store, committed, storageLow, caps, meter, env, onAnnounce, persist, slots, stallMs = STALL_MS, busyRetryMs = 500, chunkSize = LIMITS.chunkSize, drainMs = DRAIN_TIMEOUT_MS } = {}) {
     this.store = store;
     this.committed = committed;
     this.storageLow = storageLow;
@@ -362,6 +385,7 @@ export class BundlePeers {
     this.persist = persist;
     this.slots = slots || { n: 0 };
     this.stallMs = stallMs;
+    this.drainMs = drainMs;
     this.busyRetryMs = busyRetryMs;
     this.chunkSize = chunkSize;
     this.peers = new Map();

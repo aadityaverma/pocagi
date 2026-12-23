@@ -111,19 +111,50 @@ export function repoFromModelUrl(modelUrl) {
   return new URL(modelUrl).pathname.replace(/^\/|\/$/g, "");
 }
 
-// ---------- a link to one peer ----------
+export const DRAIN_TIMEOUT_MS = 30_000;
+const drainHooks = new WeakMap(); // channel -> Set of waiters to wake on close/error
 
-function waitDrain(ch) {
-  if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
-  return new Promise((resolve) => {
-    ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
-    const prev = ch.onbufferedamountlow;
-    ch.onbufferedamountlow = () => {
-      ch.onbufferedamountlow = prev ?? null;
-      resolve();
+function closeWaiters(ch) {
+  let set = drainHooks.get(ch);
+  if (set) return set;
+  drainHooks.set(ch, (set = new Set()));
+  for (const ev of ["onclose", "onerror"]) {
+    const prev = ch[ev];
+    ch[ev] = (e) => {
+      for (const wake of [...set]) wake(new Error("closed"));
+      prev?.call(ch, e);
     };
+  }
+  return set;
+}
+
+/**
+ * Wait until the send buffer has room. Always settles: resolves when it drains, rejects when the channel closes or
+ * errors, or after `timeoutMs` (a peer that stops reading), so the caller's upload slot is released.
+ */
+export function waitDrain(ch, timeoutMs = DRAIN_TIMEOUT_MS) {
+  if (ch.readyState !== undefined && ch.readyState !== "open") return Promise.reject(new Error("closed"));
+  if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const waiters = closeWaiters(ch);
+    const prevLow = ch.onbufferedamountlow;
+    let timer = null;
+    const done = (err) => {
+      clearTimeout(timer);
+      waiters.delete(done);
+      ch.onbufferedamountlow = prevLow ?? null;
+      if (err) reject(err);
+      else resolve();
+    };
+    timer = setTimeout(() => done(new Error("drain timeout")), timeoutMs);
+    timer?.unref?.(); // Node tests: a stuck fake channel must not hold the process
+    waiters.add(done);
+    ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
+    ch.onbufferedamountlow = () => done();
   });
 }
+
+// ---------- a link to one peer ----------
 
 class PeerLink {
   constructor(peerId, channel, owner) {
@@ -214,7 +245,12 @@ class PeerLink {
       this.send({ t: "meta", id, size: bytes.length });
       const chunks = chunkBytes(bytes);
       for (let i = 0; i < chunks.length; i++) {
-        await waitDrain(this.ch);
+        try {
+          await waitDrain(this.ch, this.owner.drainMs);
+        } catch {
+          this.ch.close?.(); // closed, or the peer stopped reading
+          return;
+        }
         if (this.ch.readyState !== "open") return;
         this.ch.send(encodeChunk(id, i, chunks[i]));
       }
@@ -297,8 +333,9 @@ export class ModelShare {
    * @param {number} [deps.stallMs]
    * @param {{n:number}} [deps.slots] upload counter; default: the one shared with release/peer.js
    */
-  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000, busyRetryMs = 500, slots = sharedUploadSlots() }) {
+  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000, busyRetryMs = 500, slots = sharedUploadSlots(), drainMs = DRAIN_TIMEOUT_MS }) {
     this.slots = slots;
+    this.drainMs = drainMs;
     this.listCachedShards = listCachedShards;
     this.readCached = readCached;
     this.stallMs = stallMs;
