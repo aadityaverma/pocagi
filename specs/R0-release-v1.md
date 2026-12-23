@@ -144,7 +144,7 @@ Reproducibility (SHOULD): rebuilding the same inputs gives the same file list, o
 
 | Role | Used for | Where the private key lives |
 |---|---|---|
-| `release` | Signing manifests and "latest build" announcements | Offline key holder (6.5) |
+| `release` | Signing manifests, "latest build" announcements and, provisionally (C6 D10), companion and extension artefact records (`pocagi.artifacts/v1`) | Offline key holder (6.5) |
 | `rotation` | Signing key-rotation records and key revokes; **never** signs a manifest | Printed, stored offline, touched only to rotate or revoke |
 
 Both are Ed25519; keys are 32-byte seeds in hex, the same format as `newSeedHex()` and the Rust identity.
@@ -161,7 +161,7 @@ const PINNED_KEYS = [
 const MIN_BUILD = "20261223120000";   // floor: nothing older is ever accepted (7.1)
 ```
 
-- The public keys are read at build time from a committed public file (`release/keys.json`: public keys only, nothing secret) and substituted into the bundle next to `__BUILD__`. `build.sh` fails if the placeholder is left, as it does for `__BUILD__`.
+- The public keys are read at build time from a committed public file (`release/keys.json`: public keys only, nothing secret) and substituted into the bundle next to `__BUILD__`, together with the `REVOKED` list (7.2) where the bundle carries `__REVOKED__`. `build.sh` fails if the placeholder is left, as it does for `__BUILD__`.
 - Because `sw.js` always comes from the origin, a pin changes only through an origin deploy. That is also what makes the kill switch work.
 - `keyId` MUST equal the first 8 bytes of `sha256(pk)`; `sw.js` checks that at startup and refuses to run with an inconsistent pin list (fail closed: no staged serving, origin path continues).
 
@@ -199,7 +199,7 @@ A manifest or announcement is accepted only if its `keyId` is in `active` with r
 - Rotation records travel with manifests (R3-update carries the newest record in the same gossip message family, section 8.4), and are also fetched from `/release/keyrot-<seq>.json` on the origin.
 - At the next origin deploy the new key goes into `PINNED_KEYS`, and the record is no longer needed (pins subsume records with lower `seq`).
 
-**Persisted trust and the pins.** What records changed (added and retired keys, revoked keys and builds, `seq`) is stored with the pinned `rotation` key ids in force. A worker that no longer pins one of those ids discards all of it, and also the installed-build floor and active build if the key that signed them is not pinned. So an origin deploy with a new rotation key undoes a stolen one (12.3). Revokes that must survive such a deploy go in that `sw.js`'s `REVOKED` list. Adding a pin keeps the records.
+**Persisted trust and the pins.** What records changed (added and retired keys, revoked keys and builds, `seq`) is stored with the pinned `rotation` key ids in force. A worker that no longer pins one of those ids discards all of it, and also the installed-build floor and active build if the key that signed them is not pinned. So an origin deploy with a new rotation key undoes a stolen one (12.3). Revokes survive such a deploy because the pin step stamps them into that `sw.js`'s `REVOKED` list (7.2). Retirements in rotation records are not stamped: drop a retired key from `keys.json` in the same deploy. Adding a pin keeps the records.
 
 ### 6.5 Custody (D1, decided)
 
@@ -255,6 +255,8 @@ A manifest with the **same build but a different `manifestHash`** is an equivoca
   2. Every key in `keys` is refused for any manifest with `build > validUntilBuild` (and for all builds if `validUntilBuild` is absent).
   3. **Fallback exception to no-rollback.** If the installed build is revoked (by `builds` or because it was signed by a now-refused key for a later build), the client switches to the newest staged build that is not revoked and has `build >= MIN_BUILD`; if none is staged, it tells the page to reload from the origin (the origin's `sw.js` and its current build are the way back). `fallback` is advisory: the target must still be a committed, valid, non-revoked build. This is the only way `installedBuild` goes down.
 - Revoke records arrive by gossip (8.4), from the origin (`/release/revoke-<seq>.json`) and are baked into `sw.js` as `REVOKED` at the next origin deploy (the plan's "pinned into `sw.js`"). `sw.js`'s own `REVOKED` list is applied at install, so a fresh install needs nothing from gossip.
+- The pin step (`release_manifest.mjs pins`) builds that list: the union of `builds` and `keys` of every `revoke-<seq>.json` in the records directory and its `past/` subdirectory, each verified against a pinned `rotation` key or one listed in `keys.json` as `pastRotationKeys` (public; never pinned). A record that does not verify fails the build. `check-publish` refuses a `sw.js` that lacks a published revoke.
+- **Replacing the rotation key:** move the records signed by the old key into `past/`, add the old public key to `pastRotationKeys`, and number new records from `seq` 1 (clients reset `seq`, and their origin probe stops after a few numbers it cannot verify). Never delete a revoke record. Moving to `past/` also keeps it out of `publish`.
 - A record that arrives over gossip is only trusted after the signature check. Spam is bounded by size (4 KiB) and rate limits (section 12.1).
 - Origin kill switch (`sw_kill.js`) is independent and stronger: it removes the worker entirely. Revoke handles "bad build or key, keep running".
 
@@ -564,7 +566,7 @@ Detection: equivocation reports (7.1) and `verify-failed` events (10.6.1) are lo
 - Old rotation or revoke record: refused by `seq <= maxRotSeq`.
 - A replayed revoke is harmless when it has already been applied (idempotent).
 - Announcement `ts` is only a sanity bound (24 h future, 30 days old); it is not the replay defence, `build` is.
-- A signature is domain-separated by schema (`pocagi.release.v1`, `.latest.v1`, `.keyrot.v1`, `.revoke.v1`, and the existing `pocagi.share.v1`), so a signature produced for one object type is never valid as another.
+- A signature is domain-separated by schema (`pocagi.release.v1`, `.latest.v1`, `.keyrot.v1`, `.revoke.v1`, `.artifacts.v1` (C6 2.1), and the existing `pocagi.share.v1`), so a signature produced for one object type is never valid as another.
 
 ### 12.5 Storage exhaustion
 

@@ -7,11 +7,15 @@
 | `manifest-<build>.json` | `/release/manifest-<build>.json` | `sw.js` install and navigation check (`src/pwa/staging.js`), `src/release/update.js` |
 | `latest.json` | `/release/latest.json` | `update.js` `checkOrigin` |
 | `chunk/<sha256>` (no extension) | `/release/chunk/<sha256>` | `update.js` `getChunk` |
-| `revoke-<seq>.json`, `keyrot-<seq>.json` | `/release/revoke-<seq>.json`, `/release/keyrot-<seq>.json` | nothing yet (R4-03) |
+| `revoke-<seq>.json`, `keyrot-<seq>.json` | `/release/revoke-<seq>.json`, `/release/keyrot-<seq>.json` | `update.js` record probe (R4-03) |
 
 The records are copied from `release/` (next to `keys.json`; `POCAGI_RELEASE_RECORDS` overrides) and each is verified against the pinned rotation key first.
 
 `release/` is never part of the manifest: the tooling skips it when it hashes the build.
+
+## Revoked builds and keys in sw.js
+
+`release_manifest.mjs pins` (run by `build.sh`) stamps `sw.js` with every revoke record found in `release/` (or `POCAGI_RELEASE_RECORDS`) and its `past/` subdirectory, so revokes hold even after the rotation key changes. The build machine needs those records. When replacing the rotation key, move the old records to `release/past/`, list the old public key in `keys.json` under `pastRotationKeys`, and start new records at `seq` 1. Never delete a revoke record.
 
 Signing on another machine than the build: copy the build tree and `manifest.unsigned.json` to the key holder's machine, then run `sign ... --dir <tree>`, `announce` and `publish <tree>` (the hook prints the three commands), and deploy that tree.
 
@@ -31,3 +35,30 @@ The files are plain static files, which the server already reads from disk. Noth
 ## Disk on the VPS
 
 `rsync` does not delete, so chunks of earlier builds stay (only changed files add new ones), and the five `web_demo.bak.*` copies include them. A release adds about the size of the changed files, and the first one about the size of the whole build in each copy made after it. Check `df -h` before the first release deploy and prune old `release/chunk/` files by hand when needed.
+
+## Companion and extension downloads (`pocagi.artifacts/v1`)
+
+Provisional: signing these with the release key is decision D10 (specs/C6-distribution.md), not yet confirmed by the owner. Nothing here uploads anything.
+
+One directory per product, holding only the final files (OS-signed already). Then, with `T="node scripts/release_manifest.mjs artifacts"`:
+
+```bash
+# anywhere, no key
+$T build dist/agent --product agent --version 0.1.0 --out out/agent.unsigned.json   # --meta meta.json for platform / os_sig
+# on the Mac (Keychain item pocagi-release-ed25519)
+$T sign out/agent.unsigned.json --dir dist/agent --out out/artifacts-agent.json
+# download data for pocagi.com/download; all products' files in one directory
+$T page out/artifacts-agent.json out/artifacts-extension.json --dir dist/all --out download
+```
+
+`meta.json` is `{"<file name>": {"platform": "...", "version": "...", "os_sig": {"kind": "..."}}}`, each part optional. `--prev`, `--build` and `--key-id` work as for `build` above. `page` writes `download/artifacts.json` (the signed records) and `download/SHA256SUMS`.
+
+### Checking a download
+
+From a checkout of this repository (it holds the public keys in `release/keys.json`; do not take them from the download site):
+
+```bash
+node scripts/release_manifest.mjs artifacts verify artifacts.json --file pocagi-agent-x86_64-unknown-linux-gnu.tar.xz
+```
+
+`ok <name>: <product> <version> <platform> build <build>` and exit 0 means the file is the one the release key signed; anything else exits non-zero. Check the build is the one you expect: an old signed record still verifies. `--dir <dir>` checks every listed file instead. `sha256sum -c --ignore-missing SHA256SUMS` catches a broken transfer only, since `SHA256SUMS` is not signed.
