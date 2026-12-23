@@ -15,6 +15,7 @@ export const DOMAINS = Object.freeze({
   keyrot: "pocagi.keyrot.v1\0",
   revoke: "pocagi.revoke.v1\0",
   latest: "pocagi.latest.v1\0",
+  artifacts: "pocagi.artifacts.v1\0", // companion and extension files, src/release/artifacts.js
 });
 export const LIMITS = Object.freeze({
   manifestBytes: 1024 * 1024,
@@ -173,7 +174,7 @@ async function checkSig(kind, record, key) {
 }
 
 /** Is this key refused for `build`? `revoked.keys` entries: { keyId, validUntilBuild? }. */
-function keyRefused(revoked, keyId, build) {
+export function keyRefused(revoked, keyId, build) {
   for (const k of revoked?.keys ?? []) {
     if (k.keyId !== keyId) continue;
     if (!k.validUntilBuild || buildCmp(build, k.validUntilBuild) > 0) return true;

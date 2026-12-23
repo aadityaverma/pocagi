@@ -24,6 +24,8 @@
 //       ({builds, keys} from every verified revoke-<seq>.json in --records, $POCAGI_RELEASE_RECORDS or the keys file's
 //       directory, and its past/ subdirectory) in a bundle. No placeholder present: no-op. Placeholder present and keys
 //       missing or invalid, or a revoke record that does not verify: error.
+//   artifacts build|sign|verify|page ...
+//       Companion and extension files (pocagi.artifacts/v1): see scripts/artifact_manifest.mjs.
 //
 // keys.json is PUBLIC: {"keys":[{"keyId","pk","role":"release"|"rotation"}], "minBuild":"<14 digits>",
 // "pastRotationKeys":[{"keyId","pk"}]}. pastRotationKeys are replaced rotation keys: they are never pinned, they only
@@ -316,7 +318,7 @@ export function readSeed({ seedStdin = false, seedEnv, keychain = true, service 
 }
 
 // ---- sign ----------------------------------------------------------------------------------------------------
-async function pinnedFor(seed, keys, expectKeyId, what) {
+export async function pinnedFor(seed, keys, expectKeyId, what) {
   const pk = await publicKeyHex(seed);
   const keyId = await peerId(pk);
   const pinned = keys.keys.find((k) => k.keyId === keyId && k.pk === pk && k.role === "release");
@@ -546,7 +548,7 @@ export function substitutePins(text, keys, minBuild, revoked = { builds: [], key
 }
 
 // ---- CLI -----------------------------------------------------------------------------------------------------
-function parseArgs(argv, spec) {
+export function parseArgs(argv, spec) {
   const pos = [], opt = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -558,8 +560,8 @@ function parseArgs(argv, spec) {
   }
   return { pos, opt };
 }
-const SEED_OPTS = { "seed-stdin": "bool", "seed-env": "str", "no-keychain": "bool", "keychain-service": "str" };
-const seedOptsOf = (o) => ({ seedStdin: !!o["seed-stdin"], seedEnv: o["seed-env"], keychain: !o["no-keychain"], service: o["keychain-service"] ?? KEYCHAIN_SERVICE });
+export const SEED_OPTS = { "seed-stdin": "bool", "seed-env": "str", "no-keychain": "bool", "keychain-service": "str" };
+export const seedOptsOf = (o) => ({ seedStdin: !!o["seed-stdin"], seedEnv: o["seed-env"], keychain: !o["no-keychain"], service: o["keychain-service"] ?? KEYCHAIN_SERVICE });
 const KEYS_DEFAULT = "release/keys.json";
 const write = (file, text) => { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); fs.writeFileSync(file, text); };
 
@@ -651,8 +653,9 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
       if (revoked) io.out(`stamped ${revoked.builds.length} revoked builds and ${revoked.keys.length} revoked keys\n`);
       return 0;
     }
+    case "artifacts": return (await import("./artifact_manifest.mjs")).main(rest, io);
     default:
-      throw new UsageError("usage: release_manifest.mjs build|sign|verify|announce|publish|check-publish|pins ...");
+      throw new UsageError("usage: release_manifest.mjs build|sign|verify|announce|publish|check-publish|pins|artifacts ...");
   }
 }
 
