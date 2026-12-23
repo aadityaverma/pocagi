@@ -12,7 +12,10 @@
 //   settle(channelId, receiptJson)     -> { debitedMc, balanceMc }     buyer: debit the highest receipt,
 //                                                                      release the rest of the hold
 //   release(holdId)                    -> { balanceMc }                drop a hold unsettled
-//   earn(channelId, amountMc)          -> { creditedMc, balanceMc }    provider: credit once per channel
+//   earn(channelId, amountMc, seq, capMc) -> { creditedMc, balanceMc } provider: idempotent per (channel, seq);
+//                                                                      credits only the increase over what the channel
+//                                                                      already paid, never above capMc (the voucher's
+//                                                                      terms, which the buyer's hold covers)
 //   rails()                            -> ["mock"]
 //
 // Receipts are the proof of work; a rail adapter consumes `receiptJson` opaquely. The mock is
@@ -28,7 +31,7 @@ export const RAILS = ["mock"];
 // Channel ids remembered for idempotency (a repeated settle/earn must not move money twice).
 const MAX_REMEMBERED = 256;
 
-const fresh = () => ({ balance_mc: STARTING_CREDITS * MC_PER_CREDIT, earned_mc: 0, spent_mc: 0, holds: {}, settled: [], earned: [] });
+const fresh = () => ({ balance_mc: STARTING_CREDITS * MC_PER_CREDIT, earned_mc: 0, spent_mc: 0, holds: {}, settled: [], earned: [], earned_by: {} });
 
 const sumHolds = (s) => Object.values(s.holds).reduce((a, b) => a + b, 0);
 const spendable = (s) => Math.max(0, s.balance_mc - sumHolds(s));
@@ -42,7 +45,7 @@ export function createWallet(store) {
       const raw = store && store.getItem(STORAGE_KEY);
       if (!raw) return fresh();
       const s = JSON.parse(raw);
-      return { ...fresh(), ...s, holds: s.holds || {}, settled: s.settled || [], earned: s.earned || [] };
+      return { ...fresh(), ...s, holds: s.holds || {}, settled: s.settled || [], earned: s.earned || [], earned_by: s.earned_by || {} };
     } catch (_) {
       return fresh();
     }
@@ -83,15 +86,29 @@ export function createWallet(store) {
       return { balanceMc: spendable(s) };
     },
 
-    earn(channelId, amountMc) {
+    earn(channelId, amountMc, seq, capMc) {
       const s = load();
       const amount = mc(amountMc);
-      if (s.earned.includes(channelId) || amount === 0) return { creditedMc: 0, balanceMc: spendable(s) };
-      s.balance_mc += amount;
-      s.earned_mc += amount;
-      remember(s.earned, channelId);
+      const cap = capMc === undefined || capMc === null ? amount : mc(capMc);
+      const n = Number.isFinite(seq) && seq > 0 ? Math.floor(seq) : 1;
+      const prev = s.earned_by[channelId] || { seq: 0, mc: 0 };
+      if (!channelId || n <= prev.seq) return { creditedMc: 0, balanceMc: spendable(s) };
+      const target = Math.min(amount, cap);
+      const delta = Math.max(0, target - prev.mc);
+      s.earned_by[channelId] = { seq: n, mc: Math.max(prev.mc, target) };
+      const keys = Object.keys(s.earned_by);
+      if (keys.length > MAX_REMEMBERED) for (const k of keys.slice(0, keys.length - MAX_REMEMBERED)) delete s.earned_by[k];
+      s.balance_mc += delta;
+      s.earned_mc += delta;
       save(s);
-      return { creditedMc: amount, balanceMc: spendable(s) };
+      return { creditedMc: delta, balanceMc: spendable(s) };
+    },
+
+    /** Privacy meter: bytes of the user's files left the device (no money moves). */
+    meterFiles(bytes) {
+      const n = mc(bytes);
+      try { if (n > 0) globalThis.pocagiMeter?.mark?.("files", n); } catch (_) { /* the meter is best effort */ }
+      return { ok: true };
     },
 
     rails() { return RAILS.slice(); },
@@ -124,9 +141,10 @@ export function createWallet(store) {
         }
         case "release": return JSON.stringify({ balance_mc: api.release(c.hold_id).balanceMc });
         case "earn": {
-          const r = api.earn(c.channel_id, c.amount_mc);
+          const r = api.earn(c.channel_id, c.amount_mc, c.seq, c.cap_mc);
           return JSON.stringify({ credited_mc: r.creditedMc, balance_mc: r.balanceMc });
         }
+        case "meter_files": api.meterFiles(c.bytes); return JSON.stringify({ ok: true });
         case "rails": return JSON.stringify({ rails: api.rails() });
         default: return JSON.stringify({ error: "unknown op" });
       }
