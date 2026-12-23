@@ -9,7 +9,7 @@
 //    error message (everything surfaced goes through scrub()), never persisted here.
 //
 // Settings (cfg): baseUrl, modelId, apiKey, provider ("auto"|"llamacpp"|"ollama"|"openai"),
-// contextWindow, allowCloud.
+// contextWindow, allowCloud, autoModel (use the first model the server lists when modelId is empty or unknown).
 
 const DEFAULT_CTX = 8192;
 
@@ -101,7 +101,8 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
       apiKey = String(cfg.apiKey ?? "").trim();
       delete cfg.apiKey; // the key lives only in this closure
       base = normalizeBaseUrl(cfg.baseUrl);
-      if (!cfg.modelId) throw new Error("Enter the model name the server should use (for example gpt-4o-mini or the name `ollama list` shows).");
+      // A preset may leave the name to the server (cfg.autoModel): the first listed model is used.
+      if (!cfg.modelId && cfg.autoModel !== true) throw new Error("Enter the model name the server should use (for example gpt-4o-mini or the name `ollama list` shows).");
       endpoint = describeEndpoint(base);
       if (endpoint.kind === "cloud" && cfg.allowCloud !== true) {
         throw new Error(
@@ -122,12 +123,19 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
       const res = await send("GET", "/models");
       if (res.ok) {
         const ids = await readModelIds(res);
-        if (ids.length && !ids.includes(cfg.modelId)) {
+        if (!cfg.modelId) {
+          if (!ids.length) throw new Error("The server did not list any model, so there is no name to use. Enter the model name in the settings.");
+          cfg.modelId = ids[0];
+        } else if (ids.length && !ids.includes(cfg.modelId) && cfg.autoModel === true) {
+          cfg.modelId = ids[0]; // the preset's default name is not what this server calls it
+        } else if (ids.length && !ids.includes(cfg.modelId)) {
           const shown = ids.slice(0, 8).join(", ");
           throw new Error(`The server has no model named "${cfg.modelId}". It offers: ${shown}${ids.length > 8 ? ", ..." : ""}.`);
         }
       } else if (res.status !== 404 && res.status !== 405) {
         throw await httpError(res);
+      } else if (!cfg.modelId) {
+        throw new Error("The server has no model list, so there is no name to use. Enter the model name in the settings.");
       } // 404/405: server has no model list; the first chat will tell.
       onProgress?.({ text: "Connected", progress: 1 });
       return `${cfg.modelId} @ ${new URL(base).host}`;
