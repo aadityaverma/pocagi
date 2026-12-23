@@ -18,6 +18,18 @@ test("presets are valid catalogue questions", () => {
   for (const p of PRESETS) assert.equal(validateQuestion(p).ok, true, p.id);
 });
 
+test("start: the invite is read from the address and then scrubbed from it; sent frames are circle text only", () => {
+  const s = scope();
+  const calls = [];
+  s.history = { state: null, replaceState: (st, t, url) => calls.push(url) };
+  const b = createBridge(s, { storage: s.localStorage });
+  b.start();
+  assert.match(b.state().pendingInvite, /^pc1\./);
+  assert.equal(calls.length, 1);
+  assert.ok(!calls[0].includes("circle="), calls[0]);
+  assert.ok(calls[0].includes("room=e2e-1") && calls[0].endsWith("#llmchat"));
+});
+
 test("hook: circle text is consumed, everything else still reaches the swarm app", () => {
   const s = scope();
   const b = createBridge(s, { storage: s.localStorage });

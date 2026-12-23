@@ -12,6 +12,9 @@
 //   UI          Rust calls `call(json)` synchronously: {op:"state"} returns the cached view, {op:"cmd", ...} starts a command
 //               whose outcome shows up in `view.last`. Tests use `run(cmd)` (a promise).
 //
+// Invite links: `?circle=<invite>`. The page reads the invite and removes it from the address bar at once; the page host's server
+// still sees it in the first request (the egui router owns the #fragment). An invite alone cannot join: the owner approves each request.
+//
 // Loaded as a classic script after webllm_bridge.js (which defines pocagiSignal) and before the wasm app starts.
 import { createCircles, PRESETS, WARNING } from "./docs/circle.js";
 
@@ -190,6 +193,9 @@ export function createBridge(scope, { storage, tickMs = 1000 } = {}) {
       try {
         const inv = new URLSearchParams(scope.location?.search || "").get("circle");
         if (inv && /^pc1\.[0-9a-f]{32}\.[0-9a-f]{64}\.[0-9a-f]{64}$/.test(inv)) { view = { ...view, pendingInvite: inv }; json = JSON.stringify(view); }
+        // the invite must not linger in the address bar, history or a later shared URL (W4 M5). The first request to the page
+        // host still carried it (the egui router owns the #fragment, so it cannot move there): see the header of circle.js.
+        if (inv && scope.history?.replaceState) { const u = new URL(scope.location.href); u.searchParams.delete("circle"); scope.history.replaceState(scope.history.state ?? null, "", u.pathname + u.search + u.hash); }
       } catch { /* no location */ }
     },
   };

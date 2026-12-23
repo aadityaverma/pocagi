@@ -45,6 +45,7 @@ export async function rig(n, { values, questions = [Q_MARGIN], clock = { t: 1_70
     r.engines.push(Object.assign(e, { idx: i, key: id.key, store }));
   }
   r.values = vals;
+  forgeClock = clock;
   r.addMembers = (a, b) => addMembers(r, a, b);
   r.owner = r.engines[0];
   r.circle = await r.owner.createCircle({ name: "Test circle", label: "Org 0", questions });
@@ -78,12 +79,15 @@ export async function runRound(r, qid = "gross_margin_pct", from = 0, { wait = t
 }
 
 /** Forge a signed, sealed message as engine `as` to engine `to` (tests only). */
-export async function forge(as, to, body) {
+let forgeClock = { t: 1_700_000_000_000 };
+export async function forge(as, to, body, ts = forgeClock.t) {
   const id = await as._identity();
   const rcp = await to._identity();
-  const msg = await signMessage(body, id.seed, id.key, 1);
-  return seal(msg, rcp.dhPub);
+  const msg = await signMessage(body, id.seed, id.key, ts);
+  return seal(msg, rcp.dhPub, forgeClock.t);
 }
+/** An `open` body with a fresh ts/exp window (the engine refuses opens without one). */
+export const freshOpen = (body, ts = forgeClock.t) => ({ ...body, exp: ts + 60_000 });
 export { canon, listHash };
 
 /**

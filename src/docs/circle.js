@@ -4,8 +4,8 @@
 // WHAT IT DOES
 // An owner creates an invite-only circle: a signed member list (Ed25519 keys, one per organisation, epoch number)
 // plus a fixed catalogue of questions (column, statistic count|sum|mean, declared value range, rounding step).
-// Members run a round: each contributes ONE masked number, the combiner (rotating by round id) adds them, and the
-// rounded count/sum/mean is published. Nobody, including the combiner, sees an individual value.
+// Members run a round: each contributes ONE masked number, sent to EVERY member; each member adds the vectors itself and
+// publishes (to itself) the rounded count/sum/mean. Nobody sees an individual value.
 //
 // CONSTRUCTIONS (nothing home-made: Ed25519, X25519, HKDF-SHA256, AES-256-GCM, SHA-256)
 //   identity   per device: an Ed25519 signing key and a separate X25519 key (never the same key for both jobs).
@@ -23,9 +23,32 @@
 //              masks cancel in the sum mod 2^64. A single contribution is a uniformly random pair of words.
 //              Values are fixed point (x100) so the sum is exact.
 //
+// NO COMBINER (W4 finding M3). An earlier design had one member add the vectors and announce the result, chosen by the round
+// id; the opener picks the round id, so it could always pick itself and then publish any in-range number. Now every member
+// sends its masked vector to every other member and computes the sum from the signed vectors it saw. The vectors are
+// uniform random without the pair masks, so spreading them reveals nothing a combiner would not already see. Members then
+// exchange a hash of the vectors they summed (`result`); a different hash means someone sent different vectors to different
+// members (equivocation) and the round is flagged `disputed` instead of silently trusted.
+//
 // LIMITS THAT CANNOT BE FIXED HERE (the UI says so): if everyone else in the circle pools what they know, they can
-// subtract their own values and recover yours. A lying member can skew a mean inside the declared range. A malicious
-// combiner can publish a wrong result (members cannot recompute it). Only the owner's invitations keep strangers out.
+// subtract their own values and recover yours. A lying member can skew a mean inside the declared range. A member can
+// stop a round by not answering (availability is not protected). Only the owner's invitations keep strangers out.
+//
+// HISTORY (W4 H1, M4). The churn and cooldown rules are keyed by WHAT is measured (normalised column + filter, the stat is
+// ignored because sum, mean and count of one column difference the same way), never by question id, and `verifyList`
+// refuses two catalogue questions that measure the same thing, so an owner cannot reset the rules with an alias. A history
+// entry is written when my masked vector leaves (a value may have leaked from then on) as `pending`, becomes `ok` when the
+// round publishes and `aborted` when it does not. An aborted round keeps the churn rule (the set might have leaked) but
+// only blocks the identical set for ABORT_BACKOFF_MS, and aborted entries are de-duplicated and do not count towards
+// HISTORY_MAX, so one member cannot burn everyone's cooldown or fill the history by aborting. Nothing is written before
+// the joins are validated (low-order X25519 points are refused).
+//
+// FRESHNESS AND METADATA (W4 M5). `open` carries signed `ts` and `exp`; it is refused outside that window (plus skew), and
+// round ids are remembered for twice the history retention, so a recorded `open` cannot be replayed later. Envelope tags are
+// derived per circle and per day from the recipient key (no stable per-device tag across circles); every message is padded
+// to at least 4 KiB. What a hub observer still learns: that some circle traffic happens, its timing and burst size, the
+// per-circle per-day tag of each recipient (so who is in a circle within one day, and anyone holding the invite can compute
+// the owner's tag), and that very large `list` messages are bigger than the rest. Content stays sealed.
 //
 // ROUND RULES: at least MIN_MEMBERS (5) in the epoch and at least MIN_ANSWERED (5) answers; every epoch member must
 // join and contribute before the deadline or the round aborts and nothing is published; one round at a time per circle;
@@ -45,9 +68,16 @@ export const HISTORY_MAX = 200;
 export const ROUND_TTL_MS = 60_000;
 export const OPEN_PER_MINUTE = 6;
 export const OPEN_GLOBAL_PER_MINUTE = 30;
+export const ABORT_BACKOFF_MS = 5 * 60_000; // an identical set may retry this long after an aborted round
+export const OPEN_SKEW_MS = 5 * 60_000; // clock skew tolerated on `open` ts/exp
+export const PENDING_TTL_MS = 7 * 86_400_000;
+export const REQ_PER_MINUTE = 30;
+export const RESEND_MIN_MS = 10_000;
+export const MIN_FRAME = 4096;
+export const ABORTED_MAX = 100;
 export const SCALE = 100; // fixed point: two decimals
 export const STATS = ["count", "sum", "mean"];
-export const SIZE_CLASSES = [1024, 2048, 4096, 8192, 16384, 32768];
+export const SIZE_CLASSES = [4096, 8192, 16384, 32768];
 /** Question templates the owner can pick from when creating a circle (each still goes through validateQuestion). */
 export const PRESETS = [
   { id: "gross_margin_pct", label: "Gross margin (%)", column: "Gross margin", stat: "mean", lo: 0, hi: 100, step: 0.1 },
@@ -168,37 +198,43 @@ export function addVectors(vectors) {
   return { sum: fromFixedPoint(a), count: Number(BigInt.asIntN(64, b)) };
 }
 
-/** The combiner for a round: member index from SHA-256(round id), so it rotates and nobody picks it. */
-export async function combinerFor(round, keys) {
-  const sorted = [...keys].sort();
-  const h = await sha256Hex(round);
-  return sorted[parseInt(h.slice(0, 8), 16) % sorted.length];
-}
-
 // ---------------------------------------------------------------------------------------------- sealing
 
 const padTo = (n) => SIZE_CLASSES.find((c) => c >= n) ?? Math.ceil(n / 32768) * 32768;
-const tagOf = async (dhPub) => (await sha256Hex("pocagi.circle.tag.v1|" + dhPub)).slice(0, 8);
+const bucketOf = (t) => Math.floor(t / 86_400_000);
+/** Routing tag: per circle and per day, so it neither links a device across circles nor stays the same for long. */
+const tagOf = async (dhPub, circle, bucket) => (await sha256Hex(`pocagi.circle.tag.v2|${circle}|${bucket}|${dhPub}`)).slice(0, 8);
 
-/** Seal a signed message to a recipient's X25519 public key (hex). */
-export async function seal(msg, toDh) {
+/** Seal a signed message to a recipient's X25519 public key (hex). `t` is the sender's clock (ms) for the day bucket of the tag. */
+export async function seal(msg, toDh, t = Date.now()) {
   const eph = x25519.keygen();
   const shared = x25519.getSharedSecret(eph.secretKey, fromHex(toDh));
   const keyBytes = await hkdf(shared, eph.publicKey, "pocagi.circle.seal.v1", 32);
   const key = await subtle().importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
   const body = enc.encode(canon(msg));
-  const framed = new Uint8Array(padTo(body.length + 4));
+  const framed = new Uint8Array(padTo(Math.max(body.length + 4, MIN_FRAME)));
   new DataView(framed.buffer).setUint32(0, body.length);
   framed.set(body, 4);
   const iv = rand(12);
   const ct = new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv, additionalData: enc.encode("pocagi.circle.seal.v1") }, key, framed));
-  return { c: "cx1", r: await tagOf(toDh), e: toHex(eph.publicKey), i: toHex(iv), d: b64(ct) };
+  return { c: "cx1", r: await tagOf(toDh, String(msg.circle), bucketOf(t)), e: toHex(eph.publicKey), i: toHex(iv), d: b64(ct) };
 }
 
-/** Open an envelope addressed to my X25519 key; null when it is not for me or does not authenticate. */
-export async function openEnvelope(env, myDhSecret, myDhPub) {
+/**
+ * Open an envelope addressed to my X25519 key; null when it is not for me or does not authenticate. With `opts.circles`
+ * (my circle ids) and `opts.t` (my clock) the routing tag is checked first (cheap filter, yesterday/today/tomorrow);
+ * without them every envelope is trial-decrypted (tests, tools).
+ */
+export async function openEnvelope(env, myDhSecret, myDhPub, opts = {}) {
   try {
-    if (!env || env.c !== "cx1" || env.r !== (await tagOf(myDhPub)) || !isHex(env.e, 64) || !isHex(env.i, 24) || typeof env.d !== "string" || env.d.length > 90_000) return null;
+    if (!env || env.c !== "cx1" || !isHex(env.r, 8)) return null;
+    if (opts.circles) {
+      const b = bucketOf(opts.t ?? Date.now());
+      let hit = false;
+      for (const c of opts.circles) for (const k of [b, b - 1, b + 1]) if (!hit && env.r === (await tagOf(myDhPub, c, k))) hit = true;
+      if (!hit) return null;
+    }
+    if (!isHex(env.e, 64) || !isHex(env.i, 24) || typeof env.d !== "string" || env.d.length > 90_000) return null;
     const shared = x25519.getSharedSecret(fromHex(myDhSecret), fromHex(env.e));
     const keyBytes = await hkdf(shared, fromHex(env.e), "pocagi.circle.seal.v1", 32);
     const key = await subtle().importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
@@ -225,6 +261,19 @@ export const circleIdFor = async (ownerKey, nonce) => (await sha256Hex(`pocagi.c
 export const listHash = (list) => sha256Hex(canon(list));
 const labelKey = (s) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
+/**
+ * What a question measures: the normalised column and filter (same normalisation as circle_local). The stat, id, label and
+ * range are left out on purpose: two questions with the same fingerprint difference the same data, whatever they are called.
+ */
+export function questionFingerprint(q) {
+  return canon({ c: labelKey(q.column), f: q.filter ? { c: labelKey(q.filter.col), v: labelKey(q.filter.value) } : null });
+}
+
+/** Is `hex` a usable X25519 public key (32 bytes, not a low-order point)? */
+export function validX25519(hex) {
+  try { if (!isHex(hex, 64)) return false; x25519.getSharedSecret(x25519.utils.randomSecretKey(), fromHex(hex)); return true; } catch { return false; }
+}
+
 /** Owner side: sign a member list. */
 export async function signList({ seed, ownerKey, nonce, name, epoch, members, questions, ts }) {
   const list = { v: 1, circle: await circleIdFor(ownerKey, nonce), nonce, owner: ownerKey, name, epoch, min: MIN_MEMBERS, max: MAX_MEMBERS, members, questions, ts };
@@ -244,18 +293,21 @@ export async function verifyList(list, { owner, circle } = {}) {
     if (!Array.isArray(list.members) || list.members.length < 1 || list.members.length > MAX_MEMBERS) return no("bad member count");
     const keys = new Set(), labels = new Set();
     for (const m of list.members) {
-      if (!m || !isHex(m.key, 64) || !isHex(m.dh, 64) || typeof m.label !== "string" || !m.label.trim() || m.label.length > 40) return no("bad member");
+      if (!m || !isHex(m.key, 64) || !validX25519(m.dh) || typeof m.label !== "string" || !m.label.trim() || m.label.length > 40) return no("bad member");
       if (keys.has(m.key) || labels.has(labelKey(m.label))) return no("duplicate member");
       keys.add(m.key);
       labels.add(labelKey(m.label));
     }
     if (!keys.has(list.owner)) return no("owner is not a member");
     if (!Array.isArray(list.questions) || !list.questions.length || list.questions.length > MAX_QUESTIONS) return no("bad catalogue");
-    const ids = new Set();
+    const ids = new Set(), fps = new Set();
     for (const q of list.questions) {
       const v = validateQuestion(q);
       if (!v.ok || canon(v.q) !== canon(q) || ids.has(q.id)) return no("bad catalogue");
+      const fp = questionFingerprint(q);
+      if (fps.has(fp)) return no("duplicate question: two questions measure the same column");
       ids.add(q.id);
+      fps.add(fp);
     }
     if (!(await verifyBytes(listBytes(list), list.owner, list.sig))) return no("bad signature");
     return { ok: true };
@@ -267,18 +319,21 @@ export async function verifyList(list, { owner, circle } = {}) {
 const symDiff = (a, b) => { const A = new Set(a), B = new Set(b); let d = 0; for (const x of A) if (!B.has(x)) d++; for (const x of B) if (!A.has(x)) d++; return d; };
 
 /**
- * May a round of `question` with participant set `set` (member keys) run now? `history` is [{q, set, t}].
- * Refuses: a set differing by 1 or 2 from an earlier one for the same question (30 days), an identical set inside the
- * question's cooldown, and everything while the history is full (fail closed). Returns null when allowed, else a code.
+ * May a round of `question` with participant set `set` (member keys) run now? `history` is [{q, fp, set, t, st}] (st: "ok",
+ * "pending" or "aborted"; entries without `fp` are legacy and match by question id). Matching is by what the question
+ * measures, not by id (H1). Refuses: a set differing by 1 or 2 from an earlier one (30 days), an identical set inside the
+ * question's cooldown (inside ABORT_BACKOFF_MS after an aborted round), and everything while the history is full (fail
+ * closed; aborted entries do not count, M4). Returns null when allowed, else a code.
  */
 export function historyRefusal(history, question, set, t) {
   const live = history.filter((e) => t - e.t < RETENTION_MS);
-  if (live.length >= HISTORY_MAX) return "history_full";
+  if (live.filter((e) => e.st !== "aborted").length >= HISTORY_MAX) return "history_full";
   const mine = [...set].sort();
+  const fp = questionFingerprint(question);
   for (const e of live) {
-    if (e.q !== question.id) continue;
+    if (e.fp ? e.fp !== fp : e.q !== question.id) continue;
     const d = symDiff(mine, e.set);
-    if (d === 0) { if (t - e.t < (question.cooldown_days || 30) * DAY) return "cooldown"; }
+    if (d === 0) { if (t - e.t < (e.st === "aborted" ? ABORT_BACKOFF_MS : (question.cooldown_days || 30) * DAY)) return "cooldown"; }
     else if (d < CHURN_MIN_DIFF) return "churn";
   }
   return null;
@@ -317,6 +372,7 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
     if (!e) { if (early.size >= 64) return; e = { t, msgs: [] }; early.set(msg.round, e); }
     if (e.msgs.length < 120) e.msgs.push(msg);
   }
+  const reqs = { global: [], resent: new Map() }; // flood guards for `req` (memory only)
   const log = (kind, detail) => { events.push({ t: now(), kind, detail }); if (events.length > 200) events.shift(); };
 
   const serial = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
@@ -326,6 +382,8 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
   let loading = null;
   const load = () => (loading ||= (async () => {
     const st = (await store.get("circles.v1")) || { identity: null, circles: {} };
+    // rounds live in memory only: a round that was running when the page closed is an aborted round
+    for (const rec of Object.values(st.circles)) for (const e of rec.history || []) if (e.st === "pending") e.st = "aborted";
     if (!st.identity) {
       const seed = newSeedHex();
       const dh = toHex(x25519.keygen().secretKey);
@@ -338,6 +396,19 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
   const me = () => S.identity;
   const signed = (body) => signMessage(body, me().seed, me().key, now());
 
+  // ---- history (see the header): pending when my vector leaves, ok when published, aborted otherwise
+  function settle(r, st) {
+    const rec = S.circles[r.circle];
+    const e = rec?.history.find((x) => x.round === r.id);
+    if (!e || e.st === "ok" || (e.st === "aborted" && st === "aborted")) return;
+    e.st = st;
+    if (st === "aborted") {
+      rec.history = rec.history.filter((x) => x === e || !(x.st === "aborted" && x.fp === e.fp && canon(x.set) === canon(e.set)));
+      const ab = rec.history.filter((x) => x.st === "aborted");
+      if (ab.length > ABORTED_MAX) { const drop = new Set(ab.slice(0, ab.length - ABORTED_MAX)); rec.history = rec.history.filter((x) => !drop.has(x)); }
+    }
+    save().catch(() => {});
+  }
   const memberOf = (rec, key) => rec.list?.members.find((m) => m.key === key) || null;
   const keysOf = (rec) => rec.list.members.map((m) => m.key).sort();
 
@@ -345,7 +416,7 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
     const m = rec.list ? memberOf(rec, key) : null;
     const dh = m?.dh || (key === rec.owner.key ? rec.owner.dh : null);
     if (!dh) return;
-    try { await send(key, await seal(msg, dh)); } catch (e) { log("send_failed", String(e?.message || e)); }
+    try { await send(key, await seal(msg, dh, now())); } catch (e) { log("send_failed", String(e?.message || e)); }
   }
   async function fanOut(rec, msg, { self = true } = {}) {
     for (const m of rec.list.members) if (m.key !== me().key) await sendTo(rec, m.key, msg);
@@ -363,13 +434,13 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
     rec.list = list;
     await save();
     const msg = await signed({ type: "list", circle: rec.id, epoch: list.epoch, list });
-    for (const key of targets) if (key !== me().key && dhs.has(key)) { try { await send(key, await seal(msg, dhs.get(key))); } catch { /* retried by the member's request loop or the next list */ } }
+    for (const key of targets) if (key !== me().key && dhs.has(key)) { try { await send(key, await seal(msg, dhs.get(key), now())); } catch { /* retried by the member's request loop or the next list */ } }
     changed();
     return list;
   }
 
   function abortRounds(circleId, reason) {
-    for (const r of rounds.values()) if (r.circle === circleId && (r.status === "joining" || r.status === "contributed")) { r.status = "aborted"; r.reason = reason; }
+    for (const r of rounds.values()) if (r.circle === circleId && (r.status === "joining" || r.status === "contributed")) { r.status = "aborted"; r.reason = reason; settle(r, "aborted"); }
   }
 
   // ---- dispatch of verified inner messages
@@ -384,8 +455,19 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
   const handlers = {
     async req(rec, msg) { // a would-be member asks the owner
       if (rec.role !== "owner" || !rec.list) return;
-      if (!isHex(msg.dh, 64) || typeof msg.label !== "string" || !msg.label.trim() || msg.label.length > 40) return;
-      if (memberOf(rec, msg.from)) { await sendTo(rec, msg.from, await signed({ type: "list", circle: rec.id, epoch: rec.list.epoch, list: rec.list })); return; } // my list got lost: send it again
+      if (!validX25519(msg.dh) || typeof msg.label !== "string" || !msg.label.trim() || msg.label.length > 40) return;
+      const t = now();
+      reqs.global = reqs.global.filter((x) => t - x < 60_000);
+      if (reqs.global.length >= REQ_PER_MINUTE) return;
+      reqs.global.push(t);
+      if (memberOf(rec, msg.from)) { // my list got lost: send it again, at most once per RESEND_MIN_MS per member
+        if (t - (reqs.resent.get(msg.from) || 0) < RESEND_MIN_MS) return;
+        reqs.resent.set(msg.from, t);
+        if (reqs.resent.size > 200) reqs.resent.delete(reqs.resent.keys().next().value);
+        await sendTo(rec, msg.from, await signed({ type: "list", circle: rec.id, epoch: rec.list.epoch, list: rec.list }));
+        return;
+      }
+      rec.pending = rec.pending.filter((p) => t - p.t < PENDING_TTL_MS); // stale requests expire; one pending entry per key
       if (rec.pending.some((p) => p.key === msg.from)) return;
       if (rec.pending.length >= MAX_PENDING) return;
       rec.pending.push({ key: msg.from, dh: msg.dh, label: msg.label.trim(), t: now() });
@@ -417,6 +499,8 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
       const t = now();
       if (!memberOf(rec, msg.from) || msg.epoch !== rec.list.epoch) return;
       if (!isHex(msg.round, 32) || msg.lh !== (await listHash(rec.list))) return;
+      // freshness: signed ts/exp bound the open to a short window, so a recorded open cannot start a round later (M5)
+      if (!Number.isInteger(msg.ts) || !Number.isInteger(msg.exp) || msg.exp < msg.ts || msg.exp - msg.ts > 2 * ROUND_TTL_MS + OPEN_SKEW_MS || t > msg.exp + OPEN_SKEW_MS || msg.ts > t + OPEN_SKEW_MS) { log("open_stale", msg.round); return; }
       const q = rec.list.questions.find((x) => x.id === msg.q);
       if (!q) return;
       if (rec.seen[msg.round]) return; // replayed round id
@@ -426,7 +510,7 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
       if (mine.length >= OPEN_PER_MINUTE || opens.global.length >= OPEN_GLOBAL_PER_MINUTE) return;
       mine.push(t); opens.global.push(t); opens.keys.set(msg.from, mine);
       rec.seen[msg.round] = t;
-      for (const [k, v] of Object.entries(rec.seen)) if (t - v > RETENTION_MS) delete rec.seen[k];
+      for (const [k, v] of Object.entries(rec.seen)) if (t - v > 2 * RETENTION_MS) delete rec.seen[k];
       const keys = keysOf(rec);
       const decline = async () => { await fanOut(rec, await signed({ type: "abort", circle: rec.id, epoch: rec.list.epoch, round: msg.round, reason: "declined" }), { self: false }); };
       const active = [...rounds.values()].find((r) => r.circle === rec.id && (r.status === "joining" || r.status === "contributed") && r.deadline > t);
@@ -435,8 +519,8 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
       const eph = x25519.keygen();
       const r = {
         id: msg.round, circle: rec.id, epoch: rec.list.epoch, q, members: keys, status: "joining", reason: null,
-        combiner: await combinerFor(msg.round, keys), deadline: t + Math.min(Math.max(Number(msg.ttl) || ttlMs, 1000), ttlMs),
-        esk: toHex(eph.secretKey), epk: toHex(eph.publicKey), joins: {}, contribs: {}, result: null, opener: msg.from,
+        deadline: t + Math.min(Math.max(Number(msg.ttl) || ttlMs, 1000), ttlMs),
+        esk: toHex(eph.secretKey), epk: toHex(eph.publicKey), joins: {}, contribs: {}, peerHashes: {}, result: null, opener: msg.from,
       };
       rounds.set(r.id, r);
       for (const old of [...rounds.keys()]) if (rounds.size > 20) rounds.delete(old); else break;
@@ -449,37 +533,31 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
     async join(rec, msg) {
       const r = roundFor(rec, msg);
       if (!r || r.status !== "joining") return;
-      if (!isHex(msg.epk, 64)) return abort(rec, r, "bad_join");
-      if (r.joins[msg.from] && r.joins[msg.from] !== msg.epk) return abort(rec, r, "duplicate");
+      // validated BEFORE anything is recorded: a bad or low-order key aborts the round without touching the history (M4)
+      if (!validX25519(msg.epk)) return abort(rec, r, "bad_join", true);
+      if (r.joins[msg.from] && r.joins[msg.from] !== msg.epk) return abort(rec, r, "duplicate", true);
       r.joins[msg.from] = msg.epk;
       if (Object.keys(r.joins).length === r.members.length && r.joins[me().key]) await contribute(rec, r);
     },
 
-    async contrib(rec, msg) {
+    async contrib(rec, msg) { // every member receives every masked vector and adds them itself (no combiner)
       const r = roundFor(rec, msg);
-      if (!r || r.combiner !== me().key || r.status === "done" || r.status === "aborted") return;
+      if (!r || r.status === "done" || r.status === "aborted") return;
       if (now() > r.deadline) return; // late: the round times out
       const v = msg.v;
       if (!Array.isArray(v) || v.length !== 2 || !isHex(v[0], 16) || !isHex(v[1], 16)) return abort(rec, r, "bad_contribution", true);
       const old = r.contribs[msg.from];
       if (old) { if (canon(old) !== canon(v)) return abort(rec, r, "duplicate", true); return; }
       r.contribs[msg.from] = v;
-      if (Object.keys(r.contribs).length === r.members.length) await finish(rec, r);
+      if (r.status === "contributed" && Object.keys(r.contribs).length === r.members.length) await finish(rec, r);
     },
 
+    /** A peer's hash of the vectors it summed. A different hash means somebody sent different vectors to different members. */
     async result(rec, msg) {
       const r = roundFor(rec, msg);
-      if (!r || msg.from !== r.combiner || r.status === "aborted" || r.status === "done") return;
-      if (r.status !== "contributed") return; // I never contributed, so I never saw a full round
-      const { value, answered, participants } = msg;
-      if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(answered) || answered < MIN_ANSWERED || participants !== r.members.length) return;
-      const slack = r.q.step + 1e-6;
-      if (r.q.stat === "mean" ? value < r.q.lo - slack || value > r.q.hi + slack : value < Math.min(0, r.q.lo * answered) - slack || value > Math.max(0, r.q.hi * answered) + slack) return;
-      r.status = "done";
-      r.result = { value, answered, participants, hash: String(msg.hash || "") };
-      rec.results.unshift({ q: r.q.id, label: r.q.label, stat: r.q.stat, value, answered, participants, epoch: r.epoch, t: now() });
-      rec.results.length = Math.min(rec.results.length, 30);
-      await save();
+      if (!r || r.status === "aborted" || typeof msg.hash !== "string") return;
+      if (!r.result) { r.peerHashes[msg.from] = msg.hash; return; }
+      if (msg.hash !== r.result.hash) flagDisputed(rec, r, msg.from);
     },
 
     async abort(rec, msg) {
@@ -487,8 +565,17 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
       if (!r || r.status === "done" || r.status === "aborted" || !ABORTS.has(msg.reason)) return;
       r.status = "aborted";
       r.reason = msg.reason;
+      settle(r, "aborted");
     },
   };
+
+  function flagDisputed(rec, r, who) {
+    if (r.result) r.result.disputed = true;
+    const e = rec.results.find((x) => x.round === r.id);
+    if (e) e.disputed = true;
+    log("disputed", who);
+    save().catch(() => {});
+  }
 
   /** The live round a member message belongs to, or null (wrong epoch, unknown round, non-participant). */
   function roundFor(rec, msg) {
@@ -502,14 +589,16 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
     if (r.status === "done" || r.status === "aborted") return;
     r.status = "aborted";
     r.reason = reason;
+    settle(r, "aborted");
     if (tell) await fanOut(rec, await signed({ type: "abort", circle: rec.id, epoch: r.epoch, round: r.id, reason }), { self: false });
   }
 
   async function contribute(rec, r) {
     const t = now();
-    // the history is written BEFORE any masked value leaves, so an aborted round still counts as asked
+    // my masked vector is about to leave: from here a value may leak, so the round is on the history as pending (the joins
+    // were validated one by one before this point)
     rec.history = rec.history.filter((e) => t - e.t < RETENTION_MS);
-    rec.history.push({ q: r.q.id, set: r.members, t });
+    rec.history.push({ q: r.q.id, fp: questionFingerprint(r.q), set: r.members, t, st: "pending", round: r.id });
     await save();
     let x = 0, n = 0;
     try {
@@ -521,10 +610,13 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
     const v = await maskVector({ circle: rec.id, epoch: r.epoch, round: r.id, me: me().key, esk: r.esk, peers, x, n });
     r.status = "contributed";
     const msg = await signed({ type: "contrib", circle: rec.id, epoch: r.epoch, round: r.id, v });
-    if (r.combiner === me().key) await dispatch(msg); else await sendTo(rec, r.combiner, msg);
+    // privacy meter: a contribution is derived from the member's files (one per round, however many members receive it)
+    try { globalThis.pocagiMeter?.mark?.("files", enc.encode(canon(msg)).length); } catch { /* the meter must not break the protocol */ }
+    await fanOut(rec, msg); // to every member and to myself
   }
 
   async function finish(rec, r) {
+    if (r.finished) return;
     const vectors = r.members.map((k) => r.contribs[k]);
     const tot = addVectors(vectors);
     const n = tot?.count;
@@ -535,10 +627,17 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
     if (tot.sum < Math.min(0, lo * n) - 1e-6 || tot.sum > Math.max(0, hi * n) + 1e-6) return abort(rec, r, "bad_contribution", true);
     const raw = stat === "mean" ? tot.sum / n : tot.sum;
     const value = roundTo(raw, r.q.step);
-    const hash = await sha256Hex(canon(r.members.map((k) => r.contribs[k])));
+    const hash = await sha256Hex(canon(vectors));
     if (r.finished) return;
     r.finished = true;
-    await fanOut(rec, await signed({ type: "result", circle: rec.id, epoch: r.epoch, round: r.id, value, answered: n, participants: r.members.length, hash }));
+    r.status = "done";
+    r.result = { value, answered: n, participants: r.members.length, hash };
+    settle(r, "ok");
+    rec.results.unshift({ q: r.q.id, round: r.id, label: r.q.label, stat: r.q.stat, value, answered: n, participants: r.members.length, epoch: r.epoch, t: now() });
+    rec.results.length = Math.min(rec.results.length, 30);
+    await save();
+    if (Object.values(r.peerHashes).some((h) => h !== hash)) flagDisputed(rec, r, "peer");
+    await fanOut(rec, await signed({ type: "result", circle: rec.id, epoch: r.epoch, round: r.id, hash }), { self: false });
   }
 
   // ---- public API
@@ -551,7 +650,7 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
         try {
           await load();
           if (typeof env === "string") env = JSON.parse(env);
-          const msg = await openEnvelope(env, me().dh, me().dhPub);
+          const msg = await openEnvelope(env, me().dh, me().dhPub, { circles: Object.keys(S.circles), t: now() });
           if (!msg || typeof msg !== "object" || typeof msg.type !== "string" || typeof msg.circle !== "string") return false;
           if (!(await verifyMessage(msg))) { log("bad_signature", msg.type); return false; }
           const rec = S.circles[msg.circle];
@@ -576,10 +675,12 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
         if (!name || name.length > 60) throw new Error("Give the circle a name (up to 60 characters).");
         if (!label || label.length > 40) throw new Error("Give your organisation a name (up to 40 characters).");
         if (!Array.isArray(questions) || !questions.length || questions.length > MAX_QUESTIONS) throw new Error("Pick between 1 and 20 questions.");
-        const qs = [], ids = new Set();
+        const qs = [], ids = new Set(), fps = new Set();
         for (const q of questions) {
           const v = validateQuestion(q);
           if (!v.ok || ids.has(v.q.id)) throw new Error(GENERIC_NO);
+          if (fps.has(questionFingerprint(v.q))) throw new Error("Two questions measure the same column. Keep one.");
+          fps.add(questionFingerprint(v.q));
           ids.add(v.q.id);
           qs.push(v.q);
         }
@@ -685,7 +786,7 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
         const h = historyRefusal(rec.history, q, keys, t);
         if (h) return no(h);
         const round = toHex(rng(16));
-        await fanOut(rec, await signed({ type: "open", circle: rec.id, epoch: rec.list.epoch, round, q: q.id, lh: await listHash(rec.list), ttl: ttlMs }));
+        await fanOut(rec, await signed({ type: "open", circle: rec.id, epoch: rec.list.epoch, round, q: q.id, lh: await listHash(rec.list), ttl: ttlMs, exp: t + ttlMs }));
         return { ok: true, round };
       });
     },
@@ -696,7 +797,7 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
         await load();
         const t = now();
         for (const r of rounds.values()) {
-          if ((r.status === "joining" || r.status === "contributed") && t > r.deadline) { r.status = "aborted"; r.reason = "timeout"; }
+          if ((r.status === "joining" || r.status === "contributed") && t > r.deadline) { r.status = "aborted"; r.reason = "timeout"; settle(r, "aborted"); }
         }
         for (const rec of Object.values(S.circles)) if (rec.status === "invited" && t - (rec.askedAt || 0) > 4000 && (rec.asked || 0) < 30) await requestMembership(rec);
         changed();
@@ -712,7 +813,7 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
         return {
           id: rec.id, name: rec.name, role: rec.role, status: rec.status, label: rec.label, epoch: rec.list?.epoch ?? 0,
           members: (rec.list?.members || []).map((m) => ({ key: m.key, label: m.label, me: m.key === me().key })),
-          questions: rec.list?.questions || [], pending: rec.pending.map((p) => ({ key: p.key, label: p.label })),
+          questions: rec.list?.questions || [], pending: rec.pending.map((p) => ({ key: p.key, label: p.label, fp: p.key.slice(0, 8) })),
           results: rec.results.slice(0, 10),
           round: round ? { id: round.id, q: round.q.id, status: round.status, reason: round.reason, joined: Object.keys(round.joins).length, of: round.members.length, secondsLeft: Math.max(0, Math.round((round.deadline - t) / 1000)), result: round.result } : null,
           warning: WARNING,
@@ -731,7 +832,7 @@ export function createCircles({ store, send, localValue, now = Date.now, onChang
   async function requestMembership(rec) {
     rec.asked = (rec.asked || 0) + 1;
     rec.askedAt = now();
-    await send(rec.owner.key, await seal(await signed({ type: "req", circle: rec.id, dh: me().dhPub, label: rec.label }), rec.owner.dh));
+    await send(rec.owner.key, await seal(await signed({ type: "req", circle: rec.id, dh: me().dhPub, label: rec.label }), rec.owner.dh, now()));
   }
 
   return api;
