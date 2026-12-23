@@ -206,7 +206,7 @@ test("R4-03 trust-record accepts and persists signed records and refuses unsigne
   assert.deepEqual([S.maxRotSeq, S.added.map((k) => k.keyId), S.revoked.builds], [3, [K.release_B.keyId], [NEW1]]);
 });
 
-test("R4-12 a build whose key was retired outright is no longer served", TODO, async () => {
+test("R4-12 a build whose key was retired outright is no longer served", async () => {
   const e = await env();
   const rel = await makeRelease(NEW1);
   await commit(e, rel);
@@ -214,6 +214,15 @@ test("R4-12 a build whose key was retired outright is no longer served", TODO, a
   const r = await rec("keyrot", { schema: "pocagi.keyrot/v1", seq: 1, add: [pin(K.release_B)], retire: [K.release_A.keyId] });
   assert.equal((await e.send({ t: "trust-record", record: r })).ok, true);
   assert.equal(e.staging.routeCtx().activeBuild, null);
+});
+
+test("R4-12 a key retired with validUntilBuild keeps serving the builds up to it", async () => {
+  const e = await env();
+  await commit(e, await makeRelease(NEW1));
+  assert.equal((await e.send({ t: "switch-build", build: NEW1 })).ok, true);
+  const r = await rec("keyrot", { schema: "pocagi.keyrot/v1", seq: 1, add: [], retire: [{ keyId: K.release_A.keyId, validUntilBuild: NEW1 }] });
+  assert.equal((await e.send({ t: "trust-record", record: r })).ok, true);
+  assert.equal(e.staging.routeCtx().activeBuild, NEW1);
 });
 
 test("R4-13 the worker refuses a second signed manifest for an already committed build (equivocation)", TODO, async () => {

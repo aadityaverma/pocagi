@@ -143,8 +143,12 @@ export function createStaging(deps) {
     for (const b of await mfKeys("commit/")) { if (STAMP.test(b)) { const c = await loadCommitted(b); if (c) out.push(c); } }
     return out.sort((a, b) => (gt(a.manifest.build, b.manifest.build) ? -1 : 1));
   }
-  const refused = (m) => S.revoked.builds.includes(m.build)
-    || S.revoked.keys.some((k) => k.keyId === m.keyId && (!k.validUntilBuild || gt(m.build, k.validUntilBuild)));
+  /** Is the key that signed `build` no longer good for it: revoked or retired (6.4: with no validUntilBuild, for all). */
+  const keyRefused = (keyId, build) => {
+    const k = activeKeys(S).find((x) => x.keyId === keyId && x.role === "release");
+    return !k || (!!k.validUntilBuild && gt(build, k.validUntilBuild));
+  };
+  const refused = (m) => S.revoked.builds.includes(m.build) || keyRefused(m.keyId, m.build);
 
   // The worker of the previous build shares the trust store and may write its own `own` over ours, so the hash of
   // each build's manifest is also kept under its own name.
@@ -262,11 +266,11 @@ export function createStaging(deps) {
   }
 
   // ---- revoke sweep (7.2) ---------------------------------------------------------------------------------------
-  async function sweepRevoked(rec) {
+  async function sweepRevoked() {
     const evicted = [];
     let fallback = null;
     const all = await committedBuilds();
-    // committedBuilds() verified them against the current revoked list only for keys; builds named by a record are refused here
+    // committedBuilds() checks signatures only; revoked and retired keys and revoked builds are refused here
     for (const c of all) {
       if (!refused(c.manifest)) continue;
       if (c.manifest.build === X.activeBuild) continue;
@@ -276,7 +280,7 @@ export function createStaging(deps) {
     const act = X.activeBuild;
     const activeRefused = !!act && (() => { const c = all.find((x) => x.manifest.build === act); return !c || refused(c.manifest); })();
     const installedRefused = !!S.installedBuild && (S.revoked.builds.includes(S.installedBuild)
-      || (!!S.installedKeyId && S.revoked.keys.some((k) => k.keyId === S.installedKeyId && (!k.validUntilBuild || gt(S.installedBuild, k.validUntilBuild)))));
+      || (!!S.installedKeyId && keyRefused(S.installedKeyId, S.installedBuild)));
     if (activeRefused) { X.activeBuild = null; await dropCommitted(act); evicted.push(act); }
     if (activeRefused || (installedRefused && !X.activeBuild)) {
       // 7.2 step 3, the one way installedBuild goes down: newest committed, non-revoked build at or above the floor
@@ -477,12 +481,8 @@ export function createStaging(deps) {
     S = { ...r.state, revoked: r.state.revoked };
     await persist();
     manifestMem.clear();
-    if (r.effects.kind === "revoke") {
-      await sweepRevoked(msg.record);
-      notify({ t: "revoked", builds: msg.record.builds, keys: msg.record.keys });
-    } else {
-      await refreshRoute();
-    }
+    await sweepRevoked(); // a rotation record can retire the key of a committed build too
+    if (r.effects.kind === "revoke") notify({ t: "revoked", builds: msg.record.builds, keys: msg.record.keys });
     return ok({ effects: r.effects.kind });
   }
 
