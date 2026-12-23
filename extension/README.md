@@ -1,0 +1,93 @@
+# pocagi verify (browser extension, lane R5-ext)
+
+An MV3 extension for Chrome, Edge and Firefox that keeps pocagi's release keys **outside** pocagi.com.
+
+1. **Pins** are built into the package from `release/keys.json` (`build.mjs`, same step as `release_manifest.mjs pins`).
+2. **Checks** hourly: signed revoke/rotation records, `release/latest.json`, the signed manifest (verifier:
+   `src/release/manifest.js`), then `sw.js` and `sw.js?v=<build>` against the manifest's `sw.sha256`.
+3. **Warns** with a badge (`!` red: mismatch or refused; `?` amber: cannot verify) and in the popup. It never blocks or
+   redirects the site. A warning stays until a check passes.
+4. **Offline copy** (opt-in, Chrome and Edge only): the verified shell, stored with `src/release/store.js`, booted from
+   `boot.html`.
+
+```
+node extension/build.mjs                 # needs release/keys.json with real public keys; refuses fixture keys
+                                         # -> extension/dist/{chrome,edge,firefox}/ and pocagi-verify-<browser>.zip
+```
+
+Nothing uploads to a store. The Edge zip is the Chrome package.
+
+## Needed from the release pipeline: `sw.sha256`
+
+`release_manifest.mjs build` does not write it yet (C6 section 8.2, open question 7). The manifest needs
+`"sw": { "sha256": "<hash of the final, pinned sw.js>" }` **before** signing; the signature covers unknown fields and
+existing verifiers ignore them. Until then every check reports `unverified [no-sw-entry]` with an amber badge.
+
+## Permissions
+
+| Manifest entry | Why |
+|---|---|
+| `storage` | Accepted build (no-rollback floor), revoke/rotation records, last result, the offline opt-in |
+| `alarms` | Hourly check, and one re-check 5 minutes after a mismatch |
+| host `https://pocagi.com/*` | Fetch `sw.js` and `release/*` without depending on the origin's CORS headers |
+
+Not requested: `<all_urls>`, `tabs`, `webRequest`, `webNavigation`, `declarativeNetRequest`, `cookies`, `scripting`,
+content scripts, `unlimitedStorage`, `notifications`, `nativeMessaging`, `offscreen` (seeding is R5-seed).
+`tabs.create` (opening `boot.html`) needs no permission. Firefox users can withhold the host permission; the popup
+then says so and offers to request it.
+
+Other manifest entries that are not permissions: the CSP adds `'wasm-unsafe-eval'` (the app is wasm) and keeps
+`script-src 'self'`; the two `cross_origin_*` keys (Chrome, Edge) isolate extension pages so `SharedArrayBuffer` can
+work. Nothing is web-accessible, so no website can open the boot page or probe for its files.
+
+## What the check does not prove
+
+- The origin can tell the extension's fetch from the browser's service worker update (no `Service-Worker` header) and
+  serve each different bytes. The check catches careless or lazy tampering; it is not a proof.
+- It does not see what a tab actually registered. A hostile origin can register another worker URL, or none, and serve
+  hostile HTML. Only `sw.js` is checked, not the live pages.
+- A browser's installed worker can differ from what the origin serves now.
+- The kill switch (`sw_kill.js` copied over `sw.js`) shows as a mismatch.
+- If a deploy has updated `latest.json` but not yet `sw.js`, one check can report a mismatch; the 5-minute re-check
+  clears it. The opposite order is handled (the next build's signed manifest is checked).
+- A hostile extension update through a stolen store account bypasses everything here.
+
+## The offline boot
+
+Works by design (**not yet run in a browser**, see `TESTING.md`): the background service worker answers
+`chrome-extension://<id>/app/*` from stored chunks. On every request the manifest signature, revocations and floor,
+each chunk hash and the file hash are checked again. Inline scripts in `index.html` are served as files
+(`app/__inline/N.js`), derived from the verified bytes, because MV3 forbids inline scripts.
+
+Size: the cap is 128 MiB per copy (the shell is about 70 MB). A build over it is not downloaded and the previous copy
+stays. During an update old and new are both stored for a moment (up to twice the cap). The browser may evict the copy
+under disk pressure, since `unlimitedStorage` is not requested.
+
+Cannot work from an extension origin:
+
+- **Your pocagi.com data is not there.** localStorage, IndexedDB, OPFS and caches belong to `chrome-extension://<id>`:
+  no conversations, documents or downloaded models from the website. Models must be downloaded again.
+- **No service worker for the app.** `pwa.js` is served empty. The app's own staging and update messages reach the
+  extension's worker, which ignores them; its fetches of `release/*` get 404. Updates come from the extension.
+- **No `blob:` or `data:` scripts or workers, no inline handlers, no `eval`** (extension CSP cannot be relaxed).
+  tesseract.js starts its worker from a blob URL and uses absolute `/ocr/` paths, so **OCR will not work**. Any other
+  library that does the same will fail.
+- **COOP/COEP** come from the manifest keys and the served headers; whether the page is `crossOriginIsolated`, and
+  whether WebGPU works there, is untested (the boot page prints the isolation state).
+- **Models and peers** still need the network. "pocagi.com is down" works; "no network" works only for what needs no
+  download.
+- **No automatic fallback.** Opening pocagi.com while it is down shows the browser's error; open the copy from the
+  popup. Redirecting would need `webNavigation`.
+- **Firefox: not available.** Its background is an event page with no `fetch` handler, and extension pages cannot run
+  code from storage. Firefox gets the pin and the check only.
+- **Safari**: not built (needs an Xcode wrapper).
+
+The running app is in the extension's origin, so it can use the extension's APIs (storage, alarms, pocagi.com fetch).
+The pins are package files and cannot be changed from there, but a build signed with a stolen release key could hide
+warnings.
+
+## Store policy risk
+
+Running code from extension storage is very likely to be judged **remotely hosted code** by the Chrome Web Store and
+Edge Add-ons, even though it is signature-checked (C6 section 8.4). The alternative C6 recommends is to bundle the
+shell in the package at each release. Decide before any submission. Sideloaded ("load unpacked") use is unaffected.

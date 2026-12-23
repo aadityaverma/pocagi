@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "pocagi verify",
+  "version": "0.1.0",
+  "description": "Pins pocagi's release key, checks the service worker pocagi.com serves, and can keep a verified offline copy.",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["https://pocagi.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "pocagi verify" },
+  "icons": { "192": "icons/icon-192.png", "512": "icons/icon-512.png" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'"
+  },
+  "cross_origin_embedder_policy": { "value": "require-corp" },
+  "cross_origin_opener_policy": { "value": "same-origin" }
+}

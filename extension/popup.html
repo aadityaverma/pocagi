@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>pocagi verify</title>
+<style>
+  body { font: 13px system-ui, sans-serif; width: 320px; margin: 10px; }
+  #warning { background: #b91c1c; color: #fff; padding: 8px; border-radius: 6px; }
+  dt { color: #666; margin-top: 6px; } dd { margin: 0; overflow-wrap: anywhere; }
+  button { margin: 8px 6px 0 0; }
+</style>
+<div id="warning" role="alert" hidden></div>
+<dl>
+  <dt>Status</dt><dd id="state">...</dd>
+  <dt>Pinned keys</dt><dd id="pins"></dd>
+  <dt>Verified build</dt><dd id="build"></dd>
+  <dt>Last check</dt><dd id="checked"></dd>
+  <dt>Offline copy</dt><dd id="offline"></dd>
+</dl>
+<label id="optin"><input type="checkbox" id="keep"> Keep a verified offline copy</label><br>
+<button id="check">Check now</button>
+<button id="boot">Open offline copy</button>
+<button id="grant" hidden>Allow access to pocagi.com</button>
+<script src="popup.js"></script>
