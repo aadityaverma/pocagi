@@ -32,7 +32,7 @@ async function bootSw(own) {
   };
   await dispatch("install");
   await dispatch("activate");
-  return { env, dispatch };
+  return { env, dispatch, caches };
 }
 const net = (body, { status = 200, type = "basic", headers } = {}) => {
   const r = new Response(body, { status, headers });
@@ -257,4 +257,24 @@ test("R4-14 a superseded build's index.html stops passing the navigation check",
   await commit(e, await makeRelease(NEW2));
   assert.equal((await e.send({ t: "switch-build", build: NEW2 })).ok, true);
   assert.equal((await e.staging.verifyNavigation(html, text)).ok, false);
+});
+
+test("R4-22 a cache entry written by someone else is not served: scripts and the offline shell are re-hashed", async () => {
+  const own = await makeRelease(OWN);
+  const sw = await bootSw(own);
+  const cache = await sw.caches.open(`pocagi-shell-${OWN}`);
+  const js = `${SCOPE}app.js?v=${OWN}`, shell = `${SCOPE}index.html`;
+  await cache.put({ url: js, method: "GET" }, new Response("evil()"));
+  await cache.put(shell, new Response(EVIL));
+  sw.env.net = async () => net(own.files.get("app.js"));
+  const script = () => sw.dispatch("fetch", { request: { url: js, method: "GET", mode: "no-cors" } });
+  assert.equal(await (await script()).text(), new TextDecoder().decode(own.files.get("app.js")));
+  sw.env.net = async () => { throw new TypeError("offline"); };
+  await assert.rejects(sw.dispatch("fetch", { request: nav }), /offline/);
+  sw.env.net = async () => net(EVIL, { status: 500 });
+  assert.equal((await sw.dispatch("fetch", { request: nav })).status, 502);
+  // a genuine entry is served offline
+  await cache.put(shell, new Response(own.files.get("index.html")));
+  sw.env.net = async () => { throw new TypeError("offline"); };
+  assert.equal(await (await sw.dispatch("fetch", { request: nav })).text(), new TextDecoder().decode(own.files.get("index.html")));
 });

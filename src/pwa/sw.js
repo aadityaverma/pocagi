@@ -141,9 +141,20 @@ async function assetVerdict(req, res) {
   return { cache: v.listed === true && !v.newer };
 }
 
+// Cache Storage is writable by any same-origin script (on a path gateway: by every site on it), so a verifying worker
+// re-hashes a cached body against its own manifest before each use. An entry that fails is skipped, not served; the
+// next verified network response overwrites it.
+async function cachedHit(cache, key) {
+  const hit = await cache.match(key);
+  if (!hit || !(await verifying())) return hit;
+  const rel = staging.relOf(typeof key === "string" ? key : key.url);
+  const v = await staging.verifyAsset(rel, new Uint8Array(await hit.clone().arrayBuffer()));
+  return v.ok && v.listed && !v.newer ? hit : undefined;
+}
+
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
+  const hit = await cachedHit(cache, req);
   if (hit) return hit;
   const res = await fetch(req);
   const v = await assetVerdict(req, res);
@@ -170,14 +181,14 @@ async function networkFirst(req) {
         }
         if (reason) {
           broadcast({ t: "verify-failed", path: "index.html", reason }).catch(() => {});
-          return (await cache.match(key)) || verifyFailedResponse();
+          return (await cachedHit(cache, key)) || verifyFailedResponse();
         }
       }
       // Only this build's own index.html may replace the offline shell (see canCacheIndex).
       if (await shellCacheable(res)) cache.put(key, res.clone());
     } else {
       const v = await assetVerdict(req, res);
-      if (v.fail) return (await cache.match(key)) || verifyFailedResponse();
+      if (v.fail) return (await cachedHit(cache, key)) || verifyFailedResponse();
       if (v.cache) cache.put(key, res.clone());
     }
     return res;
@@ -188,7 +199,7 @@ async function networkFirst(req) {
     try {
       return await net;
     } catch (err) {
-      const hit = await cache.match(key);
+      const hit = await cachedHit(cache, key);
       if (hit) return hit;
       throw err;
     }
@@ -206,7 +217,7 @@ async function networkFirst(req) {
   } finally {
     clearTimeout(timer);
   }
-  const hit = await cache.match(key);
+  const hit = await cachedHit(cache, key);
   if (hit) return hit;
   return net; // nothing cached and the network is slow: wait for it
 }
