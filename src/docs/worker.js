@@ -601,6 +601,23 @@ export function createDocsWorker(deps = {}) {
     },
 
     /**
+     * A circle question's number from this member's own workbook (circle_local.js). Input {column, stat, filter?};
+     * returns {answered, value?}. The same gate as peers' questions applies; a refusal is {answered:false}.
+     */
+    async circleValue(input) {
+      await init();
+      const { circleValue } = await import("./circle_local.js");
+      const qm = await getQuery();
+      const t = Date.now();
+      const shared = [...files.values()]
+        .filter((e) => e.parsed && e.status.flags.shareAnswers && e.status.stage !== "error")
+        .map((e) => ({ id: e.status.id, name: e.status.name, parsed: e.parsed, flags: { ...e.status.flags } }));
+      const r = await circleValue(input, { files: shared, qm, graphOf: (id) => graphs.get(id), hist: await peer.shareHist(), t });
+      if (r.commit) await peer.shareCommit([r.commit], t);
+      return { answered: r.answered, ...(r.answered ? { value: r.value } : {}) };
+    },
+
+    /**
      * Build a redacted share preview (share/redact.js, spec A2 section 2) from queries the user's chat ran.
      * Input {question, queries: Query[], options?: {allowRows, allowWhatIf, shareName}, app?}. Returns
      * {ok, errors, envelope (unsigned), preview, removed, token}; `token` stands for the overlap-history commits
@@ -773,7 +790,7 @@ export function createDocsWorker(deps = {}) {
 
 // ---- message handling -----------------------------------------------------------------------------
 
-const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "peerLog", "audit", "shareBuild", "shareCommit", "appSuggest", "appBuild"]);
+const METHODS = new Set(["ready", "add", "list", "remove", "setFlags", "preview", "cards", "search", "resolve", "run", "answerPeer", "circleValue", "peerLog", "audit", "shareBuild", "shareCommit", "appSuggest", "appBuild"]);
 
 /** Handle one {id, method, args} message; `post` receives the reply. */
 export async function handle(core, msg, post) {
