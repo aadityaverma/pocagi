@@ -9,6 +9,7 @@ import { parseAndValidate } from "./deterministic.js";
 import { route, hintLine } from "./route.js";
 import { trimToBudget } from "./context.js";
 import { runCalcFallback, factLine, calcNodeMd } from "./calc_fallback.js";
+import { sourcesBlock, sourceList } from "./search/index.js";
 
 /**
  * `constraint`: "schema" (json_object + schema), "ebnf" (grammar), "none".
@@ -96,7 +97,30 @@ export function prepareUiRequest(engine, turns, opts = {}) {
 }
 
 export async function runUiTurn(engine, turns, opts = {}, onToken) {
-  const { constraint, request, routed } = prepareUiRequest(engine, turns, opts);
+  const { constraint, request, routed, context } = prepareUiRequest(engine, turns, opts);
+  // Web search (B3), OFF unless opts.search.enabled. Runs before generation on what the user
+  // typed; the "Sources" block is appended to the last user message of this request only and
+  // sized to what is left of the context budget. A failed search never fails the turn: the
+  // reply is generated without it and the typed errors come back in `sources.errors`.
+  let sources;
+  if (opts.search?.enabled && typeof opts.search.run === "function") {
+    const lastTyped = typedText([...turns].reverse().find((m) => m.role === "user")?.content ?? "");
+    let outcome;
+    try {
+      outcome = await opts.search.run(lastTyped);
+    } catch (e) {
+      outcome = { query: "", results: [], errors: [{ code: "permanent", message: "Search failed before it could start." }], sources: [] };
+    }
+    const left = context ? Math.max(0, context.budget - context.used) : Infinity;
+    const block = sourcesBlock(outcome, { maxTokens: Math.min(opts.search.maxTokens ?? 600, left) });
+    if (block.text) {
+      const msgs = request.messages.slice();
+      const i = msgs.map((m) => m.role).lastIndexOf("user");
+      if (i >= 0) msgs[i] = { ...msgs[i], content: `${msgs[i].content}\n\n${block.text}` };
+      request.messages = msgs;
+    }
+    sources = { query: outcome.query, items: sourceList(block.items), errors: outcome.errors ?? [], masked: outcome.masked ?? {} };
+  }
   // Calculator fallback (A7), OFF unless opts.calcFallback. Runs on what the user typed,
   // adds the formula + result as a fact to the last user message of this request only.
   let calc = null;
@@ -115,6 +139,7 @@ export async function runUiTurn(engine, turns, opts = {}, onToken) {
   // Deterministic: the reply always shows the formula when the fallback fired.
   if (calc) nodes.splice(Math.min(1, nodes.length), 0, { type: "text", md: calcNodeMd(calc) });
   return {
+    ...(sources ? { sources } : {}),
     calc,
     raw: res.text,
     nodes,

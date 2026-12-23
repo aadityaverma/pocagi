@@ -9,9 +9,42 @@
 //    error message (everything surfaced goes through scrub()), never persisted here.
 //
 // Settings (cfg): baseUrl, modelId, apiKey, provider ("auto"|"llamacpp"|"ollama"|"openai"),
-// contextWindow, allowCloud, autoModel (use the first model the server lists when modelId is empty or unknown).
+// contextWindow, allowCloud, autoModel (use the first model the server lists when modelId is empty or unknown),
+// preset ("openrouter-free"|"nvidia-free"), maskPII (default true:
+// personal data is masked in prompts sent to a non-local host), maskMode ("redact"|"pseudonym").
+// An empty or whitespace-only string anywhere in cfg counts as unset.
+
+import { maskMessages } from "../search/mask.js";
 
 const DEFAULT_CTX = 8192;
+
+/** An empty or whitespace-only string is "not set" (settings forms and env files send them). */
+export const unsetIfEmpty = (v) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+export const dropEmpty = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => unsetIfEmpty(v) !== undefined && v !== null));
+
+/**
+ * Free-tier presets. They stay behind the cloud opt-in (allowCloud) like any cloud host.
+ * freeOnly: only model slugs ending in ":free" are accepted; a billed slug is refused
+ * before anything is sent.
+ */
+export const PRESETS = {
+  "openrouter-free": { label: "OpenRouter (free models)", baseUrl: "https://openrouter.ai/api/v1", freeOnly: true },
+  "nvidia-free": { label: "NVIDIA API (free tier)", baseUrl: "https://integrate.api.nvidia.com" },
+};
+
+/** Merge a preset's defaults under the user's own (non-empty) settings. */
+export function applyPreset(config) {
+  const c = dropEmpty(config);
+  if (!c.preset) return c;
+  const p = PRESETS[c.preset];
+  if (!p) throw new Error(`Unknown provider preset "${c.preset}". Choose one of: ${Object.keys(PRESETS).join(", ")}.`);
+  const { label, ...rest } = p;
+  return { ...rest, ...c, ...(p.freeOnly ? { freeOnly: true } : {}) };
+}
+
+export const isFreeSlug = (id) => /:free$/.test(String(id ?? ""));
+
+const FALLBACK_ON = new Set(["rate_limited", "transient"]);
 
 /** Classify an endpoint for the UI label. Local/private still counts as off-device. */
 export function describeEndpoint(baseUrl) {
@@ -97,12 +130,15 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
     ctx: DEFAULT_CTX,
 
     async load(config, onProgress) {
-      cfg = { ...config };
+      cfg = applyPreset(config);
       apiKey = String(cfg.apiKey ?? "").trim();
       delete cfg.apiKey; // the key lives only in this closure
       base = normalizeBaseUrl(cfg.baseUrl);
       // A preset may leave the name to the server (cfg.autoModel): the first listed model is used.
       if (!cfg.modelId && cfg.autoModel !== true) throw new Error("Enter the model name the server should use (for example gpt-4o-mini or the name `ollama list` shows).");
+      if (cfg.freeOnly && cfg.modelId && !isFreeSlug(cfg.modelId)) {
+        throw withCode(new Error(`"${cfg.modelId}" is not a free model, and this preset only allows free ones (names ending in ":free"). Pick a ":free" model or turn the preset off.`), "permanent");
+      }
       endpoint = describeEndpoint(base);
       if (endpoint.kind === "cloud" && cfg.allowCloud !== true) {
         throw new Error(
@@ -137,6 +173,10 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
       } else if (!cfg.modelId) {
         throw new Error("The server has no model list, so there is no name to use. Enter the model name in the settings.");
       } // 404/405: server has no model list; the first chat will tell.
+      // An auto-picked name must still respect a free-only preset.
+      if (cfg.freeOnly && !isFreeSlug(cfg.modelId)) {
+        throw withCode(new Error(`"${cfg.modelId}" is not a free model, and this preset only allows free ones (names ending in ":free"). Pick a ":free" model or turn the preset off.`), "permanent");
+      }
       onProgress?.({ text: "Connected", progress: 1 });
       return `${cfg.modelId} @ ${new URL(base).host}`;
     },
@@ -146,6 +186,14 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
       const startedAt = now();
       controller = new AbortController();
       const body = buildBody(req);
+      // Personal data (card, Aadhaar, PAN, email, phone) is masked before a prompt goes to a
+      // non-local host. On by default; cfg.maskPII === false turns it off.
+      eng.lastMasked = {};
+      if (endpoint.kind === "cloud" && cfg.maskPII !== false) {
+        const m = maskMessages(body.messages, { mode: cfg.maskMode ?? "redact", salt: cfg.maskSalt ?? "" });
+        body.messages = m.messages;
+        eng.lastMasked = m.found;
+      }
       let res;
       try {
         res = await send("POST", "/chat/completions", body, controller.signal);
@@ -216,9 +264,9 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
   function netError(e) {
     const host = new URL(base).host;
     if (endpoint.kind === "local" || endpoint.kind === "private") {
-      return new Error(`Could not reach ${host}.${LNA_NOTE}`);
+      return withCode(new Error(`Could not reach ${host}.${LNA_NOTE}`), "transient");
     }
-    return new Error(`Could not reach ${host}. Check the address and your connection; if it is correct, the server may not allow requests from this site (CORS).`);
+    return withCode(new Error(`Could not reach ${host}. Check the address and your connection; if it is correct, the server may not allow requests from this site (CORS).`), "transient");
   }
 
   async function send(method, path, body, signal) {
@@ -266,7 +314,10 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
     } else {
       msg = `${host} refused the request (HTTP ${s}).`;
     }
-    return new Error(detail && !msg.includes(detail) ? `${msg} Server said: ${detail}` : msg);
+    const code = s === 401 || s === 403 ? "auth_failed" : s === 429 ? "rate_limited" : s === 408 || s >= 500 ? "transient" : "permanent";
+    const err = withCode(new Error(detail && !msg.includes(detail) ? `${msg} Server said: ${detail}` : msg), code);
+    if (code === "rate_limited") err.retryAfterMs = retryAfterMs(res.headers?.get?.("retry-after"));
+    return err;
   }
 
   async function readModelIds(res) {
@@ -359,6 +410,77 @@ export function toGbnf(grammar) {
   return String(grammar).replace(/"(?:\\.|[^"\\])*"|\[(?:\\.|[^\]\\])*\]|[A-Za-z_][A-Za-z0-9_-]*/g, (m) =>
     m[0] === '"' || m[0] === "[" ? m : m.replace(/_/g, "-"),
   );
+}
+
+function withCode(err, code) {
+  err.code = code;
+  return err;
+}
+
+function retryAfterMs(v) {
+  if (v == null || v === "") return undefined;
+  const n = Number(v);
+  if (Number.isFinite(n)) return Math.max(0, Math.round(n * 1000));
+  const t = Date.parse(v);
+  return Number.isNaN(t) ? undefined : Math.max(0, t - Date.now());
+}
+
+/**
+ * Ordered fallback chain: providers = [cfg, cfg, ...] (each may use a preset). The first that
+ * loads is used; when a request fails with rate_limited or transient BEFORE any text streamed,
+ * the next provider takes over. auth_failed and permanent errors stop the chain (a wrong key
+ * should be fixed, not skipped). `allowCloud` on the chain applies to every provider.
+ */
+export function createFallbackChain({ providers, makeEngine = (o) => createOpenAICompatEngine(o), onFallback, ...engineOpts } = {}) {
+  const list = (providers ?? []).map((p) => dropEmpty(p));
+  if (!list.length) throw new Error("The fallback chain needs at least one provider.");
+  let cur = null;
+  let at = -1;
+  let loadArgs = null;
+  const chain = {
+    name: "openai",
+    get capabilities() { return cur?.capabilities ?? { constrained: false }; },
+    get ctx() { return cur?.ctx ?? DEFAULT_CTX; },
+    get provider() { return cur?.provider; },
+    get lastMasked() { return cur?.lastMasked ?? {}; },
+    get index() { return at; },
+    async load(shared = {}, onProgress) {
+      // Only non-secret, non-address settings are shared: a key must never reach another provider's host.
+      const { allowCloud, maskPII, maskMode, maskSalt, contextWindow } = dropEmpty(shared);
+      loadArgs = { shared: dropEmpty({ allowCloud, maskPII, maskMode, maskSalt, contextWindow }), onProgress };
+      return loadFrom(0);
+    },
+    async chat(req, onToken) {
+      for (;;) {
+        let streamed = false;
+        try {
+          return await cur.chat(req, (t) => { streamed = true; onToken?.(t); });
+        } catch (e) {
+          if (streamed || !FALLBACK_ON.has(e?.code) || at + 1 >= list.length) throw e;
+          onFallback?.({ from: at, code: e.code });
+          await loadFrom(at + 1);
+        }
+      }
+    },
+    interrupt() { cur?.interrupt?.(); },
+    async unload() { await cur?.unload?.(); cur = null; },
+  };
+  async function loadFrom(start) {
+    let last;
+    for (let i = start; i < list.length; i++) {
+      await cur?.unload?.();
+      cur = makeEngine(engineOpts);
+      at = i;
+      try {
+        return await cur.load({ ...loadArgs.shared, ...list[i] }, loadArgs.onProgress);
+      } catch (e) {
+        last = e;
+        if (!FALLBACK_ON.has(e?.code)) throw e;
+      }
+    }
+    throw last;
+  }
+  return chain;
 }
 
 function safeParse(s) {
