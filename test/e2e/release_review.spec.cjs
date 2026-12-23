@@ -315,7 +315,8 @@ test("R4-22: a tampered Cache Storage entry for a listed path is re-verified, ne
   origin.override(t.host, "/", null);
   origin.setDown(t.host, true);
   await expect(t.page.reload()).rejects.toThrow();
-  expect(await t.page.locator("#evil").count()).toBe(0);
+  // The failed reload leaves Chrome navigating to its own error page; count once that settles.
+  await expect.poll(async () => { try { return await t.page.locator("#evil").count(); } catch { return -1; } }).toBe(0);
 });
 
 // ---- 6. isolation on a staged build (review "browser or live" item 5) ----------------------------------------------
