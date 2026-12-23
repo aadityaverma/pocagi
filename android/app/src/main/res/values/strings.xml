@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">pocagi companion</string>
+    <string name="approvals">Pairing and approvals</string>
+    <string name="shell">Sandbox shell</string>
+</resources>
