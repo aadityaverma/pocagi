@@ -99,6 +99,7 @@ pub struct Conn {
     local: SocketAddr,
     bundle: ChannelId,
     data: Option<ChannelId>,
+    data_open: bool,
     bundle_open: bool,
     out: Rc<RefCell<Outbox>>,
     stun: Option<Stun>,
@@ -153,7 +154,7 @@ impl Conn {
 
     fn with(rtc: Rtc, socket: UdpSocket, local: SocketAddr, bundle: ChannelId, data: Option<ChannelId>, stun: Option<Stun>) -> Conn {
         let out = Rc::default();
-        Conn { rtc, socket, local, bundle, data, bundle_open: false, out, stun, dead: false, close_sent: false }
+        Conn { rtc, socket, local, bundle, data, data_open: false, bundle_open: false, out, stun, dead: false, close_sent: false }
     }
 
     pub fn channel(&self) -> Bundle {
@@ -229,10 +230,11 @@ impl Conn {
                 if id == self.bundle {
                     self.bundle_open = true;
                     self.out.borrow_mut().open = true;
-                } else if label == "data" {
+                } else if label == "data" || Some(id) == self.data {
                     self.data = Some(id);
+                    self.data_open = true;
                 }
-                if self.bundle_open && self.data.is_some() {
+                if self.bundle_open && self.data_open {
                     events.push(ConnEvent::Open);
                 }
             }
