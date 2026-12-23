@@ -10,6 +10,9 @@
 //   1. the uncommitted half-stage (a new stage replaces it),
 //   2. chunks no kept build and no pending stage references,
 //   3. committed builds beyond the keep count (oldest first, never the active one).
+// The serving build (setServing: what the worker is answering requests from,
+// which can trail the active one until the page reloads) is kept in addition to
+// the keep count.
 // Nothing else is ever touched: model caches live in other caches and are not
 // opened by this module. If it still does not fit, beginStage answers `quota`.
 //
@@ -165,7 +168,7 @@ export function createChunkStore(opts = {}) {
         if (j && j.v === 1 && j.builds) return j;
       } catch { /* corrupt: start empty, GC cleans the chunks up */ }
     }
-    return { v: 1, active: null, builds: {}, stage: null };
+    return { v: 1, active: null, serving: null, builds: {}, stage: null };
   }
   const writeIndex = (ix) => be.put(INDEX_KEY, new TextEncoder().encode(JSON.stringify(ix)));
 
@@ -203,13 +206,13 @@ export function createChunkStore(opts = {}) {
     return dropped.length;
   }
 
-  // committed builds beyond `keep`, oldest first; the active build is never one
+  // committed builds beyond `keep`, oldest first; never the active or serving one
   function evictable(ix, keep) {
     const nums = Object.keys(ix.builds).sort((a, b) => Number(b) - Number(a));
     const kept = new Set();
     if (ix.active && ix.builds[ix.active]) kept.add(ix.active);
     for (const n of nums) { if (kept.size >= keep) break; kept.add(n); }
-    return nums.filter((n) => !kept.has(n)).reverse();
+    return nums.filter((n) => !kept.has(n) && n !== ix.serving).reverse();
   }
 
   async function pruneIx(ix) {
@@ -338,14 +341,14 @@ export function createChunkStore(opts = {}) {
     },
 
     // Forget a committed build and collect the chunks no other build or pending
-    // stage references. Refuses the active build (StoreError 'in-use'). Answers
+    // stage references. Refuses the active and the serving build (StoreError 'in-use'). Answers
     // false for a build that is not committed.
     async dropBuild(build) {
       return serial(async () => {
         const ix = await readIndex();
         const n = String(build);
         if (!ix.builds[n]) return false;
-        if (n === ix.active) throw new StoreError('in-use', `build ${n} is in use`);
+        if (n === ix.active || n === ix.serving) throw new StoreError('in-use', `build ${n} is in use`);
         delete ix.builds[n];
         await writeIndex(ix);
         note({ step: 'build', build: n });
@@ -364,14 +367,34 @@ export function createChunkStore(opts = {}) {
       });
     },
 
-    // Collect every chunk that no kept build or pending stage references.
-    gc() { return serial(async () => gcIx(await readIndex())); },
+    // Prune builds beyond the keep count (a build that stopped serving), then
+    // collect every chunk that no kept build or pending stage references.
+    gc() {
+      return serial(async () => {
+        const ix = await readIndex();
+        if ((await pruneIx(ix)).length) await writeIndex(ix);
+        return gcIx(ix);
+      });
+    },
+
+    // The build the worker is serving from; null when it serves none. Persisted.
+    setServing(build) {
+      return serial(async () => {
+        const ix = await readIndex();
+        const n = build == null ? null : String(build);
+        if ((ix.serving ?? null) === n) return;
+        ix.serving = n;
+        await writeIndex(ix);
+      });
+    },
+    serving() { return serial(async () => (await readIndex()).serving ?? null); },
 
     state() {
       return serial(async () => {
         const ix = await readIndex();
         return {
           active: ix.active,
+          serving: ix.serving ?? null,
           builds: Object.keys(ix.builds).sort(),
           stage: ix.stage ? ix.stage.build : null,
           keep: await keepCount(),

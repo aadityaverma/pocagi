@@ -304,3 +304,44 @@ test('dropBuild refuses the active build until setActive(null)', async () => {
   assert.equal(await store.dropBuild(r.manifest.build), true);
   for (const h of r.chunkBytes.keys()) assert.equal(await store.has(h), false);
 });
+
+const hasAll = async (store, r) => (await Promise.all([...r.chunkBytes.keys()].map((h) => store.has(h))));
+
+test('mobile: committing N+1 while serving N keeps N; after setServing(N+1) a gc collects N', async () => {
+  const { store } = setup({ opts: { mobile: true } });
+  const n = rel('20261201000000', 'n'), n1 = rel('20261202000000', 'n1');
+  await commit(store, n);
+  await store.setServing(n.manifest.build);
+  await commit(store, n1);
+  let st = await store.state();
+  assert.equal(st.active, n1.manifest.build);
+  assert.equal(st.serving, n.manifest.build);
+  assert.deepEqual(st.builds, [n.manifest.build, n1.manifest.build]);
+  await store.gc();
+  assert.ok((await hasAll(store, n)).every(Boolean));
+  await assert.rejects(store.dropBuild(n.manifest.build), { code: 'in-use' });
+  await assert.rejects(store.dropBuild(n1.manifest.build), { code: 'in-use' });
+  await store.setServing(n1.manifest.build);
+  assert.equal(await store.serving(), n1.manifest.build);
+  await store.gc();
+  st = await store.state();
+  assert.deepEqual(st.builds, [n1.manifest.build]);
+  assert.ok((await hasAll(store, n)).every((x) => !x));
+  assert.ok((await hasAll(store, n1)).every(Boolean));
+});
+
+test('the serving build survives eviction under pressure and persists across instances', async () => {
+  const disk = makeDisk(100 * KB), caches = fakeCaches(disk);
+  const mk = (keep) => createChunkStore({ caches, opfsRoot: null, estimate: disk.estimate, keep });
+  const wide = mk(3);
+  const r1 = rel('20261201000000', 'r1', 8 * KB), r2 = rel('20261202000000', 'r2', 8 * KB), r3 = rel('20261203000000', 'r3', 8 * KB);
+  await commit(wide, r1); await wide.setServing(r1.manifest.build);
+  await commit(wide, r2); await commit(wide, r3);
+  const narrow = mk(1);
+  assert.equal(await narrow.serving(), r1.manifest.build);
+  disk.quota = disk.usage() + 2 * KB;
+  const res = await narrow.beginStage(rel('20261204000000', 'r4', 8 * KB).manifest);
+  assert.equal(res.ok, true);
+  assert.deepEqual((await narrow.state()).builds, [r1.manifest.build, r3.manifest.build]);
+  assert.ok((await hasAll(narrow, r1)).every(Boolean));
+});
