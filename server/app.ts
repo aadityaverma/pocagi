@@ -73,10 +73,12 @@ async function serveFile(req: Request, root: string, path: string): Promise<Resp
     const h = new Headers();
     securityHeaders(h);
     h.set("ETag", etag);
-    h.set("Cache-Control", "no-cache");
+    h.set("Cache-Control", "no-cache, no-transform");
     return new Response(null, { status: 304, headers: h });
   }
 
+  // no-transform: these files are signed (release manifest); an edge proxy that rewrites them
+  // (e.g. Cloudflare beacon injection) makes the service worker refuse them.
   const res = new Response(file);
   securityHeaders(res.headers);
   const ct = contentType(safe);
@@ -84,12 +86,12 @@ async function serveFile(req: Request, root: string, path: string): Promise<Resp
 
   if (revalidate) {
     // Must revalidate, but a 304 costs nothing -- big win over no-store.
-    res.headers.set("Cache-Control", "no-cache");
+    res.headers.set("Cache-Control", "no-cache, no-transform");
     res.headers.set("ETag", etag);
     res.headers.set("Last-Modified", lastModified);
   } else {
     // index.html and anything else: always fresh, so deploys land immediately.
-    res.headers.set("Cache-Control", "no-store, must-revalidate");
+    res.headers.set("Cache-Control", "no-store, must-revalidate, no-transform");
   }
   return res;
 }
