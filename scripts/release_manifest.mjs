@@ -12,6 +12,12 @@
 //       Checks the signature (when --keys is given) and every file, size, chunk and type against the manifest.
 //   announce <manifest.json> --keys release/keys.json [--ts UNIX] [--out FILE] + the seed options of `sign`
 //       Signs a `pocagi.latest/v1` announcement for a signed manifest.
+//   publish <dir> --manifest manifest-<build>.json --latest latest.json [--keys release/keys.json] [--records release]
+//       Writes <dir>/release/ (what the origin serves): the signed manifest, latest.json, every chunk under chunk/<sha256>,
+//       and the signed revoke-<seq>.json / keyrot-<seq>.json records from --records (default: the keys file's directory).
+//   check-publish <dir> --build STAMP
+//       The deploy gate: when <dir>/sw.js carries release pins, <dir>/release/ must hold a matching signed manifest,
+//       announcement and chunks. An unpinned sw.js needs nothing.
 //   pins [--file web_demo/sw.js] [--keys release/keys.json]
 //       Replaces __PINNED_KEYS__ (JSON array literal) and __MIN_BUILD__ (14 digits, put it inside quotes) in a bundle.
 //       No placeholder present: no-op. Placeholder present and keys missing or invalid: error.
@@ -25,6 +31,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { canon } from "../src/share/canon.js";
 import { publicKeyHex, peerId, signBytes, verifyBytes, fromHex, toHex } from "../src/share/sign.js";
+import { applyTrust, newTrustState } from "../src/release/manifest.js";
 
 export const SCHEMA = "pocagi.release/v1";
 export const CHUNK_SIZE = 262144;
@@ -35,6 +42,9 @@ export const DOMAIN_RELEASE = "pocagi.release.v1\0";
 export const DOMAIN_LATEST = "pocagi.latest.v1\0";
 export const KEYCHAIN_SERVICE = "pocagi-release-ed25519";
 export const EXIT_NO_SEED = 3;
+// <dir>/release/ is what `publish` adds to a build for the origin to serve. It is never part of the release itself.
+export const RELEASE_DIR = "release";
+export const RECORD_RE = /^(keyrot|revoke)-(\d{1,15})\.json$/;
 
 // Same expression as MODEL_RE in src/pwa/routes.js (a test keeps them equal). Applied to "/" + path.
 export const MODEL_RE = /(\/models?\/|weights|\.(bin|safetensors|gguf|onnx|task|tflite)$)/i;
@@ -104,6 +114,7 @@ export function checkPath(p) {
     if (seg === "" ) fail(`path has an empty segment: ${p}`);
     if (seg === "." || seg === "..") fail(`path has a . or .. segment: ${p}`);
   }
+  if (p.split("/")[0] === RELEASE_DIR) fail(`${p}: release/ holds the published manifest and chunks, never release files`);
   if (p.split("/").pop().toLowerCase() === "sw.js") fail(`${p}: the service worker is never a release file (spec 10.9)`);
   if (MODEL_RE.test("/" + p)) fail(`${p}: model and weight paths are never release files (spec D3)`);
   contentTypeFor(p);
@@ -111,7 +122,7 @@ export function checkPath(p) {
 
 const IGNORED_NAMES = new Set([".DS_Store"]);
 
-/** Every regular file under dir, relative POSIX paths. Root sw.js is skipped by design (spec 4.3); symlinks fail. */
+/** Every regular file under dir, relative POSIX paths. Root sw.js (spec 4.3) and release/ are skipped; symlinks fail. */
 export function listFiles(dir) {
   const out = [];
   const walk = (abs, rel) => {
@@ -119,7 +130,7 @@ export function listFiles(dir) {
       const r = rel ? `${rel}/${ent.name}` : ent.name;
       if (IGNORED_NAMES.has(ent.name)) continue;
       if (ent.isSymbolicLink()) fail(`symlink in the build tree: ${r}`);
-      if (ent.isDirectory()) walk(path.join(abs, ent.name), r);
+      if (ent.isDirectory()) { if (r !== RELEASE_DIR) walk(path.join(abs, ent.name), r); }
       else if (ent.isFile()) { if (r !== "sw.js") out.push(r); }
       else fail(`not a regular file: ${r}`);
     }
@@ -312,6 +323,96 @@ export async function verifyDir(dir, m, keys) {
   return errs;
 }
 
+// ---- publish (R4-06) -----------------------------------------------------------------------------------------
+const readJson = (file, what) => {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { fail(`cannot read ${what} ${file}: ${e.message}`); }
+};
+
+/** Problem with a `pocagi.latest/v1` announcement for the signed manifest `m`, or null. */
+export async function checkAnnouncement(a, m, keys) {
+  const k = keys.keys.find((x) => x.keyId === a?.keyId && x.role === "release");
+  if (a?.schema !== "pocagi.latest/v1" || !k || typeof a.sig !== "string") return "latest.json is not an announcement by a pinned release key";
+  if (!(await verifyBytes(announceBytesOf(a), k.pk, a.sig))) return "latest.json: signature does not verify";
+  if (a.build !== m.build || a.manifestHash !== manifestHash(m)) return `latest.json announces build ${a.build}, not this manifest`;
+  return null;
+}
+
+/** Names of the revoke and rotation records in `dir`, each verified against the pins, in seq order. */
+async function checkRecords(dir, keys) {
+  if (!dir || !fs.existsSync(dir)) return [];
+  const names = fs.readdirSync(dir).filter((n) => RECORD_RE.test(n)).sort((a, b) => Number(RECORD_RE.exec(a)[2]) - Number(RECORD_RE.exec(b)[2]));
+  let state = newTrustState({ pinned: keys.keys });
+  for (const name of names) {
+    const [, kind, seq] = RECORD_RE.exec(name);
+    const rec = readJson(path.join(dir, name), "record");
+    if (rec.schema !== `pocagi.${kind}/v1` || rec.seq !== Number(seq)) fail(`${name}: schema or seq does not match the file name`);
+    const r = await applyTrust(state, rec);
+    if (!r.ok) fail(`${name}: ${r.reason}${r.detail ? ` (${r.detail})` : ""}`);
+    state = r.state;
+  }
+  return names;
+}
+
+/** Writes <dir>/release/ from a signed manifest that matches <dir>. Nothing is written unless everything verifies. */
+export async function publishRelease(dir, { manifestFile, latestFile, keys, recordsDir }) {
+  const m = readJson(manifestFile, "manifest");
+  const errs = await verifyDir(dir, m, keys);
+  if (errs.length) fail(`refusing to publish: ${errs.join("; ")}`);
+  if (!/^\d{14}$/.test(m.build ?? "")) fail("manifest build must be 14 digits");
+  if (keys.minBuild && Number(m.build) < Number(keys.minBuild)) fail(`build ${m.build} is below minBuild ${keys.minBuild}`);
+  const bad = await checkAnnouncement(readJson(latestFile, "announcement"), m, keys);
+  if (bad) fail(`refusing to publish: ${bad}`);
+  const records = await checkRecords(recordsDir, keys);
+
+  const out = path.join(dir, RELEASE_DIR);
+  fs.rmSync(out, { recursive: true, force: true }); // generated: an older build's files must not ride along
+  fs.mkdirSync(path.join(out, "chunk"), { recursive: true });
+  const done = new Set();
+  for (const f of m.files) {
+    const bytes = fs.readFileSync(path.join(dir, ...f.path.split("/")));
+    f.chunks.forEach((h, i) => {
+      if (done.has(h)) return;
+      done.add(h);
+      fs.writeFileSync(path.join(out, "chunk", h), bytes.subarray(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
+    });
+  }
+  for (const name of records) fs.copyFileSync(path.join(recordsDir, name), path.join(out, name));
+  fs.copyFileSync(manifestFile, path.join(out, `manifest-${m.build}.json`));
+  fs.copyFileSync(latestFile, path.join(out, "latest.json"));
+  return { build: m.build, chunks: done.size, records };
+}
+
+/** The key entries the pin step wrote into a bundle, [] for an unpinned one. */
+export function pinsIn(text) {
+  const out = new Map();
+  for (const [, keyId, pk, role] of text.matchAll(/\{"keyId":"([0-9a-f]{16})","pk":"([0-9a-f]{64})","role":"(release|rotation)"\}/g)) out.set(keyId, { keyId, pk, role });
+  return [...out.values()];
+}
+
+/** Deploy gate. `{pinned:false}` when sw.js carries no pins; throws when a pinned build is not fully published. */
+export async function checkPublished(dir, build) {
+  if (!/^\d{14}$/.test(build ?? "")) fail("--build must be 14 digits");
+  const sw = path.join(dir, "sw.js");
+  const pins = fs.existsSync(sw) ? pinsIn(fs.readFileSync(sw, "utf8")) : [];
+  if (!pins.length) return { pinned: false };
+  const keys = { keys: pins };
+  const rel = path.join(dir, RELEASE_DIR);
+  const manifestFile = path.join(rel, `manifest-${build}.json`);
+  if (!fs.existsSync(manifestFile)) fail(`sw.js is pinned but ${manifestFile} is missing: sign and publish build ${build} first (scripts/release_hook.sh)`);
+  const m = readJson(manifestFile, "manifest");
+  if (m.build !== build) fail(`${manifestFile} is for build ${m.build}`);
+  const errs = await verifyDir(dir, m, keys);
+  if (errs.length) fail(`${dir} does not match its signed manifest: ${errs.join("; ")}`);
+  const bad = await checkAnnouncement(readJson(path.join(rel, "latest.json"), "announcement"), m, keys);
+  if (bad) fail(bad);
+  for (const h of new Set(m.files.flatMap((f) => f.chunks))) {
+    const c = path.join(rel, "chunk", h);
+    if (!fs.existsSync(c) || sha256hex(fs.readFileSync(c)) !== h) fail(`chunk ${h} is missing or wrong under ${rel}/chunk`);
+  }
+  await checkRecords(rel, keys);
+  return { pinned: true };
+}
+
 // ---- pin substitution ----------------------------------------------------------------------------------------
 export const PIN_PLACEHOLDER = "__PINNED_KEYS__";
 export const MIN_PLACEHOLDER = "__MIN_BUILD__";
@@ -395,6 +496,21 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
       if (opt.out) { write(opt.out, text); io.out(`wrote ${opt.out}\n`); } else io.out(text);
       return 0;
     }
+    case "publish": {
+      const { pos, opt } = parseArgs(rest, { keys: "str", manifest: "str", latest: "str", records: "str" });
+      if (pos.length !== 1 || !opt.manifest || !opt.latest) throw new UsageError("publish <dir> --manifest FILE --latest FILE");
+      const keysFile = opt.keys ?? KEYS_DEFAULT;
+      const r = await publishRelease(pos[0], { manifestFile: opt.manifest, latestFile: opt.latest, keys: await loadKeys(keysFile), recordsDir: opt.records ?? path.dirname(keysFile) });
+      io.out(`published build ${r.build} into ${path.join(pos[0], RELEASE_DIR)}/ (${r.chunks} chunks, ${r.records.length} records)\n`);
+      return 0;
+    }
+    case "check-publish": {
+      const { pos, opt } = parseArgs(rest, { build: "str" });
+      if (pos.length !== 1 || !opt.build) throw new UsageError("check-publish <dir> --build STAMP");
+      const r = await checkPublished(pos[0], opt.build);
+      io.out(r.pinned ? `release files for build ${opt.build} are published\n` : `sw.js has no release pins: nothing to publish\n`);
+      return 0;
+    }
     case "pins": {
       const { opt } = parseArgs(rest, { file: "str", keys: "str", "min-build": "str" });
       const file = opt.file ?? "web_demo/sw.js";
@@ -408,7 +524,7 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
       return 0;
     }
     default:
-      throw new UsageError("usage: release_manifest.mjs build|sign|verify|announce|pins ...");
+      throw new UsageError("usage: release_manifest.mjs build|sign|verify|announce|publish|check-publish|pins ...");
   }
 }
 

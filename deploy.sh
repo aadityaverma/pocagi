@@ -33,6 +33,11 @@ cd "$(dirname "$0")"
 [ -f "$LOCAL_DIR/index.html" ] || { echo "ERROR: $LOCAL_DIR/index.html missing; run build.sh first" >&2; exit 1; }
 BUILD=$(grep -o 'egui_demo_app\.js?v=[0-9]*' "$LOCAL_DIR/index.html" | head -1 | cut -d= -f2 || true)
 [ -n "$BUILD" ] || { echo "ERROR: no build version in $LOCAL_DIR/index.html" >&2; exit 1; }
+# A sw.js with release pins installs only if the origin serves that build's signed manifest (R0 10.6.1).
+node scripts/release_manifest.mjs check-publish "$LOCAL_DIR" --build "$BUILD" || {
+  echo "ERROR: build $BUILD is not published: run build.sh with POCAGI_RELEASE=1 where the signing key is" >&2
+  exit 1
+}
 echo "=== Deploying build $BUILD to $REMOTE_HOST ==="
 
 if [ "$DEPLOY_SERVER" = 1 ] && grep -qE '"[^"]*<[a-z-]+>[^"]*"' server/app.ts; then
@@ -49,8 +54,15 @@ ssh "$REMOTE_HOST" "set -e
   ls -dt '$REMOTE_WEB'.bak.* | tail -n +6 | xargs -r rm -rf
   ls -t '$REMOTE_APP'.bak.* | tail -n +6 | xargs -r rm -f"
 
+# Release files first, so a new sw.js never asks for a manifest that has not arrived. Chunks are named by their
+# sha256, so an equal size means equal content (--size-only skips re-sending them). latest.json goes with the rest.
+if [ -d "$LOCAL_DIR/release" ]; then
+  echo "=== Syncing release files ==="
+  rsync -az --size-only --exclude=latest.json "$LOCAL_DIR/release/" "$REMOTE_HOST:$REMOTE_WEB/release/"
+fi
+
 echo "=== Syncing $LOCAL_DIR/ -> $REMOTE_HOST:$REMOTE_WEB/ ==="
-rsync -az --stats "$LOCAL_DIR/" "$REMOTE_HOST:$REMOTE_WEB/" \
+rsync -az --stats --exclude=/release/chunk/ "$LOCAL_DIR/" "$REMOTE_HOST:$REMOTE_WEB/" \
   | grep -E 'Number of regular files transferred|Total transferred file size' || true
 
 if [ "$DEPLOY_SERVER" = 1 ]; then

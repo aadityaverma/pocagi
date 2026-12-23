@@ -8,7 +8,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { fresh, keysJson } from "./fixtures/release_build/keys.mjs";
-import { loadKeys } from "../scripts/release_manifest.mjs";
+import { createHash } from "node:crypto";
+import { loadKeys, CHUNK_SIZE } from "../scripts/release_manifest.mjs";
 import { K, PINS, NOW, B_OLD, fakeStore, fakeSw } from "./release_update_helpers.mjs";
 import { Updater } from "../src/release/update.js";
 import { signRecord } from "../src/release/manifest.js";
@@ -50,8 +51,55 @@ test("R4-05 the hosting settings bridge is part of some page bundle", () => {
   assert.match(read("src/webllm_bridge.js") + read("build.sh") + read("package.json"), /hosting_settings/);
 });
 
-test("R4-06 a release build puts the signed manifest where sw.js install fetches it", TODO, () => {
-  assert.match(read("scripts/release_hook.sh") + read("build.sh") + read("deploy.sh"), /(OUT_DIR|LOCAL_DIR|web_demo)[^\n]*\/release/);
+test("R4-06 a release build puts the signed manifest where sw.js install fetches it", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "r4-"));
+  try {
+    const root = fileURLToPath(new URL("..", import.meta.url));
+    const site = path.join(dir, "web_demo"), rec = path.join(dir, "rec"), keys = path.join(rec, "keys.json");
+    const BUILD = "20261223120000";
+    const k = await fresh();
+    fs.mkdirSync(site);
+    fs.mkdirSync(rec);
+    fs.writeFileSync(keys, keysJson(k.release, k.rotation));
+    fs.writeFileSync(path.join(site, "index.html"), `<script src="./egui_demo_app.js?v=${BUILD}"></script>`);
+    fs.writeFileSync(path.join(site, "big.wasm"), Buffer.alloc(CHUNK_SIZE + 3, 7));
+    fs.writeFileSync(path.join(site, "sw.js"), `const BUILD = "${BUILD}"; const P = __PINNED_KEYS__;`);
+    fs.writeFileSync(path.join(rec, "revoke-1.json"), JSON.stringify(await signRecord("revoke", { schema: "pocagi.revoke/v1", seq: 1, createdAt: "2026-12-23T10:00:00Z", builds: [B_OLD], keys: [], keyId: k.rotation.keyId }, k.rotation.seed)));
+    const node = (...a) => spawnSync(process.execPath, [path.join(root, "scripts/release_manifest.mjs"), ...a], { encoding: "utf8" });
+    assert.equal(node("pins", "--file", path.join(site, "sw.js"), "--keys", keys).status, 0);
+    const gate = () => node("check-publish", site, "--build", BUILD);
+    // pinned but not signed and published: deploy refuses
+    assert.match(gate().stderr, /manifest-20261223120000\.json is missing/);
+    const env = { ...process.env, POCAGI_RELEASE: "1", POCAGI_RELEASE_OUT: path.join(dir, "out"), POCAGI_RELEASE_KEYS: keys, POCAGI_RELEASE_SEED_ENV: "MY_SEED", MY_SEED: k.release.seed };
+    delete env.POCAGI_MIRROR; delete env.POCAGI_RELEASE_PREV; delete env.POCAGI_RELEASE_RECORDS;
+    const hook = () => spawnSync("bash", [path.join(root, "scripts/release_hook.sh"), site, BUILD], { encoding: "utf8", env });
+    const h = hook();
+    assert.equal(h.status, 0, h.stderr + h.stdout);
+    // the URLs src/release/update.js and src/pwa/staging.js request, relative to the site root
+    const at = (u) => fs.readFileSync(path.join(site, u));
+    const m = JSON.parse(at(`release/manifest-${BUILD}.json`));
+    assert.equal(JSON.parse(at("release/latest.json")).build, BUILD);
+    assert.equal(JSON.parse(at("release/revoke-1.json")).seq, 1);
+    for (const c of m.files.flatMap((f) => f.chunks)) assert.equal(createHash("sha256").update(at(`release/chunk/${c}`)).digest("hex"), c);
+    assert.ok(!m.files.some((f) => f.path.startsWith("release/")));
+    assert.equal(gate().status, 0, gate().stderr);
+    // a second run over a dir that already has release/ works and gives the same file list
+    assert.equal(hook().status, 0);
+    assert.deepEqual(JSON.parse(at(`release/manifest-${BUILD}.json`)).files, m.files);
+    // a file changed after signing, a lost chunk, and a forged record are each refused
+    fs.appendFileSync(path.join(site, "big.wasm"), "x");
+    assert.match(gate().stderr, /does not match its signed manifest/);
+    assert.equal(hook().status, 0);
+    assert.equal(gate().status, 0, gate().stderr);
+    fs.rmSync(path.join(site, "release/chunk", m.files[0].chunks[0]));
+    assert.match(gate().stderr, /chunk [0-9a-f]{64} is missing/);
+    assert.equal(hook().status, 0);
+    fs.writeFileSync(path.join(rec, "revoke-2.json"), JSON.stringify({ schema: "pocagi.revoke/v1", seq: 2, createdAt: "2026-12-23T10:00:00Z", builds: [], keys: [], keyId: k.rotation.keyId, sig: "0".repeat(128) }));
+    assert.notEqual(hook().status, 0);
+    // deploy.sh runs the gate before it touches the server
+    const sh = read("deploy.sh");
+    assert.ok(sh.indexOf('check-publish "$LOCAL_DIR"') > 0 && sh.indexOf("check-publish") < sh.indexOf('ssh "$REMOTE_HOST"'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("R4-20 every committed test key is refused as a release pin", async () => {

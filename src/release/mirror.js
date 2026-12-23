@@ -31,9 +31,7 @@ export function collectMirrorEntries(dir, { manifestFile, latestFile } = {}) {
   const out = [...rels].map((p) => ({ path: p, bytes: fs.readFileSync(path.join(dir, p)) }));
   const addRelease = (file, name) => {
     if (!file) return;
-    const rel = `release/${name}`;
-    if (rels.has(rel)) throw new Error(`build dir already has ${rel}`);
-    out.push({ path: rel, bytes: fs.readFileSync(file) });
+    out.push({ path: `release/${name}`, bytes: fs.readFileSync(file) }); // listFiles skips the build dir's release/
   };
   if (manifestFile) addRelease(manifestFile, path.basename(manifestFile));
   if (latestFile) addRelease(latestFile, "latest.json");
