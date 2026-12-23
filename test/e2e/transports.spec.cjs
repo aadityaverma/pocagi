@@ -11,7 +11,7 @@
 // Run: E2E_CHANNEL=chrome PW_PREFIX=~/pocagi-wt/.pw POCAGI_ROOT=<web_demo> E2E_PORT=8791 \
 //      bash test/e2e/run.sh test/e2e/transports.spec.cjs
 const { test, expect } = require("@playwright/test");
-const { ROOM } = require("./helpers.cjs");
+const { ROOM, origin, LIVE } = require("./helpers.cjs");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -19,6 +19,7 @@ const path = require("node:path");
 const PORT = process.env.E2E_PORT || 8787;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const DEAD_HUB = "ws://127.0.0.1:1/swarm";
+const DEAD_RELAY = "/ip4/127.0.0.1/tcp/1/ws";
 const RELAY_PORT = process.env.E2E_RELAY_PORT || "9191";
 const RELAY_BIN =
   process.env.POCAGI_RELAY_BIN || path.join(__dirname, "..", "..", "relay", "target", "release", "pocagi-relay");
@@ -41,7 +42,7 @@ class Peer {
     const peer = new Peer(name, page, params);
     peer.context = context;
     page.on("console", (m) => peer.console.push(m.text()));
-    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${query({ ...params, action: "connect" })}`);
+    await page.goto(`${origin(name)}/${query({ ...params, action: "connect" })}`);
     await peer.waitSnap((s) => s.has_agent, 60_000);
     return peer;
   }
@@ -72,7 +73,13 @@ class Peer {
   async signalStatus() {
     return this.page.evaluate(() => globalThis.pocagiSignal?.last?.status?.() ?? null);
   }
-  async close() { await this.context.close(); }
+  async close() {
+    // Drop route handlers first: a WebSocket route still running when its context closes (the Nostr block in the
+    // fallback test) rejects with "Target page, context or browser has been closed", which Playwright pins on
+    // whichever test runs next.
+    await this.context.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+    await this.context.close();
+  }
 }
 
 const log = (s) => (s.sessions[0]?.log || []).map((l) => l.text);
@@ -85,8 +92,11 @@ test.afterEach(async () => {
 });
 
 async function connectAndRun(browser, params, label, extra = {}) {
-  const p1 = await Peer.open(browser, "p1", { plan_first: "0", hub: DEAD_HUB, ...params }, extra);
-  const p2 = await Peer.open(browser, "p2", { plan_first: "0", hub: DEAD_HUB, ...params }, extra);
+  // A dead hub and a dead relay: rungs B and A go down, so the peers must meet over WebRTC (rung C). Without the dead
+  // relay a deployed site (E2E_LIVE) connects over its public libp2p relay and never exercises the Trystero backends.
+  const dead = { plan_first: "0", hub: DEAD_HUB, relay: DEAD_RELAY };
+  const p1 = await Peer.open(browser, "p1", { ...dead, ...params }, extra);
+  const p2 = await Peer.open(browser, "p2", { ...dead, ...params }, extra);
   peers = [p1, p2];
   // Discovery needs: hub down -> A down -> C up, signalling backend rendezvous, a WebRTC
   // connection, and a Hello over it.
@@ -161,9 +171,11 @@ test.describe("local libp2p relay", () => {
   test.afterAll(() => relay?.kill());
 
   test("relay alone: signed offer/answer over floodsub connects two peers (hub disabled)", async ({ browser }) => {
-    test.skip(!relay, `relay binary not built at ${RELAY_BIN} (cd relay && cargo build --release)`);
+    // Live (E2E_LIVE): an https page can't dial ws://127.0.0.1, so this checks the deployed public relay instead.
+    test.skip(!relay && !LIVE, `relay binary not built at ${RELAY_BIN} (cd relay && cargo build --release)`);
     test.setTimeout(240_000);
-    await connectAndRun(browser, { signal: "relay", relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws` }, "relay");
+    const addr = LIVE ? `/dns4/relay.${new URL(LIVE).hostname}/tcp/443/wss` : `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws`;
+    await connectAndRun(browser, { signal: "relay", relay: addr }, "relay");
   });
 });
 

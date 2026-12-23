@@ -2,7 +2,7 @@
 // own browser context, so each gets its own sessionStorage peer id. State is read
 // from the `#snap=<json>` hash the WASM app writes in test mode, not from pixels.
 const { test, expect } = require("@playwright/test");
-const { ROOM } = require("./helpers.cjs");
+const { ROOM, origin } = require("./helpers.cjs");
 
 const PORT = process.env.E2E_PORT || 8787;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,7 +25,7 @@ class Peer {
     const peer = new Peer(name, page, params);
     peer.context = context;
     await page.goto(
-      `http://${name}.pocagi.com.localhost:${PORT}/${query({ ...params, action })}`,
+      `${origin(name)}/${query({ ...params, action })}`,
     );
     await peer.waitSnap((s) => s.has_agent, 60_000);
     peer.id = await page.evaluate(() => sessionStorage.getItem("pocagi.swarm.peer_id"));
@@ -208,7 +208,7 @@ test("6 test mode is detected when test=1 is the first URL parameter", async ({ 
   const context = await browser.newContext();
   const page = await context.newPage();
   peers = [p2, { close: () => context.close() }];
-  await page.goto(`http://p1.pocagi.com.localhost:${PORT}/?test=1&action=connect&anchor=swarm&plan_first=0`);
+  await page.goto(`${origin("p1")}/?test=1&action=connect&anchor=swarm&plan_first=0`);
   const s = await p2.waitSnap((s) => s.peers.length >= 1, 45_000, "p1 discovered");
   await sleep(3_000);
   const again = await p2.snap();

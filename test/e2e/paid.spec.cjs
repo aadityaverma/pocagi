@@ -2,7 +2,7 @@
 // helpers.cjs; never the public room). A buys Priority, B sells it, C is a plain Free peer with no
 // `paid=1`. All state is read from the `#snap=` hash and from the mock wallet (`pocagiBilling.state()`).
 const { test, expect } = require("@playwright/test");
-const { ROOM, sleep, SwarmPeer } = require("./helpers.cjs");
+const { ROOM, sleep, SwarmPeer, LIVE } = require("./helpers.cjs");
 
 let peers = [];
 test.afterEach(async () => {
@@ -67,6 +67,7 @@ const repOf = (s, id) => {
 };
 
 test("a provider streaming garbage is scored down and the next Priority task goes to the honest seller", async ({ browser }) => {
+  test.skip(!!LIVE, "needs the garbage=1 test hook, which deploy builds leave out (W4 L5); runs on POCAGI_TEST_HOOKS=1 builds");
   test.setTimeout(400_000);
   const base = { plan_first: "0" };
   const a = track(await SwarmPeer.open(browser, "p1", { ...base, paid: "1", priority: "1", max_price: "5000" }));

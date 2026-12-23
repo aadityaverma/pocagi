@@ -13,7 +13,7 @@ const path = require("node:path");
 const PORT = process.env.E2E_PORT || 8787;
 const FX = path.join(__dirname, "..", "fixtures", "docs");
 const REAL_EMBED = process.env.DOCS_E2E_EMBED !== "0";
-const ORIGIN = `http://docs.pocagi.com.localhost:${PORT}`;
+const ORIGIN = require("./helpers.cjs").origin("docs");
 const HARNESS = `<!doctype html><meta charset=utf-8><title>docs harness</title><script src="webllm_bridge.js?v=t1"></script>`;
 
 test("docs worker: add, OCR, index, embed, search", async ({ browser }) => {

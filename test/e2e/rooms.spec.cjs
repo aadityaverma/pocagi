@@ -6,7 +6,7 @@
 // Run: E2E_CHANNEL=chrome PW_PREFIX=~/pocagi-wt/.pw POCAGI_ROOT=<web_demo> E2E_PORT=8832 \
 //      POCAGI_RELAY_BIN=~/pocagi-wt/.target-relay/release/pocagi-relay bash test/e2e/run.sh test/e2e/rooms.spec.cjs
 const { test, expect } = require("@playwright/test");
-const { ROOM } = require("./helpers.cjs");
+const { ROOM, origin, LIVE } = require("./helpers.cjs");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -17,7 +17,12 @@ const DEAD_HUB = "ws://127.0.0.1:1/swarm";
 const RELAY_PORT = process.env.E2E_RELAY_PORT || "9291";
 const RELAY_BIN =
   process.env.POCAGI_RELAY_BIN || path.join(__dirname, "..", "..", "relay", "target", "release", "pocagi-relay");
-const COMMON = { plan_first: "0", hub: DEAD_HUB, signal: "relay", relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws` };
+// Locally the peers signal through a pocagi-relay the spec starts. A deployed page (E2E_LIVE) can't dial a plain ws://
+// on 127.0.0.1 (mixed content), so there the room uses what real visitors get: its default signalling over the
+// public backends.
+const COMMON = LIVE
+  ? { plan_first: "0", hub: DEAD_HUB }
+  : { plan_first: "0", hub: DEAD_HUB, signal: "relay", relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws` };
 
 function query(params, bare = false) {
   return "?" + new URLSearchParams({ anchor: "swarm", test: "1", ...(bare ? { plan_first: "0" } : COMMON), ...params }).toString();
@@ -37,7 +42,7 @@ class Peer {
     const peer = new Peer(name, page, params, bare);
     peer.context = context;
     page.on("console", (m) => peer.console.push(m.text()));
-    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${query(params, bare)}${hash}`);
+    await page.goto(`${origin(name)}/${query(params, bare)}${hash}`);
     return peer;
   }
   async snap() {
@@ -85,7 +90,7 @@ test.afterEach(async () => {
 });
 
 test("team room: invite, member list, outsider with the wrong secret sees nothing, borrow a peer's GPU", async ({ browser }) => {
-  test.skip(!relay, `relay binary not built at ${RELAY_BIN}`);
+  test.skip(!relay && !LIVE, `relay binary not built at ${RELAY_BIN}`);
   test.setTimeout(300_000);
 
   // A creates the room (named by the test room so runs never meet), then connects into it.
@@ -154,7 +159,7 @@ test("team room: invite, member list, outsider with the wrong secret sees nothin
 // H2: a borrowed turn is a direct task for the chosen lender only, and carries the chat text but
 // not the document answers from earlier in the conversation (unless the user opts in per turn).
 test("borrowed turn reaches only the chosen lender and leaves document answers out", async ({ browser }) => {
-  test.skip(!relay, `relay binary not built at ${RELAY_BIN}`);
+  test.skip(!relay && !LIVE, `relay binary not built at ${RELAY_BIN}`);
   test.setTimeout(360_000);
 
   const a = await Peer.open(browser, "p1", { room: ROOM, action: "create_room", lend: "1" }, "", true);

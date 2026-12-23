@@ -219,9 +219,7 @@ test("7 a reload keeps the corpus (IndexedDB) and answers still work; Remove del
   const before = await d.waitReady(3, 120_000);
   const ids = before.map((f) => f.id).sort();
 
-  await d.page.reload();
-  await d.waitConsole(/App started/, 60_000);
-  await d.page.waitForFunction(() => typeof globalThis.pocagiDocs?.list === "function", null, { polling: 250 });
+  await d.reload();
   const after = await d.waitReady(3, 120_000);
   expect(after.map((f) => f.id).sort(), "same files, same ids, after reload").toEqual(ids);
   expect(after.every((f) => f.stage === "ready")).toBe(true);
@@ -243,8 +241,7 @@ test("7 a reload keeps the corpus (IndexedDB) and answers still work; Remove del
   await sleep(500);
   let l = await d.list();
   expect(l.map((f) => f.name).sort()).toEqual(["sales_ledger.xlsx", "service_terms.docx"]);
-  await d.page.reload();
-  await d.page.waitForFunction(() => typeof globalThis.pocagiDocs?.list === "function", null, { polling: 250 });
+  await d.reload();
   await sleep(2500);
   l = await d.list();
   expect(l.map((f) => f.name).sort(), "a removed file stays removed after a reload").toEqual(["sales_ledger.xlsx", "service_terms.docx"]);
@@ -275,8 +272,7 @@ test("8 a csv alone answers a question; the panel's Remove button (with its conf
   expect(l, "the panel's Remove button removed the file").toEqual([]);
   const res = JSON.parse(await d.page.evaluate(() => pocagiDocs.search(JSON.stringify({ q: "Widget units North" }))));
   expect(res.passages).toEqual([]);
-  await d.page.reload();
-  await d.page.waitForFunction(() => typeof globalThis.pocagiDocs?.list === "function", null, { polling: 250 });
+  await d.reload();
   await sleep(2000);
   expect(await d.list()).toEqual([]);
 });

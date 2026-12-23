@@ -17,6 +17,8 @@
 ### Fixed
 - The peer-to-peer model transfer now works (peers first, Helia capped at 8 s, ordered chunks); its browser test passes.
 - Sample workbooks store real computed values instead of `#ERROR!`.
+- **Paid lane: a Priority seller that split the task into sub-tasks was never paid** (the assembled answer went out without streaming on the paid channel, so the buyer signed no receipt). The assembled answer now streams through the receipt window before the Result.
+- `build.sh` with a custom `OUT_DIR` left the bridge scripts out.
 - Two bridges imported functions with the same Rust name (`preview`, `call`); wasm-bindgen merged them, so the share dialog called the documents bridge and the wallet called the circles bridge. Renamed, with a test that refuses such clashes.
 
 ### Security
@@ -28,12 +30,16 @@
   - the privacy meter now counts circle contributions, borrowed turns, peer file answers, HTML exports and spot checks;
   - test hooks are compiled out unless built with `POCAGI_TEST_HOOKS=1`; the service worker only caches this build's real `index.html`.
 
+### Deployed (2026-12-23, build 20261223153346)
+- Server: `server/share_api.ts` (encrypted share blobs: 29 B to 192 KiB, 7 or 30 days, delete token, per-IP rate limits, 20 GB cap, files owner-only outside the web root) mounted in `app.ts`; `sw.js` served `no-store` so Cloudflare can't stretch it to a 4 h browser cache.
+- Browser suites can run against the deployed site with `E2E_LIVE=https://pocagi.com` (private `e2e-…` rooms); all pass there, except the paid "garbage provider" case, which needs a test hook deploy builds leave out. `live_share.spec.cjs` publishes, opens and deletes a real share.
+
 ### Known gaps
-- Not deployed. The server-side share endpoint (`/api/share`) and a `Cache-Control: no-cache` header for `sw.js` still have to be added on the server by hand.
 - Saved team rooms with secrets shorter than 22 characters are dropped and must be re-created.
 - A circle invite rides in `?circle=` (removed from the address bar on load, but seen once by the server); the owner still approves each member.
 - A provider can't check a buyer's wallet, so a fresh mock identity can still earn up to one voucher's cap.
 - The calculation fallback has no real-model evaluation yet; reputation weights are untuned.
+- A server share copy can only be deleted with its token from the publish reply; the app has no "delete my copy" button yet.
 
 ## [Unreleased] - 2026-12-20 (chat with your spreadsheets and documents)
 ### Added

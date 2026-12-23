@@ -25,6 +25,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const PORT = process.env.E2E_PORT || 8787;
+// E2E_LIVE=https://pocagi.com runs the specs against the deployed site instead of the local server (each browser
+// context still has its own storage; every URL keeps this run's private `room=`). Specs that stub the network or
+// need build-time test hooks (POCAGI_TEST_HOOKS) do not apply there.
+const LIVE = (process.env.E2E_LIVE || "").replace(/\/$/, "");
+const origin = (name) => (LIVE ? LIVE : `http://${name}.pocagi.com.localhost:${PORT}`);
 const FX = path.join(__dirname, "..", "fixtures", "docs");
 const VIEWPORT = { width: 1200, height: 800 };
 // canvas coordinates (viewport 1200x800)
@@ -67,7 +72,7 @@ class DocsPage {
     if (seed) await page.addInitScript((s) => { if (!sessionStorage.getItem("__seeded")) { localStorage.setItem("app", s); sessionStorage.setItem("__seeded", "1"); } }, seed);
     // The landing is the default first screen; the chat specs open the LLM Chat tab by hash
     // (a hash, not `anchor=`, which would pin the tab on every frame).
-    dp.url = `http://${host}.pocagi.com.localhost:${PORT}/?${new URLSearchParams({ test: "1", room: ROOM, ...params })}${hash === undefined ? "#llmchat" : hash}`;
+    dp.url = `${origin(host)}/?${new URLSearchParams({ test: "1", room: ROOM, ...params })}${hash === undefined ? "#llmchat" : hash}`;
     await page.goto(dp.url);
     await dp.waitConsole(/App started/, 60_000);
     await page.waitForFunction(() => typeof globalThis.pocagiDocs?.list === "function", null, { polling: 250 });
@@ -79,6 +84,15 @@ class DocsPage {
     this.page = page;
     this.console = [];
     this.errors = [];
+  }
+  /** Reload and wait until the app has started again. The console record is cleared first: it still holds the first
+   *  load's "App started", and the docs bridge (plain JS) is ready long before the wasm app on a slow (live) load. */
+  async reload(timeout = 90_000) {
+    this.console.length = 0;
+    await this.page.reload();
+    await this.waitConsole(/App started/, timeout);
+    await this.page.waitForFunction(() => typeof globalThis.pocagiDocs?.list === "function", null, { polling: 250 });
+    await sleep(1500); // first frames
   }
   async waitConsole(re, timeout = 30_000) {
     const end = Date.now() + timeout;
@@ -193,7 +207,7 @@ class SwarmPeer {
     page.on("console", (m) => peer.console.push(m.text()));
     // chatFirst: no `anchor=` (that pins the Swarm tab); open the chat, visit Swarm once so the session connects.
     const q = swarmQuery({ ...params, action });
-    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${chatFirst ? q.replace("anchor=swarm&", "") + "#llmchat" : q}`);
+    await page.goto(`${origin(name)}/${chatFirst ? q.replace("anchor=swarm&", "") + "#llmchat" : q}`);
     if (chatFirst) { await sleep(4000); await peer.click(330, 13); }
     await peer.waitSnap((s) => s.has_agent, 60_000);
     peer.id = await page.evaluate(() => sessionStorage.getItem("pocagi.swarm.peer_id"));
@@ -246,4 +260,4 @@ function fileArg(f) {
 
 const fx = (...p) => path.join(FX, ...p);
 
-module.exports = { ROOM, sleep, PORT, FX, fx, DocsPage, SwarmPeer, swarmQuery, POS, VIEWPORT };
+module.exports = { ROOM, sleep, PORT, FX, fx, DocsPage, SwarmPeer, swarmQuery, POS, VIEWPORT, origin, LIVE };
