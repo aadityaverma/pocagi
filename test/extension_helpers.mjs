@@ -41,7 +41,7 @@ export async function release(keys, { build = BUILD, sw = true, files = {}, sign
   fs.writeFileSync(keysFile, keysJson(signer, keys.rotation));
   const pinned = await R.loadKeys(keysFile);
   const unsigned = await R.buildManifest(dir, { keysFile, build });
-  if (sw) unsigned.sw = { sha256: sha(worker) };
+  if (!sw) delete unsigned.sw; // a manifest from before the field
   const manifest = await R.signManifest(unsigned, signer.seed, pinned);
   const latest = await R.signAnnouncement(manifest, signer.seed, pinned, Math.floor(ts));
   const served = new Map([

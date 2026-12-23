@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CHECK_ALARM, RECHECK_ALARM } from "../extension/src/core.js";
-import { BUILD, OLDER, NEWER, NOW, fresh, release, revocation, fakeApi, fakeSite, setup, swText } from "./extension_helpers.mjs";
+import { BUILD, OLDER, NEWER, NOW, fresh, release, revocation, fakeApi, fakeSite, setup, swText, sha } from "./extension_helpers.mjs";
 
 const keys = await fresh();
 
@@ -116,6 +116,17 @@ test("a signed revoke record from the origin refuses the build and lifts the flo
   assert.deepEqual([r.status, r.build], ["ok", OLDER]);
   site.served = cur.served;
   assert.equal((await core.check()).reason, "revoked");
+});
+
+test("sw.sha256 as `build` writes it: green on a match, flagged when the served sw.js differs", async () => {
+  const rel = await release(keys);
+  assert.deepEqual(rel.manifest.sw, { sha256: sha(rel.worker) });
+  const site = fakeSite(rel.served);
+  const { core, api } = setup(keys, site);
+  const r = await core.check();
+  assert.deepEqual([r.status, r.swSha256, api.badge.text], ["ok", sha(rel.worker), ""]);
+  site.served = new Map(rel.served).set("sw.js", Buffer.concat([rel.worker, Buffer.from(" ")]));
+  assert.deepEqual([(await core.check()).status, api.badge.text], ["mismatch", "!"]);
 });
 
 test("a manifest with no sw entry is unverified, not ok", async () => {
