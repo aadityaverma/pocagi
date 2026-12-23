@@ -19,24 +19,25 @@ const RELAY_BIN =
   process.env.POCAGI_RELAY_BIN || path.join(__dirname, "..", "..", "relay", "target", "release", "pocagi-relay");
 const COMMON = { plan_first: "0", hub: DEAD_HUB, signal: "relay", relay: `/ip4/127.0.0.1/tcp/${RELAY_PORT}/ws` };
 
-function query(params) {
-  return "?" + new URLSearchParams({ anchor: "swarm", test: "1", ...COMMON, ...params }).toString();
+function query(params, bare = false) {
+  return "?" + new URLSearchParams({ anchor: "swarm", test: "1", ...(bare ? { plan_first: "0" } : COMMON), ...params }).toString();
 }
 
 class Peer {
-  constructor(name, page, params) {
+  constructor(name, page, params, bare = false) {
+    this.bare = bare;
     this.name = name;
     this.page = page;
     this.params = params;
     this.console = [];
   }
-  static async open(browser, name, params, hash = "") {
+  static async open(browser, name, params, hash = "", bare = false) {
     const context = await browser.newContext();
     const page = await context.newPage();
-    const peer = new Peer(name, page, params);
+    const peer = new Peer(name, page, params, bare);
     peer.context = context;
     page.on("console", (m) => peer.console.push(m.text()));
-    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${query(params)}${hash}`);
+    await page.goto(`http://${name}.pocagi.com.localhost:${PORT}/${query(params, bare)}${hash}`);
     return peer;
   }
   async snap() {
@@ -61,7 +62,7 @@ class Peer {
   }
   // Swap the query in place (a real navigation would drop the connection).
   async command(extra) {
-    await this.page.evaluate((q) => history.replaceState(null, "", q + location.hash), query({ ...this.params, ...extra }));
+    await this.page.evaluate((q) => history.replaceState(null, "", q + location.hash), query({ ...this.params, ...extra }, this.bare));
   }
   async close() { await this.context.close(); }
 }
@@ -156,7 +157,7 @@ test("borrowed turn reaches only the chosen lender and leaves document answers o
   test.skip(!relay, `relay binary not built at ${RELAY_BIN}`);
   test.setTimeout(360_000);
 
-  const a = await Peer.open(browser, "p1", { room: ROOM, action: "create_room", lend: "1" });
+  const a = await Peer.open(browser, "p1", { room: ROOM, action: "create_room", lend: "1" }, "", true);
   peers.push(a);
   const created = await a.waitSnap((s) => s.room?.team && s.room.invite, 60_000, "room created");
   expect(created.room.invite.split("#")[0], "the secret is not in the query string").not.toMatch(/k=/);
@@ -166,11 +167,19 @@ test("borrowed turn reaches only the chosen lender and leaves document answers o
   await a.command({ room: ROOM, action: "connect", lend: "1" });
   await a.waitSnap((s) => s.has_agent, 60_000, "A connected");
 
-  const b = await Peer.open(browser, "p2", { action: "connect", nogpu: "1" }, frag);
+  const b = await Peer.open(browser, "p2", { action: "connect", nogpu: "1" }, frag, true);
   peers.push(b);
-  const d = await Peer.open(browser, "p4", { action: "connect", lend: "1" }, frag);
+  await b.waitSnap((s) => others(s).length === 1, 120_000, "B sees A");
+  // The third lending peer joins once B and A are linked (a mesh forms more reliably one join at a time).
+  const d = await Peer.open(browser, "p4", { action: "connect", lend: "1" }, frag, true);
   peers.push(d);
-  const sb = await b.waitSnap((s) => others(s).length === 2 && s.borrow?.offer === "available", 150_000, "B sees two lenders");
+  await b.waitSnap((s) => s.has_agent && s.room?.team, 60_000, "B connected");
+  const ds = await d.waitSnap((s) => s.has_agent && s.room?.team, 60_000, "D connected");
+  expect(ds.room.name).toBe(created.room.name);
+  const sb = await b.waitSnap((s) => others(s).length === 2 && s.borrow?.offer === "available", 150_000, "B sees two lenders").catch(async (e) => {
+    const dump = async (n, p) => { const x = await p.snap(); return `${n}: ${JSON.stringify({ m: x?.room?.members?.map((m) => m.short + (m.me ? "*" : "")), peers: x?.peers?.length, status: x?.status })}`; };
+    throw new Error(e.message.slice(0, 300) + "\n" + (await dump("A", a)) + "\n" + (await dump("D", d)) + "\nDconsole: " + JSON.stringify(d.console.filter((l) => /signal|relay|webrtc|room|mesh/i.test(l)).slice(-8)));
+  });
   const lenderId = sb.borrow.peer;
   // Which of A and D was chosen? The one whose own member id is the borrow target.
   await a.waitSnap((s) => others(s).length === 2, 120_000, "A sees B and D");
@@ -191,8 +200,7 @@ test("borrowed turn reaches only the chosen lender and leaves document answers o
   const by = await bystander.snap();
   expect(by.borrow_received || [], "a third lending peer in the room received nothing").toHaveLength(0);
   expect(by.tree.filter((n) => /borrowed|hello borrowed/.test(n.label || "")), "no task for the bystander").toHaveLength(0);
-  const bTree = (await b.snap()).tree;
-  expect(bTree.some((n) => n.assignee === sb.room.members.find((m) => m.id === lenderId).short), "answered by the lender").toBe(true);
+  expect(log(await b.snap()).some((t) => t.includes("[stub] hello borrowed gpu one")), "the lender's answer came back to B").toBe(true);
 
   // With the per-turn opt-in the document context is included.
   await b.command({ action: "borrow_submit", text: "hello borrowed gpu two", docs: "1", nogpu: "1" });
