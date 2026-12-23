@@ -12,43 +12,127 @@
 // web_demo/sw.js on the server. Every client then fetches it on its next update
 // check, unregisters itself, clears pocagi-shell-* caches and reloads.
 //
+// Release pins (spec R0 section 6.2): the pin step of build.sh (scripts/release_manifest.mjs pins) replaces the
+// two placeholders below with the pinned public keys (a JSON array literal) and the MIN_BUILD floor. An unstamped
+// dev sw.js has neither: staging and verification are then off and the worker behaves as it did before.
+//
+// Staging (R0 section 10): pages stage verified chunks and talk to this worker by postMessage; the worker
+// re-verifies at stage-commit and serves only committed builds (src/pwa/staging.js). sw.js itself always comes
+// from the origin and is never answered by the worker (routes.js).
+//
 // Updates: skipWaiting + clients.claim, no second prompt. The existing
 // "A new version of pocagi is available" notice (index.html) is what asks the user.
 
 import { decide, canCacheIndex, NAV_TIMEOUT_MS } from "./routes.js";
+import { createStaging, verifyFailedResponse } from "./staging.js";
+import { idbTrust, memoryTrust } from "./trust.js";
+import { createChunkStore } from "../release/store.js";
 
 const BUILD = "__BUILD__";
 const PREFIX = "pocagi-shell-";
 const CACHE = PREFIX + BUILD;
+// typeof on an undeclared name is safe, so an unstamped dev file still parses and runs.
+const PINNED_KEYS = typeof __PINNED_KEYS__ === "undefined" ? [] : __PINNED_KEYS__;
+const MIN_BUILD_RAW = "__MIN_BUILD__";
+const MIN_BUILD = /^\d{14}$/.test(MIN_BUILD_RAW) ? MIN_BUILD_RAW : null;
+const REVOKED = { builds: [], keys: [] }; // filled by an origin deploy that revokes something (7.2)
+const STAGING_POSSIBLE = PINNED_KEYS.length > 0 && /^\d{14}$/.test(BUILD);
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+async function broadcast(msg) {
+  for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) c.postMessage(msg);
+}
+
+const estimate = () => (self.navigator && self.navigator.storage ? self.navigator.storage.estimate() : { usage: 0, quota: 0 });
+const staging = createStaging({
+  caches: self.caches,
+  store: createChunkStore({ caches: self.caches, scope: self.registration.scope, estimate }),
+  trust: self.indexedDB ? idbTrust(self.indexedDB) : memoryTrust(),
+  pins: PINNED_KEYS,
+  minBuild: MIN_BUILD,
+  revoked: REVOKED,
+  ownBuild: BUILD,
+  scope: self.registration.scope,
+  fetch: (...a) => self.fetch(...a),
+  estimate,
+  notify: (m) => { broadcast(m).catch(() => {}); },
+});
+
+self.addEventListener("install", (event) => {
+  // D5: the worker's own manifest must verify against the pins, or the install fails (existing installs keep
+  // their current worker). With no pins (dev) this resolves at once.
+  event.waitUntil(staging.installOwn().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
+        if (name.startsWith(PREFIX) && name !== CACHE && !/^pocagi-shell-(chunks|manifests)$/.test(name)) await caches.delete(name);
       }
+      if (STAGING_POSSIBLE) await staging.onActivate();
       await self.clients.claim();
     })(),
   );
 });
 
+self.addEventListener("message", (event) => {
+  const msg = event.data;
+  const p = staging.handleMessage(msg, event.source).then((reply) => {
+    if (reply !== null && event.ports && event.ports[0]) event.ports[0].postMessage(reply);
+  }).catch(() => {});
+  event.waitUntil(p);
+});
+
+function routeCtx() {
+  return { origin: self.location.origin, scope: self.registration.scope, build: BUILD, ...staging.routeCtx() };
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  const kind = decide({ url: req.url, method: req.method, mode: req.mode }, { origin: self.location.origin, build: BUILD });
+  const info = { url: req.url, method: req.method, mode: req.mode };
+  if (STAGING_POSSIBLE && !staging.isReady()) {
+    // Cold start: the routing snapshot is not loaded yet. Requests that bypass in every routing state (sw.js, the
+    // __pocagi stores, cross-origin, non-GET, build_check, model files) never wait. The rest wait for the snapshot.
+    const always = decide({ ...info, method: info.method === "HEAD" ? "GET" : info.method }, { ...routeCtx(), activeBuild: null, manifestHas: () => true });
+    if (always === "bypass") return;
+    event.respondWith(staging.init().then(() => {
+      const kind = decide(info, routeCtx());
+      return kind === "bypass" ? fetch(req) : respond(kind, req);
+    }));
+    return;
+  }
+  const kind = decide(info, routeCtx());
   if (kind === "bypass") return; // browser handles it as if no worker existed
-  event.respondWith(kind === "cache-first" ? cacheFirst(req) : networkFirst(req));
+  event.respondWith(respond(kind, req));
 });
+
+function respond(kind, req) {
+  if (kind === "staged") return staging.serve(req).then((r) => r || fetch(req));
+  return kind === "cache-first" ? cacheFirst(req) : networkFirst(req);
+}
+
+// D5 (spec 10.6.1): a same-origin asset body must be the one the signed manifest lists, before it is cached or returned.
+// Returns null when fine (or unverifiable because unlisted / verification is off), else the 502 to send.
+async function assetVerdict(req, res) {
+  if (!STAGING_POSSIBLE || !(res.ok && res.type === "basic")) return { cache: res.ok && res.type === "basic" };
+  const rel = staging.relOf(req.url);
+  const bytes = new Uint8Array(await res.clone().arrayBuffer());
+  const v = await staging.verifyAsset(rel, bytes);
+  if (!v.ok) {
+    broadcast({ t: "verify-failed", path: rel }).catch(() => {});
+    return { fail: true };
+  }
+  return { cache: v.listed !== false };
+}
 
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok && res.type === "basic") cache.put(req, res.clone());
+  const v = await assetVerdict(req, res);
+  if (v.fail) return verifyFailedResponse();
+  if (v.cache) cache.put(req, res.clone());
   return res;
 }
 
@@ -59,10 +143,21 @@ async function networkFirst(req) {
   const key = isNav ? new URL("./index.html", self.registration.scope).href : req;
   const net = fetch(req).then(async (res) => {
     if (isNav) {
+      if (STAGING_POSSIBLE && res.status === 200 && res.type === "basic" && !res.redirected) {
+        // D5: the page gets a signed-and-verified index.html or the old shell, never a bare network response.
+        const bytes = new Uint8Array(await res.clone().arrayBuffer());
+        const v = await staging.verifyNavigation(bytes, new TextDecoder().decode(bytes));
+        if (!v.ok) {
+          broadcast({ t: "verify-failed", path: "index.html", reason: v.reason }).catch(() => {});
+          return (await cache.match(key)) || verifyFailedResponse();
+        }
+      }
       // Only this build's own index.html may replace the offline shell (see canCacheIndex).
       if (await shellCacheable(res)) cache.put(key, res.clone());
-    } else if (res.ok && res.type === "basic") {
-      cache.put(key, res.clone());
+    } else {
+      const v = await assetVerdict(req, res);
+      if (v.fail) return (await cache.match(key)) || verifyFailedResponse();
+      if (v.cache) cache.put(key, res.clone());
     }
     return res;
   });
