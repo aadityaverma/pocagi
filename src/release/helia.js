@@ -70,7 +70,7 @@ export function blockstoreNode(helia, CID, extra = {}) {
 }
 
 // ---- CAR v1 -------------------------------------------------------------------------------------------------------
-function varint(n) {
+export function varint(n) {
   const o = [];
   while (n >= 0x80) {
     o.push((n & 0x7f) | 0x80);
@@ -79,7 +79,7 @@ function varint(n) {
   o.push(n);
   return Uint8Array.from(o);
 }
-const cat = (parts) => {
+export const cat = (parts) => {
   const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
   let off = 0;
   for (const p of parts) {
@@ -89,7 +89,7 @@ const cat = (parts) => {
   return out;
 };
 const te = new TextEncoder();
-function carHeader(rootCids) {
+export function carHeader(rootCids) {
   // dag-cbor {roots:[tag42(0x00||cid)...], version:1}; keys sorted by length then bytes.
   const parts = [Uint8Array.of(0xa2), Uint8Array.of(0x65), te.encode("roots")];
   if (rootCids.length > 23) throw new Error("too many roots");
