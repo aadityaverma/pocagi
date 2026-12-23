@@ -306,9 +306,10 @@ test("at most 2 uploads at once across all peers; 1 per peer; the counter is sha
   assert.ok(got.some((r) => r.t === "busy"));
 });
 
-test("request rate limit: busy after 8 wants in a second, repeated violations close the link", async () => {
+test("request rate limit: busy after 8 wants in a second, abuse in several seconds closes the link", async () => {
   const { data, h } = await oneChunk();
-  const { hub: server } = await serverHub(new Map([[h, data]]), { caps: { maxViolations: 3 }, env: { isMobile: () => false, now: () => 1_000_000 } });
+  let now = 1_000_000;
+  const { hub: server } = await serverHub(new Map([[h, data]]), { caps: { maxViolations: 3 }, env: { isMobile: () => false, now: () => now } });
   const client = clientHub();
   const { a, b } = await connect(server, client);
   const replies = [];
@@ -317,10 +318,17 @@ test("request rate limit: busy after 8 wants in a second, repeated violations cl
   for (let i = 1; i <= 8; i++) b.send(JSON.stringify({ t: "want", id: i, k: "c", h: "a".repeat(64) }));
   await settle();
   assert.equal(replies.filter((r) => r.t === "none").length, 8);
-  for (let i = 9; i <= 11; i++) b.send(JSON.stringify({ t: "want", id: i, k: "c", h: "a".repeat(64) }));
+  for (let i = 9; i <= 16; i++) b.send(JSON.stringify({ t: "want", id: i, k: "c", h: "a".repeat(64) }));
   await settle();
-  assert.equal(replies.filter((r) => r.t === "busy").length, 2);
-  assert.equal(a.closed, true); // third strike
+  assert.equal(replies.filter((r) => r.t === "busy" && r.retryMs === 1000).length, 8);
+  assert.equal(a.closed, false);
+  for (let second = 1; second <= 3; second++) {
+    assert.equal(a.closed, false);
+    now += 1000;
+    for (let i = 1; i <= 17; i++) b.send(JSON.stringify({ t: "want", id: second * 100 + i, k: "c", h: "a".repeat(64) }));
+    await settle();
+  }
+  assert.equal(a.closed, true); // third second of abuse
 });
 
 test("mobile: serve only on wifi/ethernet while visible; unknown connection means no", async () => {

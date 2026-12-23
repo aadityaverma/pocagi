@@ -30,10 +30,10 @@
 // whose manifestHash matches the request; its signature is still checked by the
 // caller (manifest.js verifyManifest).
 
-import { CHUNK, HIGH_WATER, STALL_MS, chunkBytes, encodeChunk, decodeChunk, Reassembler } from "../model_share.js";
+import { CHUNK, STALL_MS, DRAIN_TIMEOUT_MS, waitDrain, chunkBytes, encodeChunk, decodeChunk, Reassembler, sharedUploadSlots } from "../model_share.js";
 import { LIMITS, parseManifest, manifestHash, sha256Hex } from "./manifest.js";
 
-export { STALL_MS };
+export { STALL_MS, sharedUploadSlots };
 export const MAX_MANIFEST_BYTES = 1024 * 1024;
 export const MAX_ANNOUNCE_BYTES = 1024;
 export const MAX_BUILDS = 2;
@@ -46,18 +46,21 @@ export const DEFAULT_CAPS = Object.freeze({
   perPeerDailyBytes: 150 * MB,
   wantsPerSecond: 8,
   maxViolations: 5, // rate-limit strikes before the link is closed
+  floodWants: 64, // wants over the rate within one second: closed at once
 });
+export const STRIKE_DECAY_MS = 10_000; // one rate strike is forgiven this often
+export const MAX_BUSY_WAIT_MS = 2_000;
+/** A request must average at least this, on top of the stall time, or it is abandoned (12.1 slow-loris). */
+export const MIN_BYTES_PER_SECOND = 16 * 1024;
+export const MAX_TIMEOUTS = 3; // consecutive stalled or too-slow requests before a peer is skipped
+export const GOSSIP_INTERVAL_MS = 10_000; // 12.1: `announce` and `sync` are each 1 per 10 s per peer ...
+export const GOSSIP_BURST = 2; // ... with room for the one sent on open
+export const MAX_GOSSIP_DROPPED = 100; // ignored frames (less one per interval) before the link is closed
 const HEX64 = /^[0-9a-f]{64}$/;
-const FIVE_MIN = 5 * 60_000;
-
-/**
- * The shared upload counter of 9.5 ("MAX_UPLOADS becomes a shared counter"):
- * `model_share.js` and this module count against the same object. The default
- * lives on globalThis so both modules find it without importing each other.
- */
-export function sharedUploadSlots(g = globalThis) {
-  return (g.__pocagiUploadSlots ??= { n: 0 });
-}
+const isRecord = (msg) => msg?.schema === "pocagi.keyrot/v1" || msg?.schema === "pocagi.revoke/v1";
+const gossipLimit = (msg) => (isRecord(msg) ? LIMITS.recordBytes : MAX_ANNOUNCE_BYTES);
+export const BUDGET_KEY = "pocagi.hosting.budget.v1";
+export const MAX_BUDGET_PEERS = 256;
 
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -68,17 +71,7 @@ export function channelTransport(ch) {
     send: (d) => ch.send(d),
     close: () => ch.close?.(),
     isOpen: () => ch.readyState === "open",
-    drain() {
-      if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
-      return new Promise((resolve) => {
-        ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
-        const prev = ch.onbufferedamountlow;
-        ch.onbufferedamountlow = () => {
-          ch.onbufferedamountlow = prev ?? null;
-          resolve();
-        };
-      });
-    },
+    drain: () => waitDrain(ch),
     onMessage: (fn) => { ch.onmessage = (ev) => fn(ev.data); },
     onOpen: (fn) => { ch.onopen = fn; },
     onClose: (fn) => { ch.onclose = fn; },
@@ -100,18 +93,75 @@ class BundleLink {
     this.pending = new Map(); // id -> download state
     this.wantTimes = [];
     this.strikes = 0;
+    this.strikeAt = 0; // last strike or last forgiveness
+    this.excess = []; // times of the wants refused for rate, last second
+    this.timeouts = 0;
+    this.buckets = {}; // frame type -> {tokens, at}
+    this.dropped = { n: 0, at: owner.now() };
+    this.closeWaiters = new Set(); // reject pending drains when the link goes away
     transport.onMessage((data) => this.onMessage(data));
     const open = () => this.owner.advertiseTo(this);
     if (transport.isOpen()) open();
     else transport.onOpen(open);
     transport.onClose(() => {
       for (const d of [...this.pending.values()]) d.fail("closed");
+      this.abortSends();
       this.owner.removePeer(peerId, this);
     });
   }
 
+  /** Token bucket per frame type. A frame over the rate is ignored; a peer that keeps sending is closed. */
+  allow(type) {
+    const now = this.owner.now();
+    const b = (this.buckets[type] ??= { tokens: GOSSIP_BURST, at: now });
+    b.tokens = Math.min(GOSSIP_BURST, b.tokens + Math.max(0, now - b.at) / GOSSIP_INTERVAL_MS);
+    b.at = now;
+    if (b.tokens >= 1) {
+      b.tokens -= 1;
+      return true;
+    }
+    const d = this.dropped;
+    const forgiven = Math.floor((now - d.at) / GOSSIP_INTERVAL_MS);
+    if (forgiven > 0) {
+      d.n = Math.max(0, d.n - forgiven);
+      d.at = now;
+    }
+    if (++d.n > MAX_GOSSIP_DROPPED) this.violation(`${type} flood`);
+    return false;
+  }
+
   send(obj) {
     this.ch.send(JSON.stringify(obj));
+  }
+
+  abortSends() {
+    for (const fail of [...this.closeWaiters]) fail(new Error("closed"));
+  }
+
+  /** `transport.drain()` bounded by the link: rejects on close and after `drainMs`, whatever the adapter does. */
+  drain() {
+    return new Promise((resolve, reject) => {
+      let timer = null;
+      const done = (err) => {
+        clearTimeout(timer);
+        this.closeWaiters.delete(done);
+        if (err) reject(err);
+        else resolve();
+      };
+      this.closeWaiters.add(done);
+      timer = setTimeout(() => done(new Error("drain timeout")), this.owner.drainMs);
+      timer?.unref?.();
+      this.ch.drain().then(() => done(), (e) => done(e));
+    });
+  }
+
+  close() {
+    this.abortSends();
+    try {
+      this.ch.close();
+    } catch {
+      /* already closed */
+    }
   }
 
   /** Protocol violation: the peer is bad for the session and the link is closed. */
@@ -120,11 +170,7 @@ class BundleLink {
     this.owner.stats.violations++;
     console.info(`Bundle: ${this.peerId} violated the protocol (${why}); closing`);
     for (const d of [...this.pending.values()]) d.fail("violation");
-    try {
-      this.ch.close();
-    } catch {
-      /* already closed */
-    }
+    this.close();
     this.owner.removePeer(this.peerId, this);
   }
 
@@ -135,6 +181,9 @@ class BundleLink {
       const d = c && this.pending.get(c.id);
       if (!d) return; // unsolicited binary: dropped
       if (c.payload.length > CHUNK) return this.violation("frame over 16 KiB");
+      if (c.payload.length === 0) return this.violation("empty frame");
+      if (c.seq >= Math.ceil(d.limit / 1024) + 1) return this.violation("frame sequence out of range");
+      const before = d.reasm ? d.reasm.got : d.early.length;
       if (d.reasm) {
         d.reasm.add(c.seq, c.payload);
         if (d.reasm.got > d.reasm.size) return this.violation("more bytes than meta.size");
@@ -142,7 +191,7 @@ class BundleLink {
         d.early.push(c);
         if (d.early.length > Math.ceil(d.limit / CHUNK) + 1) return this.violation("too many frames before meta");
       }
-      d.touch();
+      if ((d.reasm ? d.reasm.got : d.early.length) > before) d.touch(); // only progress restarts the stall timer
       d.check();
       return;
     }
@@ -156,13 +205,13 @@ class BundleLink {
     if (!m || typeof m !== "object") return;
     switch (m.t) {
       case "sync":
-        this.owner.advertiseTo(this);
+        if (this.allow("sync")) this.owner.advertiseTo(this);
         break;
       case "have":
         this.onHave(m);
         break;
-      case "announce":
-        this.owner.onAnnounceFrom(this, m.msg, data);
+      case "announce": // latest-build hints and, with their own bucket, rotation and revoke records (8.4)
+        if (this.allow(isRecord(m.msg) ? "record" : "announce")) this.owner.onAnnounceFrom(this, m.msg, data);
         break;
       case "want":
         this.serve(m);
@@ -191,7 +240,7 @@ class BundleLink {
       case "none":
       case "busy": {
         const d = this.pending.get(m.id);
-        if (d) d.fail(m.t);
+        if (d) d.fail(m.t, m.retryMs);
         break;
       }
       default:
@@ -210,20 +259,32 @@ class BundleLink {
 
   // ---- serving -----------------------------------------------------------
 
-  /** Rate limit (9.5). Returns false after answering `busy` (or closing the link). */
-  rateOk() {
+  /**
+   * Rate limit (9.5). Returns 0 when the want may be served, else how long the peer should wait (the link is closed on
+   * sustained abuse). A requester that backs off after `busy` overshoots by a few and earns no strike; a second in which
+   * it sends over twice the rate is one strike, and strikes decay.
+   */
+  rateWait() {
     const now = this.owner.now();
+    const { wantsPerSecond, maxViolations, floodWants } = this.owner.caps;
     this.wantTimes = this.wantTimes.filter((t) => now - t < 1000);
-    if (this.wantTimes.length >= this.owner.caps.wantsPerSecond) {
-      this.strikes++;
-      if (this.strikes >= this.owner.caps.maxViolations) {
-        this.violation("request rate");
-        return false;
-      }
-      return false;
+    if (this.wantTimes.length < wantsPerSecond) {
+      this.wantTimes.push(now);
+      return 0;
     }
-    this.wantTimes.push(now);
-    return true;
+    this.excess = this.excess.filter((t) => now - t < 1000);
+    this.excess.push(now);
+    const forgiven = Math.floor((now - this.strikeAt) / STRIKE_DECAY_MS);
+    if (forgiven > 0) {
+      this.strikes = Math.max(0, this.strikes - forgiven);
+      this.strikeAt = now;
+    }
+    if (this.excess.length === wantsPerSecond + 1) {
+      if (!this.strikes) this.strikeAt = now;
+      this.strikes++;
+    }
+    if (this.strikes >= maxViolations || this.excess.length > floodWants) this.violation("request rate");
+    return Math.max(1, this.wantTimes[0] + 1000 - now);
   }
 
   async serve(m) {
@@ -240,8 +301,9 @@ class BundleLink {
 
   async serve1(m, id) {
     const o = this.owner;
-    if (!this.rateOk()) {
-      if (!this.bad) this.send({ t: "busy", id });
+    const retryMs = this.rateWait();
+    if (retryMs) {
+      if (!this.bad) this.send({ t: "busy", id, retryMs });
       return;
     }
     if (m.k !== "c" && m.k !== "m") return this.send({ t: "none", id });
@@ -269,7 +331,12 @@ class BundleLink {
       this.send({ t: "meta", id, size: bytes.length });
       const frames = chunkBytes(bytes);
       for (let i = 0; i < frames.length; i++) {
-        await this.ch.drain();
+        try {
+          await this.drain();
+        } catch {
+          this.close(); // closed, or the peer stopped reading
+          return;
+        }
         if (!this.ch.isOpen()) return;
         this.ch.send(encodeChunk(id, i, frames[i]));
         sent += frames[i].length;
@@ -305,7 +372,12 @@ class BundleLink {
   download1(k, h, { limit, size, stallMs }) {
     const id = this.owner.nextId++;
     return new Promise((resolve, reject) => {
-      let timer;
+      let timer, deadline;
+      const stop = () => {
+        clearTimeout(timer);
+        clearTimeout(deadline);
+        this.pending.delete(id);
+      };
       const state = {
         limit,
         size, // expected exact size when the manifest told us
@@ -321,20 +393,22 @@ class BundleLink {
           clearTimeout(timer);
           timer = setTimeout(() => state.fail("stall"), stallMs);
         },
-        fail: (why) => {
-          clearTimeout(timer);
-          this.pending.delete(id);
-          reject(new Error(why));
+        fail: (why, retryMs) => {
+          stop();
+          if (why === "stall" || why === "too-slow") this.timeouts++;
+          reject(Object.assign(new Error(why), { retryMs }));
         },
         done: (n) => {
-          clearTimeout(timer);
-          this.pending.delete(id);
+          stop();
+          this.timeouts = 0;
           const out = state.reasm?.finish(n);
           if (out) resolve(out);
           else reject(new Error("incomplete"));
         },
       };
       this.pending.set(id, state);
+      // the overall deadline of this request: no sequence of frames moves it
+      deadline = setTimeout(() => state.fail("too-slow"), stallMs + ((size ?? limit) / this.owner.minBytesPerSecond) * 1000);
       state.touch();
       try {
         this.send({ t: "want", id, k, h });
@@ -358,9 +432,10 @@ export class BundlePeers {
    * @param {{mark:(cat:string,n:number)=>void}} [deps.meter] (installBundlePeers passes globalThis.pocagiMeter)
    * @param {object} [deps.env] {now, isMobile, connectionType, visible}; absent = desktop, always allowed (see browserEnv)
    * @param {(msg:object, peerId:string)=>void} [deps.onAnnounce] a parsed announcement from a peer (hint only)
-   * @param {{load:()=>object|null, save:(o:object)=>void}} [deps.persist] daily budget persistence
+   * @param {{load:()=>object|null, save:(o:object)=>void}} [deps.persist] daily budget persistence, re-read before each
+   *        use so tabs share it (installBundlePeers passes localStorage)
    */
-  constructor({ store, committed, storageLow, caps, meter, env, onAnnounce, persist, slots, stallMs = STALL_MS, busyRetryMs = 500, chunkSize = LIMITS.chunkSize } = {}) {
+  constructor({ store, committed, storageLow, caps, meter, env, onAnnounce, persist, slots, stallMs = STALL_MS, busyRetryMs = 500, chunkSize = LIMITS.chunkSize, drainMs = DRAIN_TIMEOUT_MS, minBytesPerSecond = MIN_BYTES_PER_SECOND } = {}) {
     this.store = store;
     this.committed = committed;
     this.storageLow = storageLow;
@@ -371,18 +446,15 @@ export class BundlePeers {
     this.persist = persist;
     this.slots = slots || { n: 0 };
     this.stallMs = stallMs;
+    this.drainMs = drainMs;
+    this.minBytesPerSecond = minBytesPerSecond;
     this.busyRetryMs = busyRetryMs;
     this.chunkSize = chunkSize;
     this.peers = new Map();
     this.nextId = 1;
     this.stats = { fromPeers: 0, rejected: 0, violations: 0, served: 0, servedBytes: 0 };
     this.budget = { day: null, total: 0, peers: {} };
-    try {
-      const b = persist?.load?.();
-      if (b && typeof b.day === "string" && Number.isFinite(b.total)) this.budget = { day: b.day, total: b.total, peers: b.peers || {} };
-    } catch {
-      /* a broken store only resets the budget */
-    }
+    this.syncBudget();
     this.hiddenSince = null;
   }
 
@@ -399,11 +471,31 @@ export class BundlePeers {
 
   // ---- caps (9.5) ----
 
+  /** Today's budget: ours merged with what is stored (another tab, or this one before a reload). The larger wins. */
+  syncBudget() {
+    try {
+      const b = this.persist?.load?.();
+      if (!b || typeof b.day !== "string" || !Number.isFinite(b.total)) return;
+      if (this.budget.day !== null && b.day < this.budget.day) return;
+      if (b.day !== this.budget.day) this.budget = { day: b.day, total: 0, peers: {} };
+      this.budget.total = Math.max(this.budget.total, b.total);
+      for (const [id, n] of Object.entries(b.peers || {})) {
+        if (Number.isFinite(n)) this.budget.peers[id] = Math.max(this.budget.peers[id] || 0, n);
+      }
+    } catch {
+      /* a broken store only resets the budget */
+    }
+  }
   rollDay() {
+    this.syncBudget();
     const day = utcDay(this.now());
     if (this.budget.day !== day) this.budget = { day, total: 0, peers: {} };
   }
-  /** Bytes still allowed to `peerId` today: the smaller of the daily and per-peer allowance. */
+  /**
+   * Bytes still allowed to `peerId` today: the smaller of the daily and per-peer allowance.
+   * LIMIT: a data channel carries no stable identity, the id is the peer's own choice, so a peer that changes its id
+   * gets a new per-peer allowance. Only the daily total bounds such a peer.
+   */
   budgetLeft(peerId) {
     this.rollDay();
     return Math.min(this.caps.dailyBytes - this.budget.total, this.caps.perPeerDailyBytes - (this.budget.peers[peerId] || 0));
@@ -412,6 +504,10 @@ export class BundlePeers {
     this.rollDay();
     this.budget.total += n;
     this.budget.peers[peerId] = (this.budget.peers[peerId] || 0) + n;
+    const used = Object.entries(this.budget.peers);
+    if (used.length > MAX_BUDGET_PEERS) { // made-up ids must not fill the store: forget the smallest users
+      this.budget.peers = Object.fromEntries(used.sort((a, b) => b[1] - a[1]).slice(0, MAX_BUDGET_PEERS));
+    }
     this.stats.servedBytes += n;
     this.stats.served++;
     try {
@@ -491,22 +587,22 @@ export class BundlePeers {
 
   /** Peers (not bad) that advertise `build`, or any build when `build` is omitted. */
   peersFor(build) {
-    return [...this.peers.values()].filter((p) => !p.bad && (build === undefined || p.builds.has(String(build))));
+    return [...this.peers.values()].filter((p) => !p.bad && p.timeouts < MAX_TIMEOUTS && (build === undefined || p.builds.has(String(build))));
   }
 
   // ---- announcements (8.1, 8.3): a hint, relayed verbatim ----
 
   onAnnounceFrom(link, msg, raw) {
-    if (!msg || typeof msg !== "object" || JSON.stringify(msg).length > MAX_ANNOUNCE_BYTES) return; // dropped unparsed-ish
+    if (!msg || typeof msg !== "object" || JSON.stringify(msg).length > gossipLimit(msg)) return; // dropped unparsed-ish
     try {
       this.onAnnounce?.(msg, link.peerId);
     } catch {
       /* the consumer must not break the link */
     }
   }
-  /** Send a signed announcement to every peer (the caller applies the 10 min rule of 8.3). */
+  /** Send a signed announcement or record to every peer (the caller applies the 10 min rule of 8.3). */
   announce(msg) {
-    if (JSON.stringify(msg).length > MAX_ANNOUNCE_BYTES) return 0;
+    if (JSON.stringify(msg).length > gossipLimit(msg)) return 0;
     let n = 0;
     for (const link of this.peers.values()) {
       try {
@@ -537,7 +633,9 @@ export class BundlePeers {
         return await link.download(k, h, { ...opts, stallMs: this.stallMs });
       } catch (e) {
         if (String(e?.message) !== "busy" || tries >= 5 || link.bad) throw e;
-        await new Promise((r) => setTimeout(r, this.busyRetryMs));
+        // back off: what the server asked for (bounded), else a little longer each time
+        const asked = Number.isFinite(e.retryMs) ? Math.min(e.retryMs, MAX_BUSY_WAIT_MS) : 0;
+        await new Promise((r) => setTimeout(r, Math.max(asked, this.busyRetryMs * (tries + 1))));
       }
     }
   }
@@ -608,9 +706,17 @@ export function browserEnv(g = globalThis) {
   };
 }
 
+/** The daily budget in localStorage: survives a reload and is shared by the tabs of this origin. */
+export function browserPersist(g = globalThis, key = BUDGET_KEY) {
+  return { // every access may throw (private mode, blocked storage); the hub catches it
+    load: () => JSON.parse(g.localStorage.getItem(key) ?? "null"),
+    save: (o) => g.localStorage.setItem(key, JSON.stringify(o)),
+  };
+}
+
 /** Browser wiring: creates the hub and publishes it for the egui mesh. */
 export function installBundlePeers(deps, g = globalThis) {
-  const hub = new BundlePeers({ env: browserEnv(g), meter: g.pocagiMeter, slots: sharedUploadSlots(g), ...deps });
+  const hub = new BundlePeers({ env: browserEnv(g), meter: g.pocagiMeter, slots: sharedUploadSlots(g), persist: browserPersist(g), ...deps });
   g.pocagiBundle = hub;
   return hub;
 }

@@ -25,6 +25,14 @@ export const STALL_MS = 10_000;
 export const MAX_UPLOADS = 2;
 export const SHARD_RE = /params_shard_\d+\.bin$/;
 
+/**
+ * The shared upload counter of R0 9.5: this module (channel 1) and release/peer.js (channel 2) count against the same
+ * object, so at most MAX_UPLOADS uploads run across both. It lives on globalThis so separate bundles find it too.
+ */
+export function sharedUploadSlots(g = globalThis) {
+  return (g.__pocagiUploadSlots ??= { n: 0 });
+}
+
 // ---------- pure helpers ----------
 
 export function chunkBytes(bytes, size = CHUNK) {
@@ -103,19 +111,50 @@ export function repoFromModelUrl(modelUrl) {
   return new URL(modelUrl).pathname.replace(/^\/|\/$/g, "");
 }
 
-// ---------- a link to one peer ----------
+export const DRAIN_TIMEOUT_MS = 30_000;
+const drainHooks = new WeakMap(); // channel -> Set of waiters to wake on close/error
 
-function waitDrain(ch) {
-  if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
-  return new Promise((resolve) => {
-    ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
-    const prev = ch.onbufferedamountlow;
-    ch.onbufferedamountlow = () => {
-      ch.onbufferedamountlow = prev ?? null;
-      resolve();
+function closeWaiters(ch) {
+  let set = drainHooks.get(ch);
+  if (set) return set;
+  drainHooks.set(ch, (set = new Set()));
+  for (const ev of ["onclose", "onerror"]) {
+    const prev = ch[ev];
+    ch[ev] = (e) => {
+      for (const wake of [...set]) wake(new Error("closed"));
+      prev?.call(ch, e);
     };
+  }
+  return set;
+}
+
+/**
+ * Wait until the send buffer has room. Always settles: resolves when it drains, rejects when the channel closes or
+ * errors, or after `timeoutMs` (a peer that stops reading), so the caller's upload slot is released.
+ */
+export function waitDrain(ch, timeoutMs = DRAIN_TIMEOUT_MS) {
+  if (ch.readyState !== undefined && ch.readyState !== "open") return Promise.reject(new Error("closed"));
+  if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const waiters = closeWaiters(ch);
+    const prevLow = ch.onbufferedamountlow;
+    let timer = null;
+    const done = (err) => {
+      clearTimeout(timer);
+      waiters.delete(done);
+      ch.onbufferedamountlow = prevLow ?? null;
+      if (err) reject(err);
+      else resolve();
+    };
+    timer = setTimeout(() => done(new Error("drain timeout")), timeoutMs);
+    timer?.unref?.(); // Node tests: a stuck fake channel must not hold the process
+    waiters.add(done);
+    ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
+    ch.onbufferedamountlow = () => done();
   });
 }
+
+// ---------- a link to one peer ----------
 
 class PeerLink {
   constructor(peerId, channel, owner) {
@@ -189,12 +228,14 @@ class PeerLink {
 
   /** Serve a cached shard, read-only, at most MAX_UPLOADS at once. */
   async serve(id, url) {
-    if (!SHARD_RE.test(String(url)) || this.uploading >= MAX_UPLOADS || this.owner.uploading >= MAX_UPLOADS) {
-      this.send({ t: this.uploading >= MAX_UPLOADS || this.owner.uploading >= MAX_UPLOADS ? "busy" : "none", id });
+    const full = this.uploading >= MAX_UPLOADS || this.owner.slots.n >= MAX_UPLOADS;
+    if (!SHARD_RE.test(String(url)) || full) {
+      this.send({ t: full ? "busy" : "none", id });
       return;
     }
     this.uploading++;
     this.owner.uploading++;
+    this.owner.slots.n++;
     try {
       const bytes = await this.owner.readCached(url);
       if (!bytes) {
@@ -204,7 +245,12 @@ class PeerLink {
       this.send({ t: "meta", id, size: bytes.length });
       const chunks = chunkBytes(bytes);
       for (let i = 0; i < chunks.length; i++) {
-        await waitDrain(this.ch);
+        try {
+          await waitDrain(this.ch, this.owner.drainMs);
+        } catch {
+          this.ch.close?.(); // closed, or the peer stopped reading
+          return;
+        }
         if (this.ch.readyState !== "open") return;
         this.ch.send(encodeChunk(id, i, chunks[i]));
       }
@@ -218,6 +264,7 @@ class PeerLink {
     } finally {
       this.uploading--;
       this.owner.uploading--;
+      this.owner.slots.n--;
     }
   }
 
@@ -284,8 +331,11 @@ export class ModelShare {
    * @param {() => Promise<string[]>} deps.listCachedShards cached shard URLs
    * @param {(url:string) => Promise<Uint8Array|null>} deps.readCached
    * @param {number} [deps.stallMs]
+   * @param {{n:number}} [deps.slots] upload counter; default: the one shared with release/peer.js
    */
-  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000, busyRetryMs = 500 }) {
+  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000, busyRetryMs = 500, slots = sharedUploadSlots(), drainMs = DRAIN_TIMEOUT_MS }) {
+    this.slots = slots;
+    this.drainMs = drainMs;
     this.listCachedShards = listCachedShards;
     this.readCached = readCached;
     this.stallMs = stallMs;
