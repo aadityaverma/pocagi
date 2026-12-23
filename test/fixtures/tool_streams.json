@@ -1,0 +1,71 @@
+{
+  "_note": "Recorded shapes of streamed tool calls per provider (hand-written from each server's documented chunk format; no network). Each case: the SSE data chunks in order and the calls the accumulator must return.",
+  "openai": {
+    "chunks": [
+      {"id": "c1", "choices": [{"index": 0, "delta": {"role": "assistant", "content": null}, "finish_reason": null}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_A", "type": "function", "function": {"name": "web_search", "arguments": ""}}]}}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{\"qu"}}]}}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "ery\": \"revenue 2026\"}"}}]}}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "id": "call_B", "type": "function", "function": {"name": "render_widget", "arguments": "{\"nodes\":"}}]}}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "function": {"arguments": "[{\"type\":\"text\",\"md\":\"hi\"}]}"}}]}}]},
+      {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+      {"choices": [], "usage": {"completion_tokens": 31}}
+    ],
+    "finish": "tool_calls",
+    "calls": [
+      {"id": "call_A", "name": "web_search", "arguments": {"query": "revenue 2026"}},
+      {"id": "call_B", "name": "render_widget", "arguments": {"nodes": [{"type": "text", "md": "hi"}]}}
+    ]
+  },
+  "llamacpp": {
+    "chunks": [
+      {"choices": [{"finish_reason": null, "index": 0, "delta": {"role": "assistant", "content": null}}], "object": "chat.completion.chunk"},
+      {"choices": [{"finish_reason": null, "index": 0, "delta": {"tool_calls": [{"index": 0, "id": "Xk2uWl5mZ", "type": "function", "function": {"name": "web_search", "arguments": "{\""}}]}}]},
+      {"choices": [{"finish_reason": null, "index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "query"}}]}}]},
+      {"choices": [{"finish_reason": null, "index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "\":\"lfm3\"}"}}]}}]},
+      {"choices": [{"finish_reason": "tool_calls", "index": 0, "delta": {}}]}
+    ],
+    "finish": "tool_calls",
+    "calls": [{"id": "Xk2uWl5mZ", "name": "web_search", "arguments": {"query": "lfm3"}}]
+  },
+  "ollama": {
+    "chunks": [
+      {"id": "chatcmpl-7", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "", "tool_calls": [{"id": "call_o1", "index": 0, "type": "function", "function": {"name": "web_search", "arguments": "{\"query\":\"pune weather\"}"}}]}, "finish_reason": null}]},
+      {"id": "chatcmpl-7", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": "tool_calls"}]}
+    ],
+    "finish": "tool_calls",
+    "calls": [{"id": "call_o1", "name": "web_search", "arguments": {"query": "pune weather"}}]
+  },
+  "ollama_no_index_two_calls_object_args": {
+    "chunks": [
+      {"choices": [{"index": 0, "delta": {"role": "assistant", "content": "", "tool_calls": [
+        {"id": "call_x", "type": "function", "function": {"name": "web_search", "arguments": {"query": "a"}}},
+        {"id": "call_y", "type": "function", "function": {"name": "fetch", "arguments": {"url": "https://example.org/"}}}
+      ]}, "finish_reason": null}]},
+      {"choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": "stop"}]}
+    ],
+    "finish": "stop",
+    "calls": [
+      {"id": "call_x", "name": "web_search", "arguments": {"query": "a"}},
+      {"id": "call_y", "name": "fetch", "arguments": {"url": "https://example.org/"}}
+    ]
+  },
+  "cut_off": {
+    "chunks": [
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_c", "type": "function", "function": {"name": "render_widget", "arguments": "{\"nodes\": [{\"type\":"}}]}}]},
+      {"choices": [{"index": 0, "delta": {}, "finish_reason": "length"}]}
+    ],
+    "finish": "length",
+    "calls": [{"id": "call_c", "name": "render_widget", "arguments": {}, "argumentsError": "The arguments are not valid JSON (the reply may have been cut off)."}]
+  },
+  "text_then_call_no_id": {
+    "chunks": [
+      {"choices": [{"index": 0, "delta": {"content": "Let me look. "}}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"name": "web_search", "arguments": "\"{\\\"query\\\":\\\"x\\\"}\""}}]}}]},
+      {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}
+    ],
+    "finish": "tool_calls",
+    "text": "Let me look. ",
+    "calls": [{"id": "call_1", "name": "web_search", "arguments": {"query": "x"}}]
+  }
+}

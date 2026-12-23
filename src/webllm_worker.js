@@ -31,11 +31,17 @@ function postProgress({ text, progress }) {
   self.postMessage({ type: "progress", data: { text, progress: progress || 0 } });
 }
 
-async function createEngine(name) {
+// Who answered (server engines only): host and whether a fallback provider took over.
+function postProvider() {
+  if (engine?.name !== "openai") return;
+  self.postMessage({ type: "provider", data: { host: engine.host ?? "", switched: (engine.index ?? 0) > 0 } });
+}
+
+async function createEngine(name, cfg = {}) {
   if (name === "openai") {
-    const { createOpenAICompatEngine } = await import("./ui/engines/openai_compat.js");
+    const { createServerEngine } = await import("./ui/engines/openai_compat.js");
     // Bytes that leave/enter the browser go to the privacy meter on the main thread.
-    return assertEngine(createOpenAICompatEngine({ onBytes: (b) => self.postMessage({ type: "meter", data: b }) }));
+    return assertEngine(createServerEngine(cfg, { onBytes: (b) => self.postMessage({ type: "meter", data: b }) }));
   }
   if (name === "transformers") {
     const { createTransformersEngine } = await import("./ui/engines/transformers.js");
@@ -98,7 +104,7 @@ async function handleMessage(event) {
       if (choice.engine === "transformers" && choice.reason !== "requested") {
         postProgress({ text: `Using the compatible CPU engine (${choice.reason})`, progress: 0 });
       }
-      engine = await createEngine(choice.engine);
+      engine = await createEngine(choice.engine, cfg);
       if (engine.name === "transformers" && /-MLC/.test(cfg.mlcModelId ?? cfg.modelId ?? "")) {
         cfg.modelId = cpuEquivalent(cfg.mlcModelId ?? cfg.modelId);
         delete cfg.mlcModelId;
@@ -120,14 +126,18 @@ async function handleMessage(event) {
       try {
         loaded = await engine.load(cfg, postProgress);
         if (engine.name === "openai") {
-          // The engine holds the key in memory; drop it from the worker's copies.
+          // The engine holds the key(s) in memory; drop them from the worker's copies.
           delete cfg.apiKey;
           delete currentConfig.apiKey;
+          delete cfg.fallback;
+          delete currentConfig.fallback;
         }
       } catch (e) {
         if (engine.name === "openai") {
           delete cfg.apiKey;
           delete currentConfig.apiKey;
+          delete cfg.fallback;
+          delete currentConfig.fallback;
         }
         // A limit the probe did not cover can still fail at device creation.
         if (engine.name !== "webllm" || !isGpuCapabilityError(e)) throw e;
@@ -162,6 +172,7 @@ async function handleMessage(event) {
       }
       // Shards the HF tree vouches for: main thread re-verifies and offers them via Helia.
       if (cfg.shareModel && modelShards.length) self.postMessage({ type: "share_provide", data: { shards: modelShards } });
+      postProvider();
       self.postMessage({ type: "ready", data: { engine: engine.name, model: loaded, plan, deviceMemoryGB: deviceMemoryGB ?? null } });
     } else if (type === "catalog") {
       // The picker's data: every model either engine can run, judged against this device.
@@ -215,6 +226,7 @@ async function handleMessage(event) {
         data: { elapsedMs: res.elapsedMs, tokens: res.tokens ?? tokenCount, context },
       });
       activeReq = null;
+      postProvider();
     } else if (type === "interrupt") {
       // Ends the running generation, which then reports "finished" normally.
       // A stale interrupt for a previous request must not kill the new one.
@@ -239,7 +251,7 @@ async function handleMessage(event) {
     } else {
       errorMsg = `${typeof error}: ${String(error)}`;
     }
-    self.postMessage({ type: "error", req: event.data?.req ?? null, data: errorMsg });
+    self.postMessage({ type: "error", req: event.data?.req ?? null, data: errorMsg, code: error?.code, retryAfterMs: error?.retryAfterMs });
   }
 }
 
@@ -260,6 +272,8 @@ self.onmessage = (event) => {
         type: "error",
         req: event.data?.req ?? null,
         data: String(error?.message ?? error),
+        code: error?.code,
+        retryAfterMs: error?.retryAfterMs,
       });
     });
 };

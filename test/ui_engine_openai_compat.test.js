@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import {
   createOpenAICompatEngine, describeEndpoint, detectProvider, normalizeBaseUrl, scrubSecrets,
-  PRESETS, applyPreset, dropEmpty, unsetIfEmpty, isFreeSlug, createFallbackChain,
+  PRESETS, applyPreset, dropEmpty, unsetIfEmpty, isFreeSlug, createFallbackChain, createServerEngine,
 } from "../src/ui/engines/openai_compat.js";
 import { assertEngine } from "../src/ui/engine.js";
 import { chooseEngine } from "../src/ui/engines/select.js";
@@ -453,4 +453,29 @@ test("personal data is masked in prompts sent to a cloud host, on by default, an
   await e.load(cfg);
   await e.chat({ messages: [{ role: "user", content: "mail jane@example.com" }] });
   assert.equal(seen.find((s) => s.method === "POST").body.messages[0].content, "mail jane@example.com");
+});
+
+test("createServerEngine: a plain engine without fallback; with fallback, primary first and each key stays with its host", async () => {
+  assert.equal(createServerEngine({ baseUrl: "https://a.example", modelId: "m" }).index, undefined);
+  const f = await startFake();
+  try {
+    const models = (id) => (_q, res) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ data: [{ id }] })); };
+    f.on("a.example/v1/models", models("m"));
+    f.on("a.example/v1/chat/completions", status(429, { "retry-after": "1" }));
+    f.on("b.example/v1/models", models("n"));
+    f.on("b.example/v1/chat/completions", sse(["from b"]));
+    const cfg = { baseUrl: "https://a.example", modelId: "m", apiKey: "sk-primary-0123456789", allowCloud: true, fallback: [{ baseUrl: "https://b.example", modelId: "n", apiKey: "sk-backup-0123456789" }] };
+    const e = createServerEngine(cfg, { fetchImpl: f.fetchImpl });
+    await e.load(cfg);
+    assert.equal(e.index, 0);
+    assert.equal(e.host, "a.example");
+    assert.equal((await e.chat(chatReq())).text, "from b");
+    assert.equal(e.index, 1);
+    assert.equal(e.host, "b.example");
+    for (const r of f.seen) {
+      const s = JSON.stringify(r);
+      if (s.includes("b.example")) assert.ok(!s.includes("sk-primary"), "the primary key never reaches the backup host");
+      if (s.includes("a.example")) assert.ok(!s.includes("sk-backup"));
+    }
+  } finally { f.close(); }
 });

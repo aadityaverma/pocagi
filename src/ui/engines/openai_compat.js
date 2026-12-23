@@ -126,8 +126,13 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
   const eng = {
     name: "openai",
     // Honest default; load() raises it for providers that really constrain decoding.
-    capabilities: { constrained: false },
+    // tools: this engine sends `req.tools` and returns the model's tool calls (see chat()).
+    capabilities: { constrained: false, tools: true },
     ctx: DEFAULT_CTX,
+    /** The server's host (no path, no key), or "" before load. */
+    get host() {
+      try { return base ? new URL(base).host : ""; } catch { return ""; }
+    },
 
     async load(config, onProgress) {
       cfg = applyPreset(config);
@@ -181,63 +186,26 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
       return `${cfg.modelId} @ ${new URL(base).host}`;
     },
 
+    /**
+     * req: { messages, temperature?, maxTokens?, seed?, sampling?, responseFormat?,
+     *        tools?: [{name, description, parameters}], toolChoice?, signal? }
+     * Returns { text, tokens, finish, elapsedMs, toolCalls? } where toolCalls is
+     * [{id, name, arguments: object, argumentsError?}] (see createToolCallAccumulator).
+     */
     async chat(req, onToken) {
       if (!cfg) throw new Error("Generator not initialized");
       const startedAt = now();
-      controller = new AbortController();
-      const body = buildBody(req);
-      // Personal data (card, Aadhaar, PAN, email, phone) is masked before a prompt goes to a
-      // non-local host. On by default; cfg.maskPII === false turns it off.
-      eng.lastMasked = {};
-      if (endpoint.kind === "cloud" && cfg.maskPII !== false) {
-        const m = maskMessages(body.messages, { mode: cfg.maskMode ?? "redact", salt: cfg.maskSalt ?? "" });
-        body.messages = m.messages;
-        eng.lastMasked = m.found;
-      }
-      let res;
+      if (req.signal?.aborted) return { text: "", tokens: 0, finish: "abort", elapsedMs: 0 };
+      const ctl = new AbortController();
+      controller = ctl;
+      const onAbort = () => ctl.abort();
+      req.signal?.addEventListener?.("abort", onAbort, { once: true });
       try {
-        res = await send("POST", "/chat/completions", body, controller.signal);
-      } catch (e) {
-        if (isAbort(e)) return { text: "", tokens: 0, finish: "abort", elapsedMs: now() - startedAt };
-        throw e;
-      }
-      if (!res.ok) throw await httpError(res);
-
-      let text = "";
-      let chunks = 0;
-      let usageTokens;
-      let finish = null;
-      const handle = (obj) => {
-        if (obj.error) throw new Error(scrub(`The server reported an error: ${obj.error.message ?? JSON.stringify(obj.error)}`));
-        const choice = obj.choices?.[0];
-        const delta = choice?.delta?.content ?? choice?.text ?? choice?.message?.content;
-        if (delta) {
-          text += delta;
-          chunks += 1;
-          onToken?.(delta);
-        }
-        if (choice?.finish_reason) finish = choice.finish_reason;
-        if (obj.usage && typeof obj.usage.completion_tokens === "number") usageTokens = obj.usage.completion_tokens;
-      };
-      try {
-        const ctype = res.headers?.get?.("content-type") ?? "";
-        if (!res.body || /application\/json/i.test(ctype)) {
-          // A server that ignored stream:true. Still usable.
-          const raw = await res.text();
-          onBytes?.({ received: bytes(raw) });
-          handle(JSON.parse(raw));
-        } else {
-          await readSSE(res.body, handle);
-        }
-      } catch (e) {
-        if (isAbort(e) || controller.signal.aborted) finish = "abort";
-        else if (e instanceof SyntaxError) throw new Error("The server sent a reply that is not valid OpenAI-style JSON. Check that the address points at an OpenAI-compatible /v1 API.");
-        else if (e instanceof TypeError) throw netError(e);
-        else throw e;
+        return await chatOnce(req, onToken, ctl, startedAt);
       } finally {
-        controller = null;
+        req.signal?.removeEventListener?.("abort", onAbort);
+        if (controller === ctl) controller = null;
       }
-      return { text, tokens: usageTokens ?? chunks, finish, elapsedMs: now() - startedAt };
     },
 
     interrupt() {
@@ -252,6 +220,68 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
   };
 
   // ---- internals ----------------------------------------------------------
+
+  async function chatOnce(req, onToken, controller, startedAt) {
+    const body = buildBody(req);
+    // Personal data (card, Aadhaar, PAN, email, phone) is masked before a prompt goes to a
+    // non-local host. On by default; cfg.maskPII === false turns it off.
+    eng.lastMasked = {};
+    if (endpoint.kind === "cloud" && cfg.maskPII !== false) {
+      const m = maskMessages(body.messages, { mode: cfg.maskMode ?? "redact", salt: cfg.maskSalt ?? "" });
+      body.messages = m.messages;
+      eng.lastMasked = m.found;
+    }
+    let res;
+    try {
+      res = await send("POST", "/chat/completions", body, controller.signal);
+    } catch (e) {
+      if (isAbort(e)) return { text: "", tokens: 0, finish: "abort", elapsedMs: now() - startedAt };
+      throw e;
+    }
+    if (!res.ok) throw await httpError(res);
+
+    let text = "";
+    let chunks = 0;
+    let usageTokens;
+    let finish = null;
+    const calls = createToolCallAccumulator();
+    const handle = (obj) => {
+      if (obj.error) throw new Error(scrub(`The server reported an error: ${obj.error.message ?? JSON.stringify(obj.error)}`));
+      const choice = obj.choices?.[0];
+      const tc = choice?.delta?.tool_calls ?? choice?.message?.tool_calls;
+      if (Array.isArray(tc)) calls.push(tc);
+      const fc = choice?.delta?.function_call ?? choice?.message?.function_call; // legacy single-call shape
+      if (fc) calls.push([{ index: 0, function: fc }]);
+      const delta = choice?.delta?.content ?? choice?.text ?? choice?.message?.content;
+      if (delta) {
+        text += delta;
+        chunks += 1;
+        onToken?.(delta);
+      }
+      if (choice?.finish_reason) finish = choice.finish_reason;
+      if (obj.usage && typeof obj.usage.completion_tokens === "number") usageTokens = obj.usage.completion_tokens;
+    };
+    try {
+      const ctype = res.headers?.get?.("content-type") ?? "";
+      if (!res.body || /application\/json/i.test(ctype)) {
+        // A server that ignored stream:true. Still usable.
+        const raw = await res.text();
+        onBytes?.({ received: bytes(raw) });
+        handle(JSON.parse(raw));
+      } else {
+        await readSSE(res.body, handle);
+      }
+    } catch (e) {
+      if (isAbort(e) || controller.signal.aborted) finish = "abort";
+      else if (e instanceof SyntaxError) throw new Error("The server sent a reply that is not valid OpenAI-style JSON. Check that the address points at an OpenAI-compatible /v1 API.");
+      else if (e instanceof TypeError) throw netError(e);
+      else throw e;
+    }
+    const out = { text, tokens: usageTokens ?? chunks, finish, elapsedMs: now() - startedAt };
+    // An aborted reply's tool calls are incomplete: never hand them to a loop.
+    if (finish !== "abort" && calls.size) out.toolCalls = calls.finish();
+    return out;
+  }
 
   function scrub(t) {
     return scrubSecrets(t, apiKey);
@@ -301,6 +331,10 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
     const s = res.status;
     const host = new URL(base).host;
     let msg;
+    if (/--jinja|jinja/i.test(detail) && /tool/i.test(detail)) {
+      // llama-server without --jinja refuses `tools` (HTTP 400/500 "tools param requires --jinja flag").
+      return withCode(new Error(`${host} cannot call tools: start llama-server with --jinja (HTTP ${s}).`), "permanent");
+    }
     if (s === 401 || s === 403) {
       msg = apiKey
         ? `${host} rejected the API key (HTTP ${s}). Check that the key is correct, still active, and allowed to use this model.`
@@ -372,7 +406,12 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
       ...(req.seed !== undefined ? { seed: req.seed } : {}),
       ...(req.sampling ?? {}),
     };
-    const rf = req.responseFormat;
+    const tools = toOpenAITools(req.tools);
+    if (tools.length) {
+      body.tools = tools;
+      if (req.toolChoice) body.tool_choice = req.toolChoice;
+    }
+    const rf = tools.length ? null : req.responseFormat; // llama.cpp rejects a grammar together with tools
     if (rf) {
       if (rf.type === "grammar") {
         if (provider === "llamacpp") body.grammar = toGbnf(rf.grammar);
@@ -412,6 +451,88 @@ export function toGbnf(grammar) {
   );
 }
 
+/** Neutral tool definitions ({name, description, parameters}) or OpenAI ones -> OpenAI `tools`. */
+export function toOpenAITools(tools) {
+  if (!Array.isArray(tools)) return [];
+  return tools.map((t) =>
+    t?.type === "function" && t.function
+      ? t
+      : { type: "function", function: { name: t.name, description: t.description ?? "", parameters: t.parameters ?? { type: "object", properties: {} } } },
+  );
+}
+
+/**
+ * Collects streamed tool calls. Provider shapes handled:
+ *  - OpenAI / OpenRouter / NVIDIA: first chunk per call has `index`, `id`, `function.name`; later
+ *    chunks carry only `index` and an `arguments` piece to append.
+ *  - llama.cpp (--jinja): the same OpenAI delta shape.
+ *  - Ollama /v1: each call arrives whole in one chunk (index may be absent, `id` present);
+ *    `arguments` may be a string or, from some versions, an object.
+ *  - Non-streamed replies: `message.tool_calls` with whole calls.
+ * finish() parses the arguments; text that is not a JSON object sets `argumentsError`
+ * (the loop returns that to the model as a tool error and never runs the tool).
+ */
+export function createToolCallAccumulator() {
+  const slots = [];
+  const byIndex = new Map();
+  const byId = new Map();
+  const slotFor = (item, pos) => {
+    if (typeof item.index === "number") {
+      if (!byIndex.has(item.index)) {
+        const s = { id: "", name: "", args: "", obj: undefined };
+        byIndex.set(item.index, s);
+        slots.push(s);
+      }
+      return byIndex.get(item.index);
+    }
+    if (item.id && byId.has(item.id)) return byId.get(item.id);
+    // No index: a new call when it names itself (id or name), else a piece of the last one.
+    if (item.id || item.function?.name || !slots.length) {
+      const s = { id: "", name: "", args: "", obj: undefined };
+      slots.push(s);
+      return s;
+    }
+    return slots[slots.length - 1] ?? slots[pos];
+  };
+  return {
+    get size() { return slots.length; },
+    push(list) {
+      list.forEach((item, pos) => {
+        if (!item || typeof item !== "object") return;
+        const s = slotFor(item, pos);
+        if (item.id && !s.id) {
+          s.id = String(item.id);
+          byId.set(s.id, s);
+        }
+        const f = item.function ?? {};
+        if (typeof f.name === "string" && f.name && !s.name) s.name = f.name;
+        if (typeof f.arguments === "string") s.args += f.arguments;
+        else if (f.arguments && typeof f.arguments === "object") s.obj = f.arguments;
+      });
+    },
+    finish() {
+      return slots.map((s, i) => {
+        const call = { id: s.id || `call_${i + 1}`, name: s.name, arguments: {} };
+        if (s.obj !== undefined) {
+          call.arguments = s.obj;
+          return call;
+        }
+        const raw = s.args.trim();
+        if (!raw) return call;
+        try {
+          let v = JSON.parse(raw);
+          if (typeof v === "string") v = JSON.parse(v); // a double-encoded argument string
+          if (v && typeof v === "object" && !Array.isArray(v)) call.arguments = v;
+          else call.argumentsError = "The arguments must be a JSON object.";
+        } catch {
+          call.argumentsError = "The arguments are not valid JSON (the reply may have been cut off).";
+        }
+        return call;
+      });
+    },
+  };
+}
+
 function withCode(err, code) {
   err.code = code;
   return err;
@@ -442,6 +563,7 @@ export function createFallbackChain({ providers, makeEngine = (o) => createOpenA
     get capabilities() { return cur?.capabilities ?? { constrained: false }; },
     get ctx() { return cur?.ctx ?? DEFAULT_CTX; },
     get provider() { return cur?.provider; },
+    get host() { return cur?.host ?? ""; },
     get lastMasked() { return cur?.lastMasked ?? {}; },
     get index() { return at; },
     async load(shared = {}, onProgress) {
@@ -489,4 +611,17 @@ function safeParse(s) {
   } catch {
     return null;
   }
+}
+
+/**
+ * The engine the worker loads for a server config: a plain engine, or a fallback chain when
+ * cfg.fallback lists more providers (providers = [primary, ...fallback], primary first). Each
+ * provider keeps its own key; the shared settings (allowCloud, masking, contextWindow) come from
+ * the load() call, so a key never reaches another provider's host.
+ */
+export function createServerEngine(cfg = {}, engineOpts = {}) {
+  const fallback = Array.isArray(cfg.fallback) ? cfg.fallback.filter((f) => f && typeof f === "object") : [];
+  if (!fallback.length) return createOpenAICompatEngine(engineOpts);
+  const { fallback: _f, allowCloud: _a, maskPII: _m, maskMode: _mm, maskSalt: _ms, contextWindow: _c, ...primary } = cfg;
+  return createFallbackChain({ providers: [primary, ...fallback], ...engineOpts });
 }
