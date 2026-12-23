@@ -3,8 +3,8 @@
 //! `src/release/manifest.js`: a manifest is accepted whole or refused, never
 //! repaired.
 //!
-//! Not implemented here: rotation and revoke records (6.4, 7.2). The key list
-//! is the configured one, so a rotated key is refused until it is added.
+//! Rotation and revoke records (6.4, 7.2) are in [`super::records`], which
+//! hands the keys that may still sign to these functions.
 
 use super::canon::{canon_without, safe_int};
 use crate::policy::{hex_decode, hex_encode};
@@ -44,6 +44,8 @@ pub fn is_hex(s: &str, len: usize) -> bool {
 pub struct ReleaseKey {
     id: String,
     key: VerifyingKey,
+    /// Set by a rotation or revoke record: nothing newer is accepted from it.
+    pub(super) valid_until: Option<String>,
 }
 
 impl ReleaseKey {
@@ -51,11 +53,15 @@ impl ReleaseKey {
     pub fn from_hex(pk: &str) -> Result<ReleaseKey, String> {
         let bytes: [u8; 32] = hex_decode(pk).and_then(|b| b.try_into().ok()).ok_or("release key: want 64 hex characters")?;
         let key = VerifyingKey::from_bytes(&bytes).map_err(|_| "release key: not an Ed25519 public key")?;
-        Ok(ReleaseKey { id: sha256_hex(&bytes)[..16].to_string(), key })
+        Ok(ReleaseKey { id: sha256_hex(&bytes)[..16].to_string(), key, valid_until: None })
     }
 
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    fn signs(&self, build: &str) -> bool {
+        self.valid_until.as_ref().is_none_or(|v| build <= v.as_str())
     }
 }
 
@@ -137,7 +143,7 @@ pub fn stamp_secs(s: &str) -> Option<i64> {
     Some(days_from_civil(y, mo, d) * 86_400 + h * 3600 + mi * 60 + se)
 }
 
-fn rfc3339_utc(s: &str) -> bool {
+pub(super) fn rfc3339_utc(s: &str) -> bool {
     let b = s.as_bytes();
     if b.len() < 20 || b[b.len() - 1] != b'Z' {
         return false;
@@ -169,7 +175,7 @@ fn path_ok(p: &str) -> bool {
         && !model
 }
 
-fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key)?.as_str()
 }
 
@@ -186,13 +192,13 @@ fn parse_file(f: &Value) -> Option<FileEntry> {
     Some(FileEntry { path: path.into(), size, sha256: sha256.into(), chunks })
 }
 
-fn signed_bytes(domain: &str, record: &Value) -> Result<Vec<u8>, &'static str> {
+pub(super) fn signed_bytes(domain: &str, record: &Value) -> Result<Vec<u8>, &'static str> {
     let mut out = domain.as_bytes().to_vec();
     out.extend_from_slice(canon_without(record, "sig").map_err(|_| "bad-shape")?.as_bytes());
     Ok(out)
 }
 
-fn check_sig(key: &ReleaseKey, msg: &[u8], record: &Value) -> Result<(), &'static str> {
+pub(super) fn check_sig(key: &ReleaseKey, msg: &[u8], record: &Value) -> Result<(), &'static str> {
     let sig: [u8; 64] = text(record, "sig").and_then(hex_decode).and_then(|b| b.try_into().ok()).ok_or("bad-shape")?;
     key.key.verify_strict(msg, &Signature::from_bytes(&sig)).map_err(|_| "bad-sig")
 }
@@ -237,6 +243,9 @@ pub fn verify_manifest(bytes: &[u8], trust: &Trust) -> Result<Manifest, &'static
     let msg = signed_bytes(RELEASE_DOMAIN, &m)?;
     let key = trust.keys.iter().find(|k| k.id == key_id).ok_or("unknown-key")?;
     check_sig(key, &msg, &m)?;
+    if !key.signs(build) {
+        return Err("key-retired");
+    }
     if trust.min_build.is_some_and(|min| build < min) {
         return Err("min-build");
     }
@@ -276,6 +285,9 @@ pub fn verify_announcement(bytes: &[u8], keys: &[ReleaseKey], now_ms: u64) -> Re
     }
     let key = keys.iter().find(|k| k.id == key_id).ok_or("unknown-key")?;
     check_sig(key, &signed_bytes(LATEST_DOMAIN, &a)?, &a)?;
+    if !key.signs(build) {
+        return Err("key-retired");
+    }
     let now = (now_ms / 1000) as i64;
     if ts > now + FUTURE_SECS {
         return Err("ts-future");

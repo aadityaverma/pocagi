@@ -7,7 +7,8 @@
 
 use super::channel::{BundleChannel, Frame};
 use super::manifest::{is_hex, verify_announcement, ReleaseKey};
-use super::origin::{fetch_latest, FetchError, Fetched, OriginClient};
+use super::origin::{fetch_latest, probe_records, FetchError, Fetched, OriginClient};
+use super::records::{describe, record_seq, TrustState};
 use super::store::{read_capped, write_atomic, Build, ChunkStore};
 use crate::audit::{now_ms, AuditLog};
 use crate::policy::PolicyEngine;
@@ -30,6 +31,9 @@ const ANNOUNCE_INTERVAL_MS: u64 = 10 * 60_000;
 const MAX_BUDGET_PEERS: usize = 256;
 const MAX_PEERS: usize = 64;
 const MAX_TEXT: usize = 64 * 1024;
+const MAX_RECORDS: usize = 64;
+/// Records from peers waiting for the ones before them.
+const MAX_PENDING_RECORDS: usize = 8;
 /// Audit entries for protocol violations per minute.
 const MAX_VIOLATION_AUDITS: u32 = 60;
 
@@ -64,13 +68,15 @@ pub struct SeedConfig {
     /// ([`crate::policy::OwnerConsole::set_seeding`]).
     pub enabled: bool,
     pub keys: Vec<ReleaseKey>,
+    /// Pinned rotation keys (6.1). Without one, no record is accepted.
+    pub rotation_keys: Vec<ReleaseKey>,
     pub min_build: Option<String>,
     pub caps: Caps,
 }
 
 impl SeedConfig {
     pub fn new(keys: Vec<ReleaseKey>) -> SeedConfig {
-        SeedConfig { enabled: false, keys, min_build: None, caps: Caps::default() }
+        SeedConfig { enabled: false, keys, rotation_keys: Vec::new(), min_build: None, caps: Caps::default() }
     }
 }
 
@@ -122,6 +128,8 @@ struct Upload {
     id: u32,
     /// `chunk <hash>` or `manifest <hash>`, for the audit log.
     what: String,
+    /// The chunk or manifest hash.
+    hash: String,
     bytes: Vec<u8>,
     sent: usize,
     last_progress: u64,
@@ -174,6 +182,43 @@ pub struct Seeder {
     audit_broken: bool,
     violation_audits: (u64, u32),
     pub stats: Stats,
+    trust: TrustState,
+    /// Accepted records, by seq; kept in `records.json` and verified again on load.
+    records: Vec<Value>,
+    pending_records: Vec<Value>,
+}
+
+/// A fetch from the origin, which can run on its own thread.
+pub struct FetchJob {
+    store: ChunkStore,
+    trust: TrustState,
+    min_build: Option<String>,
+    now_ms: u64,
+    grants: PolicyEngine,
+}
+
+pub struct FetchOutcome {
+    records: Vec<Value>,
+    result: Result<Fetched, FetchError>,
+}
+
+impl FetchJob {
+    /// New records first, then the newest build they allow. Stops when
+    /// seeding is switched off or paused.
+    pub fn run(mut self, client: &dyn OriginClient) -> FetchOutcome {
+        let on = || self.grants.seeding_allowed();
+        let records = probe_records(client, &mut self.trust, &on);
+        let result = fetch_latest(
+            client,
+            &self.store,
+            &self.trust.release_keys(),
+            self.min_build.as_deref(),
+            self.now_ms,
+            &self.trust.revoked_builds,
+            &on,
+        );
+        FetchOutcome { records, result }
+    }
 }
 
 impl Seeder {
@@ -182,7 +227,16 @@ impl Seeder {
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
+        let trust = TrustState::new(cfg.keys.clone(), cfg.rotation_keys.clone());
+        let mut kept: Vec<Value> = read_capped(&store.dir().join("records.json"), 512 * 1024)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        kept.sort_by_key(|r| record_seq(r).unwrap_or(0));
         let mut s = Seeder {
+            trust,
+            records: Vec::new(),
+            pending_records: Vec::new(),
             cfg,
             store,
             grants,
@@ -201,6 +255,11 @@ impl Seeder {
             violation_audits: (0, 0),
             stats: Stats::default(),
         };
+        for record in kept {
+            if s.trust.apply(&record).is_ok() {
+                s.records.push(record);
+            }
+        }
         s.reload();
         s.announced = (s.announcement.clone(), s.now());
         s
@@ -231,14 +290,16 @@ impl Seeder {
     /// Re-read the store (after a fetch).
     pub fn reload(&mut self) {
         let now = self.now();
-        self.builds = self.store.builds(&self.cfg.keys, now);
+        let keys = self.trust.release_keys();
+        self.builds = self.store.builds(&keys, now);
+        self.builds.retain(|b| !self.trust.revoked_builds.contains(&b.manifest.build));
         // A raised floor also stops serving what is already held.
         let floor = self.cfg.min_build.as_deref().unwrap_or("");
         self.builds.retain(|b| b.manifest.build.as_str() >= floor);
         self.chunks = self.builds.iter().flat_map(|b| &b.manifest.files).flat_map(|f| f.chunks.clone()).collect();
         let newest = self.builds.first();
         self.announcement = read_capped(&self.store.dir().join("latest.json"), 1024).ok().and_then(|bytes| {
-            let a = verify_announcement(&bytes, &self.cfg.keys, now).ok()?;
+            let a = verify_announcement(&bytes, &keys, now).ok()?;
             let held = newest.is_some_and(|b| b.manifest.build == a.build && b.manifest.hash == a.manifest_hash);
             held.then(|| serde_json::from_slice(&bytes).ok()).flatten()
         });
@@ -246,11 +307,32 @@ impl Seeder {
 
     /// Fetch the origin's newest build. Does nothing while seeding is off.
     pub fn sync(&mut self, client: &dyn OriginClient) -> Result<Fetched, FetchError> {
-        if !self.allowed() {
-            return Err(FetchError::Off);
+        let outcome = self.fetch_job().ok_or(FetchError::Off)?.run(client);
+        self.finish_fetch(outcome)
+    }
+
+    /// What [`sync`](Self::sync) does, to run elsewhere; `None` while off.
+    pub fn fetch_job(&mut self) -> Option<FetchJob> {
+        self.allowed().then(|| FetchJob {
+            store: self.store.clone(),
+            trust: self.trust.clone(),
+            min_build: self.cfg.min_build.clone(),
+            now_ms: self.now(),
+            grants: self.grants.clone(),
+        })
+    }
+
+    pub fn finish_fetch(&mut self, outcome: FetchOutcome) -> Result<Fetched, FetchError> {
+        let FetchOutcome { records, result } = outcome;
+        for record in records {
+            let _ = self.apply_record("origin", record);
         }
-        let now = self.now();
-        let result = fetch_latest(client, &self.store, &self.cfg.keys, self.cfg.min_build.as_deref(), now, &|| self.allowed());
+        // Records from peers that had to wait: the origin's came first.
+        let mut pending = std::mem::take(&mut self.pending_records);
+        pending.sort_by_key(|r| record_seq(r).unwrap_or(0));
+        for record in pending {
+            let _ = self.apply_record("peer", record);
+        }
         let (decision, summary) = match &result {
             Ok(f) => (Decision::Allow, format!("build {}: {} bytes in {} chunks", f.build, f.bytes, f.chunks)),
             Err(e) => (Decision::deny(e.to_string()), "fetch failed".to_string()),
@@ -262,6 +344,55 @@ impl Seeder {
             self.rebroadcast();
         }
         result
+    }
+
+    // ---- rotation and revoke records (6.4, 7.2) ----
+
+    /// A record from a peer skipped numbers: fetch, so the earlier ones are
+    /// seen before it is applied.
+    pub fn wants_fetch(&self) -> bool {
+        !self.pending_records.is_empty()
+    }
+
+    fn record_from_peer(&mut self, peer: &str, record: Value) {
+        let Some(seq) = record_seq(&record) else { return };
+        if seq <= self.trust.max_seq + 1 || !self.allowed() {
+            let _ = self.apply_record(peer, record);
+        } else if self.pending_records.len() < MAX_PENDING_RECORDS && self.trust.clone().apply(&record).is_ok() {
+            self.pending_records.push(record);
+        }
+    }
+
+    /// Verify and apply a record. What it revokes or retires stops being served
+    /// at once, uploads in flight included.
+    pub fn apply_record(&mut self, from: &str, record: Value) -> Result<(), &'static str> {
+        self.trust.apply(&record)?;
+        self.record(from, "seed.record", describe(&record), Decision::Allow);
+        self.records.push(record);
+        let excess = self.records.len().saturating_sub(MAX_RECORDS);
+        self.records.drain(..excess);
+        if let Ok(bytes) = serde_json::to_vec(&self.records) {
+            let _ = write_atomic(&self.store.dir().join("records.json"), &bytes);
+        }
+        for build in &self.trust.revoked_builds {
+            self.store.remove_build(build);
+        }
+        self.reload();
+        let peers: Vec<String> = self.links.keys().cloned().collect();
+        for peer in peers {
+            let Some(mut link) = self.links.remove(&peer) else { continue };
+            let gone = link.upload.as_ref().is_some_and(|u| {
+                !self.chunks.contains(&u.hash) && !self.builds.iter().any(|b| b.manifest.hash == u.hash)
+            });
+            if gone {
+                let id = link.upload.as_ref().map(|u| u.id);
+                self.finish(&peer, &mut link, "revoked");
+                link.send(json!({ "t": "none", "id": id }));
+            }
+            self.links.insert(peer, link);
+        }
+        self.advertise_all();
+        Ok(())
     }
 
     /// Unlogged serving is not allowed: after a failed write nothing is served.
@@ -436,11 +567,15 @@ impl Seeder {
                     self.advertise_to(peer)
                 }
             }),
-            // Hints are not used: only the origin is fetched from. Still rate limited.
+            // Latest-build hints are not used: only the origin is fetched from.
+            // Records are signed, so a peer may bring them. Both are rate limited.
             Some("announce") => {
-                let schema = m.pointer("/msg/schema").and_then(Value::as_str);
-                let record = matches!(schema, Some("pocagi.keyrot/v1" | "pocagi.revoke/v1"));
-                self.allow_gossip(peer, if record { "record" } else { "announce" }).map(|_| ())
+                let msg = m.get("msg").filter(|msg| record_seq(msg).is_some()).cloned();
+                self.allow_gossip(peer, if msg.is_some() { "record" } else { "announce" }).map(|ok| {
+                    if let Some(msg) = msg.filter(|_| ok) {
+                        self.record_from_peer(peer, msg);
+                    }
+                })
             }
             Some("want") => self.want(peer, &m),
             _ => Ok(()),
@@ -560,7 +695,7 @@ impl Seeder {
         let what = format!("{} {hash}", if kind == "c" { "chunk" } else { "manifest" });
         if let Some(link) = self.links.get_mut(peer) {
             link.send(json!({ "t": "meta", "id": id, "size": bytes.len() }));
-            link.upload = Some(Upload { id, what, bytes, sent: 0, last_progress: now, _slot: slot });
+            link.upload = Some(Upload { id, what, hash: hash.to_string(), bytes, sent: 0, last_progress: now, _slot: slot });
         }
         Ok(())
     }

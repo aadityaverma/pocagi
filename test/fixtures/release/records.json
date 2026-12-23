@@ -1,0 +1,54 @@
+{
+  "note": "TEST ONLY. Signed by manifest.js signRecord with the fixture rotation key; the Rust seeder must accept both.",
+  "keyrot": {
+    "schema": "pocagi.keyrot/v1",
+    "seq": 1,
+    "createdAt": "2026-12-23T12:00:00Z",
+    "add": [
+      {
+        "keyId": "b0a15b16f3702bf4",
+        "pk": "022f7dd835d1cc53ee8b555c2486db38c12352e3feda72a949d9dd60b74f4382",
+        "role": "release"
+      }
+    ],
+    "retire": [
+      {
+        "keyId": "0714aa379a5c8787",
+        "validUntilBuild": "20261223120000"
+      }
+    ],
+    "keyId": "40dcdb663ea2c6b2",
+    "sig": "2018bad732e4a906f1f7a35c0ce404e50394caf7a9dc43967acb181b68f8c48ed54030638826257c941dbd2bdd3eb9d03fcb9244f59b9638d4517f7e47379804"
+  },
+  "revoke": {
+    "schema": "pocagi.revoke/v1",
+    "seq": 2,
+    "createdAt": "2026-12-23T12:00:00Z",
+    "builds": [
+      "20261223120000"
+    ],
+    "keys": [],
+    "fallback": null,
+    "reason": "test é",
+    "keyId": "40dcdb663ea2c6b2",
+    "sig": "eb020bd77f2eeac9b788dc7b368ab4aaa712a72cbcc33cec4ea7344de12e3122f8f52a07c324a6d5c6c31ab8a48deed88cae6fae714c04cab361c72c66291a0e"
+  },
+  "active": [
+    {
+      "keyId": "0714aa379a5c8787",
+      "pk": "7535cd056a53af8dbb6b5adbbb72145d9223cc7fd943778b86ee06458e82a45b",
+      "role": "release",
+      "validUntilBuild": "20261223120000"
+    },
+    {
+      "keyId": "40dcdb663ea2c6b2",
+      "pk": "1110e1cf5f4ea04b0f07402c6f4ccd6713e4c3f950d277ade6c4e8a8ce80d870",
+      "role": "rotation"
+    },
+    {
+      "keyId": "b0a15b16f3702bf4",
+      "pk": "022f7dd835d1cc53ee8b555c2486db38c12352e3feda72a949d9dd60b74f4382",
+      "role": "release"
+    }
+  ]
+}

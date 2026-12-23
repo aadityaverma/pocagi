@@ -2,8 +2,8 @@
 
 Core of the pocagi companion agent: an [MCP](https://modelcontextprotocol.io) server that lets an
 authorised peer (a browser LLM, Claude Desktop, ...) use shells and files on this machine.
-Core (lane C1), policy/pairing (C2) and transports (C4). The tray and approval UI (C3) come in
-another lane.
+Core (lane C1), policy/pairing (C2), transports (C4), release seeding (R5-seed) and its WebRTC
+carrier (R5-seed-carrier). The tray and approval UI (C3) come in another lane.
 
 ## Layout and toolchain
 
@@ -23,7 +23,8 @@ target/debug/pocagi-agent --show-token [--state-dir DIR]
 
 - MCP over **stdio** (newline-delimited JSON-RPC) unless `--no-stdio`.
 - Optional WebSocket on **127.0.0.1 or ::1 only**; any other bind is refused.
-- No autostart, no installer. It runs only when you start it, and exits when stdin closes (and no `--ws`).
+- No autostart, no installer. It runs only when you start it, and exits when stdin closes (and no `--ws`
+  or `--seed`).
 - Until grants can be created and stored (approval UI lane) the binary uses `DenyAll`: every call is refused and audited.
   For local development build with `--features test-util` and pass `--dev-allow-all`. Never ship that.
 
@@ -88,6 +89,58 @@ The hub still sees who talks to whom, sizes, timing, the agent's nickname and wh
 `exec`. Identity keys double as sealing keys and there is no forward secrecy (see the shared
 crate's `crypto.rs`).
 
+## Seeding releases to browsers
+
+Off by default. It needs the config flag **and** the owner's grant, given at a local terminal:
+
+```
+pocagi-agent --seed --release-key HEX [--rotation-key HEX] [--state-dir DIR] \
+             [--min-build STAMP] [--origin URL] [--room NAME] [--broker URL ...] [--stun HOST:PORT|none]
+pocagi-agent --grant-seeding      # and --revoke-seeding, --pause-all, --resume (same --state-dir)
+```
+
+The keys are the pinned public keys of `release/keys.json`; there are no built-in ones. `--root` may be
+left out, and then the process only seeds. While it is off or paused it connects to no broker and fetches
+nothing. A running agent follows the switches within a second. Served uploads, fetches, records and
+protocol violations go to the audit log. Seeding shows your IP address to the peers you serve, to the
+public MQTT brokers and to the STUN server.
+
+The seeder accepts rotation and revoke records (from the origin, or from a peer) under the rules of
+`src/release/manifest.js`: a revoked build stops being served at once, a properly rotated key is
+accepted. They are kept in `<state-dir>/seed/records.json` and verified again on load.
+
+### Carrier choice
+
+| | crates | runtime | data channels | fit |
+|---|---|---|---|---|
+| **str0m 0.26** (chosen) | 109 | none (sans-IO) | yes, negotiated ids | we own the socket and the loop, like the rest of the agent |
+| webrtc (webrtc-rs) 0.17 | 225 | tokio | yes | full browser-style API, but brings an async runtime into a threaded program |
+| libp2p-webrtc 0.9-alpha | 251 | tokio | only libp2p streams | browser-to-server with its own handshake; cannot answer a Trystero offer |
+
+Crate counts are from `cargo tree` for each dependency alone; only str0m was built. str0m has no STUN
+gathering, so `carrier/rtc.rs` does the one Binding request. There is no TURN: a peer behind a symmetric
+NAT on the other side of the agent's NAT will not connect.
+
+Size, release build: 2.1 MB before, 14.1 MB with the carrier and the seeding stack linked in, 9.6 MB
+with the `lto` + `strip` release profile now set (the code before this lane under that profile: 1.3 MB).
+str0m's `rust-crypto` feature still pulls in aws-lc (through `dimpl`'s certificate generation), so a
+build needs a C compiler.
+
+### Signalling
+
+One of the page's three Trystero strategies, `mqtt`, on the brokers of `DEFAULT_URLS` in
+`src/signal_trystero.js`: it needs only publish/subscribe (`carrier/mqtt.rs`, behind the `Rendezvous`
+trait), where Nostr would need signed events. Room, topics and SDP key are derived as the page does
+(app id `pocagi-swarm-v1`, room `swarm`, no password). The agent picks a peer id starting `zz`, so that
+pages (lower id) send the offer; it answers, completes Trystero's P-256 identity handshake and opens
+channel 2 `bundle` (negotiated). It sends no swarm hello, so a page never counts it as a swarm peer.
+
+`carrier/trystero.rs` follows Trystero **0.27** internals. `tests/trystero_interop.rs` runs it against the
+installed package; run it after every upgrade.
+
+A page only connects to the agent if its `signal=` includes `mqtt` (the default does). The `?room=` and
+team rooms need `--room`; team rooms derive their name in the page.
+
 ## Test
 
 ```
@@ -95,5 +148,7 @@ cargo test
 ```
 
 Tests use temp dirs, loopback sockets and harmless commands (`echo`, `sleep`, `cat`, `head`) only.
+`tests/seed_webrtc.rs` runs a fake MQTT broker and real WebRTC on 127.0.0.1; `tests/trystero_interop.rs`
+needs `node` and `npm install`.
 
 `src/proto.rs` re-exports the shared wire types and keeps the agent-only MCP and audit types.

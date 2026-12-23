@@ -37,8 +37,20 @@ unicode-normalization = "0.1"
 # Seeding: a small blocking HTTPS client, on the rustls+ring above (its "rustls" feature would add aws-lc).
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 
+# WebRTC carrier (lane R5-seed-carrier): sans-IO, no tokio; rust-crypto keeps aws-lc out.
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
+# Trystero's signalling and room handshake: AES-GCM for SDP, ECDSA P-256 identity.
+aes-gcm = "0.10"
+p256 = { version = "0.13", features = ["ecdsa"] }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"
+
+# Small binary: the WebRTC stack is large, and most of its crypto is never used.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

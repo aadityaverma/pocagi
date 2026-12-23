@@ -14,6 +14,7 @@
 pub mod agent;
 pub mod audit;
 pub mod authorizer;
+pub mod carrier;
 pub mod exec;
 pub mod jail;
 pub mod mcp;
