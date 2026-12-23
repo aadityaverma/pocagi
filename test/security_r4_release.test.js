@@ -35,13 +35,16 @@ test("R4-06 a release build puts the signed manifest where sw.js install fetches
   assert.match(read("scripts/release_hook.sh") + read("build.sh") + read("deploy.sh"), /(OUT_DIR|LOCAL_DIR|web_demo)[^\n]*\/release/);
 });
 
-test("R4-20 every committed test key is refused as a release pin", TODO, async () => {
+test("R4-20 every committed test key is refused as a release pin", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "r4-"));
   const file = path.join(dir, "keys.json");
   const k = (x, role) => ({ keyId: x.keyId, pk: x.pk, role });
-  fs.writeFileSync(file, JSON.stringify({ keys: [k(K.release_B, "release")] })); // its seed is in the repo
   try {
-    await assert.rejects(loadKeys(file, { needRotation: false }), /TEST ONLY/);
+    for (const x of Object.values(K)) { // every one of these seeds is in the repo
+      const role = x.role === "rotation" ? "rotation" : "release";
+      fs.writeFileSync(file, JSON.stringify({ keys: [k(x, role)] }));
+      await assert.rejects(loadKeys(file, { needRotation: false }), /TEST ONLY/, x.keyId);
+    }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

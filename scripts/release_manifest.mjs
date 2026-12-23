@@ -60,11 +60,17 @@ export const CONTENT_TYPES = Object.freeze({
   ".bin": "application/octet-stream",
 });
 
-// TEST ONLY keys. Seeds are derived in test/release_build*.test.js from these labels; only public data lives here.
-// A release must never pin one of these.
+// TEST ONLY keys: every key whose seed is in this repo. The first two are derived in test/fixtures/release_build/keys.mjs
+// from these labels, the rest are test/fixtures/release/keys.json (a test keeps the list complete). Only public data
+// lives here. A release must never pin one of these.
 export const FIXTURE_KEYS = Object.freeze([
   { label: "pocagi TEST ONLY release fixture key 1", keyId: "a11411e01f8a59b1" },
   { label: "pocagi TEST ONLY rotation fixture key 1", keyId: "b129c437554b4267" },
+  { label: "pocagi TEST ONLY fixture key: release A", keyId: "0714aa379a5c8787" },
+  { label: "pocagi TEST ONLY fixture key: release B", keyId: "b0a15b16f3702bf4" },
+  { label: "pocagi TEST ONLY fixture key: release C", keyId: "a0ebb88c8bbc9692" },
+  { label: "pocagi TEST ONLY fixture key: rotation A", keyId: "40dcdb663ea2c6b2" },
+  { label: "pocagi TEST ONLY fixture key: share author", keyId: "f2c544285d2f710d" },
 ]);
 export const fixtureKeyIds = () => new Set(FIXTURE_KEYS.map((k) => k.keyId));
 
