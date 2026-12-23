@@ -93,6 +93,8 @@ export function install(scope) {
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
     reset() { for (const c of CATEGORIES) { counts[c].sent = 0; counts[c].received = 0; } notify(); },
     mark(cat, n) { add(cat, "sent", Number(n)); },
+    // Traffic made where the fetch wrapper cannot see it (a worker): {sent, received} bytes.
+    record(cat, b) { if (b) { add(cat, "sent", Number(b.sent)); add(cat, "received", Number(b.received)); } },
   };
 
   // ---- fetch

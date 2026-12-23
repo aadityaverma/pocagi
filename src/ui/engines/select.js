@@ -13,9 +13,11 @@ export const WEBLLM_REQUIRED_LIMITS = { maxStorageBuffersPerShaderStage: 10 };
 
 /**
  * @param {{requested?: string, hasWebGPU: boolean, limits?: Record<string, number>}} env
- * @returns {{engine: "webllm"|"transformers", reason: string}}
+ * @returns {{engine: "webllm"|"transformers"|"openai", reason: string}}
  */
 export function chooseEngine({ requested, hasWebGPU, limits }) {
+  // A server you point at: no GPU involved, so nothing to check.
+  if (requested === "openai") return { engine: "openai", reason: "requested" };
   if (requested === "transformers") return { engine: "transformers", reason: "requested" };
   if (!hasWebGPU || !limits) return { engine: "transformers", reason: "no WebGPU adapter" };
   for (const [name, need] of Object.entries(WEBLLM_REQUIRED_LIMITS)) {

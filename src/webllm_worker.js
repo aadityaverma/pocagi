@@ -32,6 +32,11 @@ function postProgress({ text, progress }) {
 }
 
 async function createEngine(name) {
+  if (name === "openai") {
+    const { createOpenAICompatEngine } = await import("./ui/engines/openai_compat.js");
+    // Bytes that leave/enter the browser go to the privacy meter on the main thread.
+    return assertEngine(createOpenAICompatEngine({ onBytes: (b) => self.postMessage({ type: "meter", data: b }) }));
+  }
   if (name === "transformers") {
     const { createTransformersEngine } = await import("./ui/engines/transformers.js");
     return assertEngine(createTransformersEngine());
@@ -88,7 +93,7 @@ async function handleMessage(event) {
       lastProgressText = null;
       if (engine) await engine.unload();
       // Pick the engine this device can actually run, before any download.
-      const choice = chooseEngine({ requested: cfg.engine, ...(await probeWebGPU()) });
+      const choice = chooseEngine({ requested: cfg.engine, ...(cfg.engine === "openai" ? {} : await probeWebGPU()) });
       console.log(`Engine: ${choice.engine} (${choice.reason})`);
       if (choice.engine === "transformers" && choice.reason !== "requested") {
         postProgress({ text: `Using the compatible CPU engine (${choice.reason})`, progress: 0 });
@@ -100,6 +105,7 @@ async function handleMessage(event) {
       }
       const deviceMemoryGB = typeof self.navigator?.deviceMemory === "number" ? self.navigator.deviceMemory : undefined;
       const modelCtxFor = (engName, c) => {
+        if (engName === "openai") return Number(c.contextWindow) > 0 ? Number(c.contextWindow) : 8192;
         if (engName === "transformers") return CPU_MODELS.find((m) => m.id === c.modelId)?.ctx ?? 4096;
         const id = resolveMlcModelId(c);
         return prebuiltAppConfig.model_list.find((m) => m.model_id === id)?.overrides?.context_window_size ?? 4096;
@@ -107,12 +113,22 @@ async function handleMessage(event) {
       plan = contextPlan({ modelCtx: modelCtxFor(engine.name, cfg), engine: engine.name, deviceMemoryGB });
       if (engine.name === "webllm") cfg.contextWindow = plan.loadCtx;
       console.log(`Context plan: load ${plan.loadCtx}, budget ${plan.budget} tokens (${plan.why})`);
+      // Never log, or keep around, the API key.
       console.log(`Initializing ${engine.name} engine: ${cfg.mlcModelId ?? cfg.modelId} (${cfg.dtype ?? "q4f16"})`);
       if (cfg.shareModel && engine.name === "webllm") await sharePrefetch(cfg);
       let loaded;
       try {
         loaded = await engine.load(cfg, postProgress);
+        if (engine.name === "openai") {
+          // The engine holds the key in memory; drop it from the worker's copies.
+          delete cfg.apiKey;
+          delete currentConfig.apiKey;
+        }
       } catch (e) {
+        if (engine.name === "openai") {
+          delete cfg.apiKey;
+          delete currentConfig.apiKey;
+        }
         // A limit the probe did not cover can still fail at device creation.
         if (engine.name !== "webllm" || !isGpuCapabilityError(e)) throw e;
         console.warn("WebLLM cannot run on this GPU; falling back to the CPU engine.", e);
@@ -129,17 +145,20 @@ async function handleMessage(event) {
       }
       console.log(`Model initialized: ${loaded} on ${engine.name}`);
       // Compile the output grammar now so the first message is not a 10 s wait.
-      postProgress({ text: "Compiling output grammar", progress: 0.99 });
-      try {
-        await warmUp(engine, { profile: cfg.profile });
-      } catch (e) {
-        console.warn("Grammar warm-up failed; the first request will compile instead.", e);
-      }
-      // The documents chat's choice grammar is the worker's second (and last) one.
-      try {
-        await warmDocsGrammar(engine);
-      } catch (e) {
-        console.warn("Docs grammar warm-up failed; the first docs question will compile instead.", e);
+      // (A remote server has nothing to warm, and a warm-up would send a chat.)
+      if (engine.name !== "openai") {
+        postProgress({ text: "Compiling output grammar", progress: 0.99 });
+        try {
+          await warmUp(engine, { profile: cfg.profile });
+        } catch (e) {
+          console.warn("Grammar warm-up failed; the first request will compile instead.", e);
+        }
+        // The documents chat's choice grammar is the worker's second (and last) one.
+        try {
+          await warmDocsGrammar(engine);
+        } catch (e) {
+          console.warn("Docs grammar warm-up failed; the first docs question will compile instead.", e);
+        }
       }
       // Shards the HF tree vouches for: main thread re-verifies and offers them via Helia.
       if (cfg.shareModel && modelShards.length) self.postMessage({ type: "share_provide", data: { shards: modelShards } });
