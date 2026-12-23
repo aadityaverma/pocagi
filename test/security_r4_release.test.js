@@ -14,7 +14,7 @@ import { ModelShare, sharedUploadSlots } from "../src/model_share.js";
 const TODO = { todo: true };
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("R4-03 a signed revoke record published on the origin reaches the service worker", TODO, async () => {
+test("R4-03 a signed revoke record published on the origin reaches the service worker", async () => {
   const revoke = await signRecord("revoke", { schema: "pocagi.revoke/v1", seq: 1, createdAt: "2026-12-23T10:00:00Z", builds: [B_OLD], keys: [], keyId: K.rotation_A.keyId }, K.rotation_A.seed);
   const store = fakeStore();
   const sw = fakeSw({ store });

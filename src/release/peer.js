@@ -57,6 +57,8 @@ export const GOSSIP_INTERVAL_MS = 10_000; // 12.1: `announce` and `sync` are eac
 export const GOSSIP_BURST = 2; // ... with room for the one sent on open
 export const MAX_GOSSIP_DROPPED = 100; // ignored frames (less one per interval) before the link is closed
 const HEX64 = /^[0-9a-f]{64}$/;
+const isRecord = (msg) => msg?.schema === "pocagi.keyrot/v1" || msg?.schema === "pocagi.revoke/v1";
+const gossipLimit = (msg) => (isRecord(msg) ? LIMITS.recordBytes : MAX_ANNOUNCE_BYTES);
 export const BUDGET_KEY = "pocagi.hosting.budget.v1";
 export const MAX_BUDGET_PEERS = 256;
 
@@ -208,8 +210,8 @@ class BundleLink {
       case "have":
         this.onHave(m);
         break;
-      case "announce":
-        if (this.allow("announce")) this.owner.onAnnounceFrom(this, m.msg, data);
+      case "announce": // latest-build hints and, with their own bucket, rotation and revoke records (8.4)
+        if (this.allow(isRecord(m.msg) ? "record" : "announce")) this.owner.onAnnounceFrom(this, m.msg, data);
         break;
       case "want":
         this.serve(m);
@@ -591,16 +593,16 @@ export class BundlePeers {
   // ---- announcements (8.1, 8.3): a hint, relayed verbatim ----
 
   onAnnounceFrom(link, msg, raw) {
-    if (!msg || typeof msg !== "object" || JSON.stringify(msg).length > MAX_ANNOUNCE_BYTES) return; // dropped unparsed-ish
+    if (!msg || typeof msg !== "object" || JSON.stringify(msg).length > gossipLimit(msg)) return; // dropped unparsed-ish
     try {
       this.onAnnounce?.(msg, link.peerId);
     } catch {
       /* the consumer must not break the link */
     }
   }
-  /** Send a signed announcement to every peer (the caller applies the 10 min rule of 8.3). */
+  /** Send a signed announcement or record to every peer (the caller applies the 10 min rule of 8.3). */
   announce(msg) {
-    if (JSON.stringify(msg).length > MAX_ANNOUNCE_BYTES) return 0;
+    if (JSON.stringify(msg).length > gossipLimit(msg)) return 0;
     let n = 0;
     for (const link of this.peers.values()) {
       try {

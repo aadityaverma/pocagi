@@ -129,12 +129,14 @@ export class HeliaRelease {
    * @param {object} o.node see header
    * @param {() => object} o.trust returns verifyAnnouncement options: {active, installed, staged, revoked, now?}
    * @param {(hint:{build:string,manifestHash:string,from?:string})=>void} [o.onHint] called for each new verified hint
+   * @param {(record:object)=>void} [o.onRecord] a rotation or revoke record from the topic, NOT verified here
    * @param {number} [o.stallMs] abort a block fetch that takes longer than this
    */
-  constructor({ node, trust, onHint = () => {}, stallMs = 10_000, now = Date.now }) {
+  constructor({ node, trust, onHint = () => {}, onRecord = () => {}, stallMs = 10_000, now = Date.now }) {
     this.node = node;
     this.trust = trust;
     this.onHint = onHint;
+    this.onRecord = onRecord;
     this.stallMs = stallMs;
     this.now = now;
     this.own = new Map(); // sha256 -> size, chunks we hold in the node
@@ -197,7 +199,15 @@ export class HeliaRelease {
 
   /** Gossip message handler. Drops anything that is not a good, new, signed announcement. */
   async onMessage(text, from) {
-    if (typeof text !== "string" || te.encode(text).length > LIMITS.announceBytes) return this.#drop();
+    if (typeof text !== "string" || te.encode(text).length > LIMITS.recordBytes) return this.#drop();
+    let msg;
+    try {
+      msg = JSON.parse(text);
+    } catch {
+      return this.#drop();
+    }
+    if (msg?.schema === "pocagi.keyrot/v1" || msg?.schema === "pocagi.revoke/v1") return this.onRecord(msg);
+    if (te.encode(text).length > LIMITS.announceBytes) return this.#drop();
     let opts;
     try {
       opts = this.trust();

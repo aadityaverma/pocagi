@@ -4,6 +4,7 @@
 //   hint (Helia gossip / peer announce / peer `have` / origin latest.json)      -> verifyAnnouncement (hint only)
 //   manifest (peers, then origin)                                               -> verifyManifest (pins + active keys,
 //                                                                                  no rollback, no equivocation)
+//   rotation / revoke records (origin on boot and every poll, gossip) -> applyTrust here, then `trust-record`
 //   service worker `stage-begin`                                               -> {need:[sha256...]}
 //   each needed chunk: peers -> Helia -> origin                                 -> hash checked here, then store.put
 //   service worker `stage-commit` (re-fetch `bad`/`missing`, 3 rounds)          -> the sw re-verifies everything
@@ -30,6 +31,9 @@ const MAX_HINTS = 256;
 export const HAVE_WINDOW_MS = 60 * 1000;
 export const HAVE_PER_PEER = 4; // unsigned claims tried per peer per window
 export const HAVE_TOTAL = 16; // and over all peers
+export const RECORDS_KEY = "pocagi.release.records.v1"; // verified records, re-verified on load
+export const RECORD_GAP = 4; // this many sequence numbers without a record end the origin probe
+export const MAX_RECORDS = 64;
 export const PEER_FETCH_KEY = "pocagi.peerFetch.v1"; // "1" = the user turned "Fetch from peers" on (12.6)
 const SOURCE_RANK = { peers: 0, helia: 1, origin: 2 };
 
@@ -46,6 +50,19 @@ export function noticeText(source) {
   return "A new version of pocagi is available (verified).";
 }
 
+const RECORD_SCHEMAS = ["pocagi.keyrot/v1", "pocagi.revoke/v1"];
+/** A rotation or revoke record (object or JSON text) within the size limit, else null. Not verified. */
+function asRecord(msg) {
+  try {
+    const text = typeof msg === "string" ? msg : JSON.stringify(msg);
+    if (text.length > LIMITS.recordBytes * 2) return null;
+    const r = JSON.parse(text);
+    return RECORD_SCHEMAS.includes(r?.schema) ? r : null;
+  } catch {
+    return null;
+  }
+}
+
 const newer = (a, b) => !b || a > b; // 14-digit stamps compare as strings
 
 export class Updater {
@@ -60,6 +77,7 @@ export class Updater {
    * @param {() => boolean} [d.seed] provide fetched chunks to Helia after commit (default: peers.caps.enabled)
    * @param {() => boolean} [d.peerFetch] the "Fetch from peers" consent (12.6), read before every peer request;
    *        default: only a user who opted in to hosting
+   * @param {{getItem:Function,setItem:Function}} [d.storage] keeps the verified records across reloads
    * @param {(ev:object)=>void} [d.onEvent] observer (refusals, stages) for logs and tests
    */
   constructor(d) {
@@ -81,6 +99,11 @@ export class Updater {
     this.concurrency = d.concurrency ?? 4;
     this.originTimeoutMs = d.originTimeoutMs ?? 30_000;
     this.trustState = newTrustState({ pinned: d.pinned, revoked: d.revoked });
+    this.storage = d.storage ?? null;
+    this.records = []; // verified and applied, by seq
+    this.recordsLoaded = false;
+    this.unrelayed = []; // verified, but the service worker could not be reached yet
+    this.recordQueue = Promise.resolve();
     this.cache = []; // committed builds, for the sync callback peer.js wants
     this.sw_ = { installedBuild: null, committed: [] };
     this.hints = new Map(); // `${build}:${hash}` -> {state:"seen"|"busy"|"done"|"refused", at}
@@ -114,14 +137,104 @@ export class Updater {
     for (const c of this.sw_.committed) if (newer(c.build, b)) b = c.build;
     return b ?? null;
   }
-  /** A rotation or revoke record from gossip or the origin: the sw verifies and persists it; we mirror it for our own checks. */
-  async handleRecord(record) {
-    let r;
-    try { r = await this.sw.request({ t: "trust-record", record }); } catch { return { ok: false, reason: "no-sw" }; }
-    if (!r?.ok) return { ok: false, reason: r?.reason ?? "refused" };
+  // ---- rotation and revoke records (6.4, 7.2) -----------------------------------------------------------------------
+  // The page verifies each record with its pins, keeps it for its own checks and relays it to the worker, which verifies
+  // it again and is the authority. All of it is serialised: `seq` is one increasing counter for both kinds.
+
+  recordTask(fn) {
+    const run = this.recordQueue.then(fn);
+    this.recordQueue = run.catch(() => {});
+    return run;
+  }
+
+  /** A record from gossip (object or JSON text). A verified one that skips numbers first fetches those from the origin. */
+  handleRecord(msg) {
+    const record = asRecord(msg);
+    if (!record) return Promise.resolve({ ok: false, reason: "bad-shape" });
+    return this.recordTask(async () => {
+      await this.loadRecords();
+      const check = await applyTrust(this.trustState, record);
+      if (!check.ok) return { ok: false, reason: check.reason };
+      if (record.seq > this.trustState.maxRotSeq + 1) {
+        await this.probeRecords(); // applying a later record first would refuse the earlier ones for good
+        if (this.records.some((r) => r.sig === record.sig)) return { ok: true };
+      }
+      return this.applyRecord(record);
+    });
+  }
+  onRecordHint = (record) => this.handleRecord(record).catch(() => {});
+
+  /** Fetch every record the origin has past the last one seen. Nothing from there is trusted until verified. */
+  syncRecords() {
+    return this.recordTask(async () => {
+      await this.loadRecords();
+      await this.flushRecords();
+      return this.probeRecords();
+    });
+  }
+
+  async applyRecord(record) {
     const a = await applyTrust(this.trustState, record);
-    if (a.ok) this.trustState = a.state;
-    return { ok: true };
+    if (!a.ok) return { ok: false, reason: a.reason };
+    this.trustState = a.state;
+    this.records = [...this.records, record].slice(-MAX_RECORDS);
+    try { this.storage?.setItem(RECORDS_KEY, JSON.stringify(this.records)); } catch { /* this page only */ }
+    for (const [k, v] of this.hints) if (v.state === "refused") this.hints.delete(k); // a new key may accept it now
+    if (a.effects.kind === "revoke" && this.staged && (record.keys.length || record.builds.includes(this.staged.build))) this.staged = null;
+    this.onEvent({ t: "record", schema: record.schema, seq: record.seq });
+    return this.relayRecord(record);
+  }
+
+  /** The existing `trust-record` message. `replay` means the worker already has it. */
+  async relayRecord(record) {
+    let r;
+    try { r = await this.sw.request({ t: "trust-record", record }); } catch {
+      this.unrelayed.push(record);
+      return { ok: false, reason: "no-sw" };
+    }
+    return r?.ok || r?.reason === "replay" ? { ok: true } : { ok: false, reason: r?.reason ?? "refused" };
+  }
+  async flushRecords() {
+    for (const record of this.unrelayed.splice(0)) await this.relayRecord(record); // failures queue again, in order
+  }
+
+  /** Records kept by an earlier page: the origin may no longer serve them. Each is verified again. */
+  async loadRecords() {
+    if (this.recordsLoaded) return;
+    this.recordsLoaded = true;
+    let kept = [];
+    try {
+      const list = JSON.parse(this.storage?.getItem(RECORDS_KEY) ?? "[]");
+      if (Array.isArray(list)) kept = list.slice(-MAX_RECORDS).map(asRecord).filter(Boolean).sort((x, y) => x.seq - y.seq);
+    } catch { /* unreadable: the origin probe starts over */ }
+    for (const record of kept) await this.applyRecord(record);
+  }
+
+  /** `/release/{keyrot,revoke}-<seq>.json` from the next seq on, until RECORD_GAP numbers in a row have nothing. */
+  async probeRecords() {
+    if (!this.fetch) return { ok: false, reason: "no-fetch" };
+    let applied = 0;
+    for (let seq = this.trustState.maxRotSeq + 1, misses = 0; misses < RECORD_GAP && applied < MAX_RECORDS; seq++) {
+      misses++;
+      for (const kind of ["keyrot", "revoke"]) {
+        let record;
+        try {
+          const res = await this.timedFetch(`${this.origin}release/${kind}-${seq}.json`, { cache: "no-store" });
+          if (!res.ok) continue;
+          record = asRecord(await res.text());
+        } catch {
+          return { ok: false, reason: "origin-unreachable", applied };
+        }
+        if (record?.schema !== `pocagi.${kind}/v1` || record.seq !== seq) continue;
+        await this.applyRecord(record);
+        if (this.trustState.maxRotSeq === seq) {
+          applied++;
+          misses = 0;
+          break;
+        }
+      }
+    }
+    return { ok: true, applied };
   }
 
   /** May we ask peers for anything (which tells them what build we want)? Unknown counts as no. */
@@ -174,8 +287,12 @@ export class Updater {
   /** `hint` for HeliaRelease's `onHint` (already verified by helia.js, verified again here: cheap). */
   onHint = (h) => this.consider({ build: h.build, manifestHash: h.manifestHash, from: h.from, carrier: "helia" }).catch(() => {});
 
-  /** A signed announcement (object or JSON text) from any carrier. Verified; only then does it start anything. */
+  /**
+   * A signed announcement (object or JSON text) from any carrier. Verified; only then does it start anything. The same
+   * carriers bring rotation and revoke records (8.4): `schema` tells them apart.
+   */
   async onAnnouncement(msg, { from, carrier = "peer" } = {}) {
+    if (asRecord(msg)) return this.handleRecord(msg);
     await this.refresh();
     const o = this.vopts();
     const r = await verifyAnnouncement(msg, { active: o.active, installed: o.installed, staged: this.best(), now: o.now, revoked: o.revoked });
@@ -195,9 +312,10 @@ export class Updater {
     return this.consider({ build: r.build, manifestHash: r.manifestHash, from, carrier });
   }
 
-  /** Check the origin's `latest.json`. Nothing in it is trusted until verified. */
+  /** Check the origin's records, then its `latest.json`. Nothing there is trusted until verified. */
   async checkOrigin() {
     if (!this.fetch) return { ok: false, reason: "no-fetch" };
+    await this.syncRecords().catch(() => {});
     try {
       const res = await this.timedFetch(`${this.origin}release/latest.json`, { cache: "no-store" });
       if (!res.ok) return { ok: false, reason: `http-${res.status}` };
@@ -289,6 +407,7 @@ export class Updater {
 
   async update(h, key) {
     const { build, manifestHash: mh, from } = h;
+    await this.recordQueue; // judge the manifest with every record already in hand
     await this.refresh();
     const best = this.best();
     if (!newer(build, best)) {
@@ -533,6 +652,7 @@ export function bootRelease(g = globalThis, { pinned = PINNED, build } = {}) {
       const store = createChunkStore();
       const u = new Updater({
         peerFetch: () => u.peers?.caps?.enabled === true || g.localStorage?.getItem(PEER_FETCH_KEY) === "1",
+        storage: (() => { try { return g.localStorage; } catch { return null; } })(),
         pinned, store, peers: g.pocagiBundle ?? null, helia: g.pocagiReleaseHelia ?? null, sw: browserSw(g),
         estimate: () => g.navigator.storage.estimate(),
         notice: (info) => g.__pocagiStaged?.(info),
@@ -543,6 +663,7 @@ export function bootRelease(g = globalThis, { pinned = PINNED, build } = {}) {
         u.peers = installBundlePeers({ store, committed: u.committed }, g);
       }
       await u.refresh();
+      u.syncRecords().catch(() => {}); // queued first, so no update is judged without them
       u.attach().start();
       u.checkOrigin().catch(() => {});
       return u;
