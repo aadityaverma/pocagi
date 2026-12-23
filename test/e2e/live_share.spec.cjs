@@ -61,10 +61,23 @@ test("publish to the live server, open in a fresh browser, delete the copy", asy
   expect(view.text).toContain("total tax by state");
   expect(await v.page.evaluate(() => location.hash)).toBe("");
 
-  // remove the copy with its delete token (a wrong token is refused first)
+  // a wrong token is refused; then the dialog's "Delete from server" removes the copy (the token stays in the page)
   const { deleteToken } = JSON.parse(await d.page.evaluate(() => window.__pubReply));
   expect((await fetch(`${LIVE}/api/share/${id}`, { method: "DELETE", headers: { "X-Delete-Token": "wrong" } })).status).toBe(403);
-  expect((await fetch(`${LIVE}/api/share/${id}`, { method: "DELETE", headers: { "X-Delete-Token": deleteToken } })).status).toBe(204);
+  expect((await until(d.page, "__share", (s) => s.mine.includes(id), 10_000)).mine).toContain(id);
+  await d.page.evaluate(() => { window.__shareCmd = "delete:last"; });
+  let del;
+  try {
+    del = await until(d.page, "__share", (s) => !s.deleting && (s.deleted || s.deleteError), 30_000);
+  } finally {
+    if (!del?.deleted) await fetch(`${LIVE}/api/share/${id}`, { method: "DELETE", headers: { "X-Delete-Token": deleteToken } }); // never leave the copy behind
+  }
+  expect(del.deleteError).toBeNull();
+  expect(del.deleted).toMatch(/^Deleted from pocagi\.com/);
+  expect(del.link, "the link box is gone").toBeNull();
+  expect(del.mine).not.toContain(id);
   expect((await fetch(`${LIVE}/api/share/${id}`)).status, "gone after delete").toBe(404);
+  const reopen = await DocsPage.open(browser, { context: c2, hash: link.slice(link.indexOf("#")) });
+  expect((await until(reopen.page, "__shareView", (s) => s.state !== "loading", 60_000)).code).toBe("notfound");
   await c1.close(); await c2.close();
 });

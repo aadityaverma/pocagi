@@ -15,6 +15,13 @@
 //                    start the Helia node (which connects this browser to other peers) until the caller passes {peers:true}, i.e.
 //                    the user clicked "Fetch from peers": until then it answers {ok:false, state:"needs_peers", code:"needs_peers"}.
 //   stopSharing()    stops the page's Helia node (a peer link then stops resolving from this tab).
+//   mine()           -> {ok, shares:[{id, title, publishedAt, expiresAt}]}: the encrypted links this browser published to
+//                    the server and has not deleted (newest first, expired ones dropped). Delete tokens are never returned.
+//   remove(json)     {id} -> {ok, id, gone?} | {ok:false, error}. Deletes that copy from the server with the delete token
+//                    this browser kept, then forgets it. `gone:true` when the server no longer had it (expired / deleted).
+//
+// Published links: ("pocagi.share.mine" in localStorage) {id, deleteToken, title, publishedAt, expiresAt}, at most
+// MINE_MAX. The delete token is the only way to remove a copy before it expires; it stays in this browser.
 //
 // Signing key: a dedicated Ed25519 share key kept in localStorage ("pocagi.share.seed"), NOT the swarm identity. The swarm
 // seed lives in sessionStorage per tab and only exists once the Swarm tab has started, so a share signed with it would
@@ -24,10 +31,13 @@
 // Overlap history: the row sets a share released are written (docs worker `shareCommit`) only after the share actually
 // went out (upload ok / Helia add ok / file handed to the browser), once per preview.
 import { signShare, newSeedHex, publicKeyHex, peerId, verifyShare } from "./share/sign.js";
-import { sealShare, buildLink, parseLink, openLink, uploadBlob, DEFAULT_BASE } from "./share/seal.js";
+import { sealShare, buildLink, parseLink, openLink, uploadBlob, deleteBlob, DEFAULT_BASE } from "./share/seal.js";
 import { renderShareHtml, exportFileName } from "./share/html.js";
 
 export const SEED_KEY = "pocagi.share.seed";
+export const MINE_KEY = "pocagi.share.mine";
+export const MINE_MAX = 50;
+const ID = /^[A-Za-z0-9_-]{22}$/;
 const HELIA_PROVIDE_MS = 8_000;
 
 const jsonOf = (v) => (typeof v === "string" && v ? JSON.parse(v) : v || {});
@@ -68,6 +78,21 @@ export function createShareBridge(d = {}) {
   }
 
   let last = null; // {signed, token, committed, preview}
+
+  let memMine = null; // when localStorage is unavailable
+  const now = () => (d.now ? d.now() : Date.now());
+  function readMine() {
+    let list = memMine;
+    try { const raw = store()?.getItem(MINE_KEY); if (raw) list = JSON.parse(raw); } catch {}
+    if (!Array.isArray(list)) return [];
+    return list.filter((r) => r && ID.test(r.id) && typeof r.deleteToken === "string" && !(Date.parse(r.expiresAt) < now()));
+  }
+  function writeMine(list) {
+    const keep = list.slice(0, MINE_MAX);
+    memMine = keep;
+    try { store()?.setItem(MINE_KEY, JSON.stringify(keep)); } catch {}
+  }
+  const titleOf = (env) => String(env?.app_export?.title || env?.question || env?.summary || "Shared analysis").replace(/\s+/g, " ").trim().slice(0, 80);
 
   async function commit() {
     if (!last || last.committed || !last.token) return;
@@ -128,8 +153,9 @@ export function createShareBridge(d = {}) {
           const { blob, key } = await sealShare(last.signed, { target: "server" });
           const up = await uploadBlob(blob, { fetch: doFetch, base: base() });
           mark(blob.length);
+          writeMine([{ id: up.id, deleteToken: up.deleteToken, title: titleOf(last.signed), publishedAt: new Date(now()).toISOString(), expiresAt: up.expiresAt }, ...readMine().filter((r) => r.id !== up.id)]);
           await commit();
-          return JSON.stringify({ ok: true, target, link: buildLink({ kind: "s1", ref: up.id, key, base: base() }), bytes: blob.length, expiresAt: up.expiresAt, deleteToken: up.deleteToken });
+          return JSON.stringify({ ok: true, target, id: up.id, link: buildLink({ kind: "s1", ref: up.id, key, base: base() }), bytes: blob.length, expiresAt: up.expiresAt, deleteToken: up.deleteToken });
         }
         const { blob, key } = await sealShare(last.signed, { target: "helia" });
         const h = await helia();
@@ -215,6 +241,36 @@ export function createShareBridge(d = {}) {
 
     async stopSharing() {
       try { await (await helia()).node.stop(); return JSON.stringify({ ok: true }); } catch (e) { return JSON.stringify(fail(e)); }
+    },
+
+    async mine() {
+      return JSON.stringify({ ok: true, shares: readMine().map(({ id, title, publishedAt, expiresAt }) => ({ id, title, publishedAt, expiresAt })) });
+    },
+
+    async remove(input) {
+      try {
+        const id = String(jsonOf(input).id ?? "");
+        const rec = readMine().find((r) => r.id === id);
+        if (!rec) return JSON.stringify(fail("This browser has no delete key for that link."));
+        let gone = false;
+        try {
+          await deleteBlob(id, rec.deleteToken, { fetch: doFetch, base: base() });
+        } catch (e) {
+          if (/\(404\)/.test(String(e?.message))) gone = true;
+          else if (/\(403\)/.test(String(e?.message))) {
+            // the server answers 403 for a copy it no longer has, too (it does not say what exists): look before failing
+            const r = await doFetch(`${base()}api/share/${id}`).catch(() => null);
+            if (r?.status === 404) gone = true;
+            else return JSON.stringify(fail("The server did not accept this browser's delete key."));
+          }
+          else if (/\(429\)/.test(String(e?.message))) return JSON.stringify(fail("Too many requests. Try again in a minute."));
+          else return JSON.stringify(fail(e instanceof TypeError ? "Could not reach pocagi.com. Check your connection and try again." : e));
+        }
+        writeMine(readMine().filter((r) => r.id !== id));
+        return JSON.stringify({ ok: true, id, ...(gone ? { gone: true } : {}) });
+      } catch (e) {
+        return JSON.stringify(fail(e));
+      }
     },
 
     /** Public key of the share signer (hex), for tests and a future "who am I" line. */

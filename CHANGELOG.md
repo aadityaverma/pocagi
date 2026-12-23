@@ -13,6 +13,7 @@
 - **Model picker**: tiers (fast / balanced / best) with sizes, a one-tap upgrade chip, and switching models without a reload.
 - **Installable app (PWA)**: manifest, icons and an offline service worker with a kill switch.
 - **Calculation fallback** for word problems the model gets wrong (off by default; evaluated on 58 problems + 26 negatives, deterministic only).
+- **Delete a published link.** The Share dialog has "Delete from server" (with a confirm step) next to a new encrypted link, and a "Your links on pocagi.com" list of every copy this browser published and can still delete. The delete tokens stay in this browser (localStorage) and are never shown; a copy the server no longer has (expired) is simply forgotten.
 
 ### Fixed
 - The peer-to-peer model transfer now works (peers first, Helia capped at 8 s, ordered chunks); its browser test passes.
@@ -39,7 +40,6 @@
 - A circle invite rides in `?circle=` (removed from the address bar on load, but seen once by the server); the owner still approves each member.
 - A provider can't check a buyer's wallet, so a fresh mock identity can still earn up to one voucher's cap.
 - The calculation fallback has no real-model evaluation yet; reputation weights are untuned.
-- A server share copy can only be deleted with its token from the publish reply; the app has no "delete my copy" button yet.
 
 ## [Unreleased] - 2026-12-20 (chat with your spreadsheets and documents)
 ### Added

@@ -20,12 +20,21 @@ async function setup() {
   const commits = [];
   const docs = { shareBuild: async (j) => JSON.stringify(await core.shareBuild(j)), shareCommit: async (t) => { commits.push(t); return JSON.stringify(await core.shareCommit(t)); } };
   const blobs = new Map();
+  const deletes = [];
+  let deleteStatus = 0;
   const fetch = async (url, init = {}) => {
     const m = /api\/share(?:\/([^?]+))?/.exec(url);
     if (init.method === "POST") {
       const id = b64u(globalThis.crypto.getRandomValues(new Uint8Array(16)));
       blobs.set(id, new Uint8Array(init.body));
       return { status: 201, json: async () => ({ id, expiresAt: "2027-01-21T00:00:00Z", deleteToken: "tok" }) };
+    }
+    if (init.method === "DELETE") {
+      deletes.push(m[1]);
+      if (deleteStatus) return { status: deleteStatus };
+      if (!blobs.has(m[1]) || init.headers?.["X-Delete-Token"] !== "tok") return { status: 403 };
+      blobs.delete(m[1]);
+      return { status: 204 };
     }
     const b = blobs.get(m[1]);
     return b ? { status: 200, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) } : { status: 404 };
@@ -35,7 +44,7 @@ async function setup() {
   const marks = [];
   const downloads = [];
   const bridge = createShareBridge({ docs, fetch, storage: store, base: "https://t.test/", meter: { mark: (...a) => marks.push(a) }, download: (...a) => downloads.push(a), build: "abc12345" });
-  return { core, q, docs, commits, blobs, fetch, storage, store, marks, downloads, bridge };
+  return { core, q, docs, commits, blobs, deletes, fetch, storage, store, marks, downloads, bridge, setDeleteStatus: (n) => { deleteStatus = n; } };
 }
 const J = async (p) => JSON.parse(await p);
 
@@ -175,4 +184,62 @@ test("open strips the #share fragment from the address bar", async () => {
     delete globalThis.history;
   }
   assert.deepEqual(calls[0].slice(2), ["/?a=1"]);
+});
+
+test("delete: a published link is remembered, deleted with its token, then forgotten", async () => {
+  const s = await setup();
+  assert.deepEqual(await J(s.bridge.mine()), { ok: true, shares: [] });
+  await J(s.bridge.preview({ question: "revenue by region", queries: [s.q] }));
+  const pub = await J(s.bridge.publish({ target: "server" }));
+  assert.equal(pub.ok, true, pub.error);
+  assert.equal(parseLink(pub.link).id, pub.id);
+  const mine = await J(s.bridge.mine());
+  assert.equal(mine.shares.length, 1);
+  assert.equal(mine.shares[0].id, pub.id);
+  assert.equal(mine.shares[0].title, "revenue by region");
+  assert.ok(!JSON.stringify(mine).includes("tok"), "mine() never returns a delete token");
+  assert.ok(s.storage.get("pocagi.share.mine").includes(pub.id));
+
+  const del = await J(s.bridge.remove({ id: pub.id }));
+  assert.deepEqual(del, { ok: true, id: pub.id });
+  assert.equal(s.blobs.size, 0, "the server copy is gone");
+  assert.deepEqual((await J(s.bridge.mine())).shares, []);
+  const again = await J(s.bridge.remove({ id: pub.id }));
+  assert.equal(again.ok, false, "no key left for it");
+  assert.match(again.error, /no delete key/);
+});
+
+test("delete: a copy the server no longer has is forgotten; a refused key or a rate limit keeps it", async () => {
+  const s = await setup();
+  await J(s.bridge.preview({ question: "revenue by region", queries: [s.q] }));
+  const a = await J(s.bridge.publish({ target: "server" }));
+  const b = await J(s.bridge.publish({ target: "server" }));
+  assert.deepEqual((await J(s.bridge.mine())).shares.map((r) => r.id), [b.id, a.id], "newest first");
+
+  s.blobs.delete(a.id); // swept on the server: it answers 403 (no existence oracle), then GET 404
+  assert.deepEqual(await J(s.bridge.remove({ id: a.id })), { ok: true, id: a.id, gone: true });
+
+  s.setDeleteStatus(403); // the copy still exists but the key is refused
+  const refused = await J(s.bridge.remove({ id: b.id }));
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /did not accept/);
+  s.setDeleteStatus(429);
+  assert.match((await J(s.bridge.remove({ id: b.id }))).error, /Too many requests/);
+  assert.deepEqual((await J(s.bridge.mine())).shares.map((r) => r.id), [b.id], "kept: it can be retried");
+  s.setDeleteStatus(0);
+  assert.equal((await J(s.bridge.remove({ id: b.id }))).ok, true);
+  assert.equal(s.blobs.size, 0);
+});
+
+test("delete: expired or malformed entries drop out of the list", async () => {
+  const s = await setup();
+  s.storage.set("pocagi.share.mine", JSON.stringify([
+    { id: "A".repeat(22), deleteToken: "t", title: "old", publishedAt: "2020-01-01T00:00:00Z", expiresAt: "2020-01-31T00:00:00Z" },
+    { id: "B".repeat(22), deleteToken: "t", title: "live", publishedAt: "2026-12-01T00:00:00Z", expiresAt: "2999-01-01T00:00:00Z" },
+    { id: "bad id", deleteToken: "t", expiresAt: "2999-01-01T00:00:00Z" },
+    "junk",
+  ]));
+  assert.deepEqual((await J(s.bridge.mine())).shares.map((r) => r.title), ["live"]);
+  s.storage.set("pocagi.share.mine", "{not json");
+  assert.deepEqual((await J(s.bridge.mine())).shares, []);
 });

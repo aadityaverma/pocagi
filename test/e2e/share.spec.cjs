@@ -151,6 +151,57 @@ test("publish an encrypted copy, open it in a fresh context, tamper with it", as
   expect(unr.code).toBe("unreachable");
 });
 
+test("Delete from server: removes the copy, the link stops opening, the list survives a new page", async ({ browser }) => {
+  const store = createBlobStore();
+  const { d } = await answerAndPreview(browser, store);
+  const publish = async (prev) => {
+    await d.page.evaluate(() => { window.__shareCmd = "publish:server"; });
+    const s = await until(d.page, "__share", (x) => (x.link && x.link !== prev && x.mine.length > 0 && x.mine.some((m) => x.link.includes(m))) || x.errors.length, 30_000);
+    expect(s.errors).toEqual([]);
+    return s;
+  };
+  const one = await publish(null);
+  const id1 = one.link.match(/s1\.([A-Za-z0-9_-]{22})\./)[1];
+  const two = await publish(one.link);
+  const id2 = two.link.match(/s1\.([A-Za-z0-9_-]{22})\./)[1];
+  expect(two.mine).toEqual([id2, id1]);
+  expect(store.blobs.size).toBe(2);
+
+  // another page of the same browser sees both (they are kept in this browser), and never the delete tokens
+  const other = await d.page.context().newPage();
+  await other.goto(d.page.url());
+  await other.waitForFunction(() => globalThis.pocagiShare?.mine, null, { timeout: 30_000 });
+  const listed = JSON.parse(await other.evaluate(() => pocagiShare.mine()));
+  expect(listed.shares.map((r) => r.id)).toEqual([id2, id1]);
+  expect(listed.shares[0].title).toContain("total tax by state");
+  expect(JSON.stringify(listed)).not.toMatch(/deleteToken/);
+  await other.close();
+
+  // delete the older one from the list: the current link stays
+  await d.page.evaluate((id) => { window.__shareCmd = `delete:${id}`; }, id1);
+  let s = await until(d.page, "__share", (x) => !x.deleting && (x.deleted || x.deleteError), 30_000);
+  expect(s.deleteError).toBeNull();
+  expect(s.mine).toEqual([id2]);
+  expect(s.link).toBe(two.link);
+  expect([...store.blobs.keys()]).toEqual([id2]);
+  await d.page.screenshot({ path: `${SHOTS}/share_deleted_one.png` });
+
+  // delete the current one: its link box goes away
+  await d.page.evaluate(() => { window.__shareCmd = "delete:last"; });
+  s = await until(d.page, "__share", (x) => !x.deleting && x.mine.length === 0 && (x.deleted || x.deleteError), 30_000);
+  expect(s.deleteError).toBeNull();
+  expect(s.deleted).toMatch(/^Deleted from pocagi\.com/);
+  expect(s.link).toBeNull();
+  expect(store.blobs.size).toBe(0);
+  expect(store.log.filter(([m]) => m === "DELETE")).toEqual([["DELETE", 204], ["DELETE", 204]]);
+
+  // the deleted link no longer opens
+  const ctx = await newContext(browser, store);
+  const v = await DocsPage.open(browser, { context: ctx, hash: one.link.slice(one.link.indexOf("#")) });
+  const gone = await until(v.page, "__shareView", (x) => x.state !== "loading", 30_000);
+  expect(gone.code).toBe("notfound");
+});
+
 test("Download HTML hands a standalone file to the browser", async ({ browser }) => {
   const store = createBlobStore();
   const { d } = await answerAndPreview(browser, store);
