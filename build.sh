@@ -29,6 +29,13 @@ echo "=== Building JS Bridge & Worker ==="
 # so `npm install` must have run. A non-standard install location can be passed with
 # NODE_PATH=<dir>/node_modules (esbuild honours it).
 npm run build:js
+# The package.json bundle scripts write to web_demo/ (build_docs.mjs honours OUT_DIR itself). For another OUT_DIR,
+# copy the bridge bundles across, or the page loads without pocagiShare/pocagiBilling/pocagiCircles and friends.
+if [ "$(cd "$OUT_DIR" && pwd -P)" != "$(cd web_demo && pwd -P)" ]; then
+  for f in webllm_bridge.js webllm_worker.js signal_trystero.js privacy_meter.js share_bridge.js circles_bridge.js billing_bridge.js helia_node.js ui_eval.js ui_eval_worker.js; do
+    [ -f "web_demo/$f" ] && cp "web_demo/$f" "$OUT_DIR/"
+  done
+fi
 
 echo "=== Copying OCR assets (tesseract worker, core, English data -> $OUT_DIR/ocr) ==="
 # Self-hosted so OCR never touches a CDN. Needs the server to serve /ocr/*.gz as plain files
