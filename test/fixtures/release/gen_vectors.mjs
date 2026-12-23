@@ -58,7 +58,16 @@ const transport = {
 const store = new Map(hashes.map((h, i) => [h, parts[i]]));
 const committed = [{ build: "20261223120000", manifestHash: release.hash, chunks: hashes, manifest: release.text }];
 const hub = new BundlePeers({ store: { get: async (h) => store.get(h) ?? null }, committed: () => committed, caps: { enabled: true }, env: { now: () => now } });
-const settle = () => new Promise((r) => setTimeout(r, 30));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// The server answers asynchronously: wait for the frame that ends an answer, or for silence when there is none.
+const settle = async () => {
+  for (let i = 0; i < 1000; i++) {
+    await sleep(10);
+    const last = out.at(-1)?.text;
+    if (last ? /"t":"(end|none|busy|have)"/.test(last) : out.length === 0 && i >= 30) return;
+  }
+  throw new Error("the JS server did not finish answering");
+};
 const steps = [];
 const step = async (send) => {
   if (send !== null) onMessage(send);
