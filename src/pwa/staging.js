@@ -141,13 +141,26 @@ export function createStaging(deps) {
       if (c && !refused(c.manifest)) { activeBuild = X.activeBuild; paths = new Set(c.manifest.files.map((f) => f.path)); }
     }
     route = { activeBuild, paths, ownPaths };
+    await syncServing();
+  }
+
+  /** Tell the chunk store which build is served from it, so retention keeps that one. */
+  async function syncServing() {
+    try { if (typeof store.setServing === "function") await store.setServing(X.activeBuild !== ownBuild ? X.activeBuild : null); } catch { /* retention index only */ }
   }
 
   async function dropCommitted(build) {
     const rec = await commitRecord(build);
     await mfDel(`commit/${build}`); // the commit record goes first: nothing can be served without it
     if (rec) { manifestMem.delete(rec.manifestHash); await mfDel(`manifest/${rec.manifestHash}`); }
-    try { if (typeof store.dropBuild === "function") await store.dropBuild(build); } catch { /* retention catches up at the next commit */ }
+    try {
+      if (typeof store.dropBuild !== "function") return;
+      await syncServing();
+      const s = await store.state();
+      // The store's active build is the last committed one, which need not be the one served here.
+      if (s.active === build && X.activeBuild !== build) await store.setActive(s.builds.includes(X.activeBuild) ? X.activeBuild : null);
+      await store.dropBuild(build);
+    } catch { /* retention catches up at the next commit */ }
   }
 
   // ---- start-up -------------------------------------------------------------------------------------------------
@@ -193,8 +206,9 @@ export function createStaging(deps) {
     return serial(async () => {
       if (!S) await loadState();
       if (X.activeBuild && gt(ownBuild, X.activeBuild)) { X.activeBuild = null; await persist(); }
-      try { await store.gc(); } catch { /* best effort */ }
       await refreshRoute();
+      try { await store.gc(); } catch { /* best effort */ }
+      await reconcile();
     });
   }
 
@@ -214,7 +228,7 @@ export function createStaging(deps) {
     const activeRefused = !!act && (() => { const c = all.find((x) => x.manifest.build === act); return !c || refused(c.manifest); })();
     const installedRefused = !!S.installedBuild && (S.revoked.builds.includes(S.installedBuild)
       || (!!S.installedKeyId && S.revoked.keys.some((k) => k.keyId === S.installedKeyId && (!k.validUntilBuild || gt(S.installedBuild, k.validUntilBuild)))));
-    if (activeRefused) { await dropCommitted(act); evicted.push(act); X.activeBuild = null; }
+    if (activeRefused) { X.activeBuild = null; await dropCommitted(act); evicted.push(act); }
     if (activeRefused || (installedRefused && !X.activeBuild)) {
       // 7.2 step 3, the one way installedBuild goes down: newest committed, non-revoked build at or above the floor
       const cand = (await committedBuilds()).find((c) => !refused(c.manifest) && (!minBuild || !gt(minBuild, c.manifest.build)));
@@ -280,7 +294,7 @@ export function createStaging(deps) {
     if (!m.files.some((f) => f.path === "index.html")) return no("bad-shape", { detail: "no index.html" });
     const have = await loadCommitted(m.build);
     if (have && have.record.manifestHash === v.hash) return ok({ build: m.build, manifestHash: v.hash, need: [], committed: true });
-    const b = await store.beginStage(m);
+    const b = await store.beginStage(m, v.hash);
     if (!b.ok) return no("quota", { detail: b.reason, needed: b.needed, free: b.free });
     X.staging = { build: m.build, hash: v.hash, manifest: m };
     await persist();
@@ -404,7 +418,7 @@ export function createStaging(deps) {
     if (X.staging && X.staging.build === build) { X.staging = null; await persist(); try { await store.abortStage(); } catch { /* ok */ } did = true; }
     if (await commitRecord(build)) { await dropCommitted(build); did = true; }
     try { await store.gc(); } catch { /* best effort */ }
-    await refreshRoute();
+    await reconcile();
     return did ? ok({ build }) : no("unknown-build");
   }
 
@@ -432,8 +446,8 @@ export function createStaging(deps) {
   const isNavLike = (req, url) => req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
 
   async function markDamaged(build) {
-    await dropCommitted(build);
     if (X.activeBuild === build) { X.activeBuild = null; await persist(); }
+    await dropCommitted(build);
     await refreshRoute();
     notify({ t: "damaged", build });
   }

@@ -10,6 +10,9 @@
 //   1. the uncommitted half-stage (a new stage replaces it),
 //   2. chunks no kept build and no pending stage references,
 //   3. committed builds beyond the keep count (oldest first, never the active one).
+// The serving build (setServing: what the worker is answering requests from,
+// which can trail the active one until the page reloads) is kept in addition to
+// the keep count.
 // Nothing else is ever touched: model caches live in other caches and are not
 // opened by this module. If it still does not fit, beginStage answers `quota`.
 //
@@ -165,7 +168,7 @@ export function createChunkStore(opts = {}) {
         if (j && j.v === 1 && j.builds) return j;
       } catch { /* corrupt: start empty, GC cleans the chunks up */ }
     }
-    return { v: 1, active: null, builds: {}, stage: null };
+    return { v: 1, active: null, serving: null, builds: {}, stage: null };
   }
   const writeIndex = (ix) => be.put(INDEX_KEY, new TextEncoder().encode(JSON.stringify(ix)));
 
@@ -203,13 +206,13 @@ export function createChunkStore(opts = {}) {
     return dropped.length;
   }
 
-  // committed builds beyond `keep`, oldest first; the active build is never one
+  // committed builds beyond `keep`, oldest first; never the active or serving one
   function evictable(ix, keep) {
     const nums = Object.keys(ix.builds).sort((a, b) => Number(b) - Number(a));
     const kept = new Set();
     if (ix.active && ix.builds[ix.active]) kept.add(ix.active);
     for (const n of nums) { if (kept.size >= keep) break; kept.add(n); }
-    return nums.filter((n) => !kept.has(n)).reverse();
+    return nums.filter((n) => !kept.has(n) && n !== ix.serving).reverse();
   }
 
   async function pruneIx(ix) {
@@ -250,11 +253,14 @@ export function createChunkStore(opts = {}) {
 
     delete(h) { return HEX64.test(h) ? be.delete(cname(h)) : Promise.resolve(false); },
 
-    // Start staging `manifest` ({build, chunkSize, files}). Replaces any pending
+    // Start staging `manifest` ({build, chunkSize, files}). `manifestHash` (or
+    // manifest.manifestHash) records the hash and manifest for committed(). Replaces any pending
     // stage, makes room by the 10.7 order, and answers {ok:true} or
     // {ok:false, reason:'quota'|'too-large', needed, free}.
-    beginStage(manifest) {
+    beginStage(manifest, manifestHash) {
       return serial(async () => {
+        const { manifestHash: ownHash, ...signed } = manifest;
+        const mh = manifestHash ?? ownHash ?? null;
         const build = String(manifest.build);
         const chunks = manifestChunks(manifest);
         const uniq = new Map();
@@ -264,7 +270,7 @@ export function createChunkStore(opts = {}) {
         const ix = await readIndex();
         // 1. the old half-stage goes; the new one is registered before any GC
         if (ix.stage) note({ step: 'stage', build: ix.stage.build });
-        ix.stage = { build, chunks: [...uniq.keys()], size: total };
+        ix.stage = { build, chunks: [...uniq.keys()], size: total, ...(mh ? { manifestHash: mh, manifest: JSON.stringify(signed) } : {}) };
         await writeIndex(ix);
         const needed = async () => {
           let n = 0;
@@ -315,8 +321,8 @@ export function createChunkStore(opts = {}) {
         for (const h of ix.stage.chunks) {
           if (!(await be.has(cname(h)))) throw new StoreError('incomplete', `chunk ${h} is not stored`);
         }
-        const { build, chunks, size } = ix.stage;
-        ix.builds[build] = { chunks, size };
+        const { build, ...record } = ix.stage;
+        ix.builds[build] = record;
         ix.active = build;
         ix.stage = null;
         await pruneIx(ix);
@@ -326,13 +332,31 @@ export function createChunkStore(opts = {}) {
       });
     },
 
-    // switch-build back to an older kept build (revoke fallback)
+    // switch-build back to an older kept build (revoke fallback). null: no
+    // build is active (the origin serves), so the old one may be dropped.
     setActive(build) {
       return serial(async () => {
         const ix = await readIndex();
-        if (!ix.builds[build]) throw new StoreError('unknown-build');
-        ix.active = String(build);
+        if (build !== null && !ix.builds[build]) throw new StoreError('unknown-build');
+        ix.active = build === null ? null : String(build);
         await writeIndex(ix);
+      });
+    },
+
+    // Forget a committed build and collect the chunks no other build or pending
+    // stage references. Refuses the active and the serving build (StoreError 'in-use'). Answers
+    // false for a build that is not committed.
+    async dropBuild(build) {
+      return serial(async () => {
+        const ix = await readIndex();
+        const n = String(build);
+        if (!ix.builds[n]) return false;
+        if (n === ix.active || n === ix.serving) throw new StoreError('in-use', `build ${n} is in use`);
+        delete ix.builds[n];
+        await writeIndex(ix);
+        note({ step: 'build', build: n });
+        await gcIx(ix);
+        return true;
       });
     },
 
@@ -346,14 +370,48 @@ export function createChunkStore(opts = {}) {
       });
     },
 
-    // Collect every chunk that no kept build or pending stage references.
-    gc() { return serial(async () => gcIx(await readIndex())); },
+    // Prune builds beyond the keep count (a build that stopped serving), then
+    // collect every chunk that no kept build or pending stage references.
+    gc() {
+      return serial(async () => {
+        const ix = await readIndex();
+        if ((await pruneIx(ix)).length) await writeIndex(ix);
+        return gcIx(ix);
+      });
+    },
+
+    // The build the worker is serving from; null when it serves none. Persisted.
+    setServing(build) {
+      return serial(async () => {
+        const ix = await readIndex();
+        const n = build == null ? null : String(build);
+        if ((ix.serving ?? null) === n) return;
+        ix.serving = n;
+        await writeIndex(ix);
+      });
+    },
+    serving() { return serial(async () => (await readIndex()).serving ?? null); },
+
+    // Every committed build, newest first: what this client can serve to others.
+    // `manifest` is its JSON text. Both are null for a build staged without a hash.
+    committed() {
+      return serial(async () => {
+        const { builds } = await readIndex();
+        return Object.keys(builds).sort((a, b) => Number(b) - Number(a)).map((build) => ({
+          build,
+          manifestHash: builds[build].manifestHash ?? null,
+          chunks: [...builds[build].chunks],
+          manifest: builds[build].manifest ?? null,
+        }));
+      });
+    },
 
     state() {
       return serial(async () => {
         const ix = await readIndex();
         return {
           active: ix.active,
+          serving: ix.serving ?? null,
           builds: Object.keys(ix.builds).sort(),
           stage: ix.stage ? ix.stage.build : null,
           keep: await keepCount(),

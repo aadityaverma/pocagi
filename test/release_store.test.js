@@ -281,3 +281,84 @@ test('cacheBackend scope prefix is used for keys', async () => {
   const keys = (await (await caches.open(CHUNK_CACHE)).keys()).map((k) => k.url);
   assert.deepEqual(keys, ['https://pocagi.com/__pocagi/chunk/abc']);
 });
+
+test('dropBuild frees only the unshared chunks of that build', async () => {
+  const { store } = setup({ opts: { keep: 3 } });
+  const a = makeRelease('20261201000000', [{ path: 'a', size: 2048, seed: 'A' }, { path: 's', size: 1024, seed: 'S' }]);
+  const b = makeRelease('20261202000000', [{ path: 's', size: 1024, seed: 'S' }, { path: 'b', size: 1024, seed: 'B' }]);
+  await commit(store, a); await commit(store, b);
+  assert.equal(await store.dropBuild(a.manifest.build), true);
+  assert.deepEqual((await store.state()).builds, [b.manifest.build]);
+  for (const h of a.chunkBytes.keys()) assert.equal(await store.has(h), b.chunkBytes.has(h));
+  for (const h of b.chunkBytes.keys()) assert.equal(await store.has(h), true);
+  assert.equal(await store.dropBuild(a.manifest.build), false);
+});
+
+test('dropBuild refuses the active build until setActive(null)', async () => {
+  const { store } = setup();
+  const r = rel('20261201000000', 'r1');
+  await commit(store, r);
+  await assert.rejects(store.dropBuild(r.manifest.build), { code: 'in-use' });
+  for (const h of r.chunkBytes.keys()) assert.equal(await store.has(h), true);
+  await store.setActive(null);
+  assert.equal(await store.dropBuild(r.manifest.build), true);
+  for (const h of r.chunkBytes.keys()) assert.equal(await store.has(h), false);
+});
+
+const hasAll = async (store, r) => (await Promise.all([...r.chunkBytes.keys()].map((h) => store.has(h))));
+
+test('mobile: committing N+1 while serving N keeps N; after setServing(N+1) a gc collects N', async () => {
+  const { store } = setup({ opts: { mobile: true } });
+  const n = rel('20261201000000', 'n'), n1 = rel('20261202000000', 'n1');
+  await commit(store, n);
+  await store.setServing(n.manifest.build);
+  await commit(store, n1);
+  let st = await store.state();
+  assert.equal(st.active, n1.manifest.build);
+  assert.equal(st.serving, n.manifest.build);
+  assert.deepEqual(st.builds, [n.manifest.build, n1.manifest.build]);
+  await store.gc();
+  assert.ok((await hasAll(store, n)).every(Boolean));
+  await assert.rejects(store.dropBuild(n.manifest.build), { code: 'in-use' });
+  await assert.rejects(store.dropBuild(n1.manifest.build), { code: 'in-use' });
+  await store.setServing(n1.manifest.build);
+  assert.equal(await store.serving(), n1.manifest.build);
+  await store.gc();
+  st = await store.state();
+  assert.deepEqual(st.builds, [n1.manifest.build]);
+  assert.ok((await hasAll(store, n)).every((x) => !x));
+  assert.ok((await hasAll(store, n1)).every(Boolean));
+});
+
+test('the serving build survives eviction under pressure and persists across instances', async () => {
+  const disk = makeDisk(100 * KB), caches = fakeCaches(disk);
+  const mk = (keep) => createChunkStore({ caches, opfsRoot: null, estimate: disk.estimate, keep });
+  const wide = mk(3);
+  const r1 = rel('20261201000000', 'r1', 8 * KB), r2 = rel('20261202000000', 'r2', 8 * KB), r3 = rel('20261203000000', 'r3', 8 * KB);
+  await commit(wide, r1); await wide.setServing(r1.manifest.build);
+  await commit(wide, r2); await commit(wide, r3);
+  const narrow = mk(1);
+  assert.equal(await narrow.serving(), r1.manifest.build);
+  disk.quota = disk.usage() + 2 * KB;
+  const res = await narrow.beginStage(rel('20261204000000', 'r4', 8 * KB).manifest);
+  assert.equal(res.ok, true);
+  assert.deepEqual((await narrow.state()).builds, [r1.manifest.build, r3.manifest.build]);
+  assert.ok((await hasAll(narrow, r1)).every(Boolean));
+});
+
+test('committed() lists builds newest first with their hashes, chunks and manifest', async () => {
+  const { store, caches, disk } = setup();
+  assert.deepEqual(await store.committed(), []);
+  const a = rel('20261201000000', 'a'), b = rel('20261202000000', 'b');
+  const ha = sha('manifest-a'), hb = sha('manifest-b');
+  assert.equal((await store.beginStage(a.manifest, ha)).ok, true);
+  await putAll(store, a); await store.commitStage();
+  assert.equal((await store.beginStage({ ...b.manifest, manifestHash: hb })).ok, true);
+  assert.deepEqual((await store.committed()).map((c) => c.build), [a.manifest.build]); // a stage is not committed
+  await putAll(store, b); await store.commitStage();
+  const again = createChunkStore({ caches, opfsRoot: null, estimate: disk.estimate, mobile: false });
+  const list = await again.committed();
+  assert.deepEqual(list.map((c) => [c.build, c.manifestHash]), [[b.manifest.build, hb], [a.manifest.build, ha]]);
+  assert.deepEqual(list[0].chunks, [...b.chunkBytes.keys()]);
+  assert.deepEqual(JSON.parse(list[0].manifest), b.manifest);
+});
