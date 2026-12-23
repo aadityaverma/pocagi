@@ -3,7 +3,7 @@
 Status: **draft for review** (stage S0 of `PLAN-p2p-hosting-2026-12-23.md`). Nothing described here is built.
 Written 2026-12-23 against `pocagi-src` at `067a463`.
 
-Decisions D1 to D6 are **not confirmed** by Aditya. Each place that depends on one says **(provisional Dn)** and uses the plan's recommendation. Section 12 lists what is still open. If a decision flips, the section named next to it is the one to rewrite.
+Decisions D1 to D6 were **decided by Aditya on 2026-12-23**: he accepted the plan's recommendation for all six. Each place that depends on one says **(Dn, decided)**. Section 13 lists the questions still open. If a decision is ever reversed, the section named next to it in section 13 is the one to rewrite.
 
 Words MUST / SHOULD / MAY have their usual RFC 2119 meaning.
 
@@ -30,7 +30,7 @@ In scope: the formats, rules and message shapes that waves 1 to 3 implement, and
 
 Out of scope (later waves or never):
 - Any code. This file is the only change of R0.
-- Model weights. They stay on `src/model_share.js` and Hugging Face hashes (provisional D3).
+- Model weights. They stay on `src/model_share.js` and Hugging Face hashes (D3, decided).
 - The DNSLink / gateway mirror (S4). Section 11 notes the one thing S4 must not forget.
 - Making `sw.js` itself verifiable. The browser fetches `sw.js` from the origin; a compromised origin that serves a hostile `sw.js` wins. Section 12.2 says so plainly.
 
@@ -94,7 +94,7 @@ Field rules (the verifier rejects the whole manifest on any violation; it never 
 | `build` | String of 14 digits, the `build.sh` stamp. Compared as an integer (they sort like dates). MUST NOT be later than local clock plus 24 h (section 7.3). |
 | `prev` | String of 14 digits (the build this one replaces) or `null` for the first signed release. MUST be less than `build`. Informational and chain-checking only; it is **not** required to equal the installed build, because a client may skip builds. |
 | `createdAt` | RFC 3339 UTC, informational (logs, UI "released on"). Never used for a trust decision except the skew check in 7.3. |
-| `chunkSize` | Integer. v1 accepts only `262144` (256 KiB, provisional D6). Carried so that D6 can change without a schema bump to `v2`. |
+| `chunkSize` | Integer. v1 accepts only `262144` (256 KiB, D6 decided). Carried so that D6 can change without a schema bump to `v2`. |
 | `keyId` | 16 hex = first 8 bytes of `sha256(pk)`; same derivation as `peerId()` in `sign.js`. Must be in the active key set (6.3). |
 | `files[]` | At most 512 entries, total `size` at most 256 MiB. Unique `path`. Sorted by `path` (byte order) so the build is reproducible; the verifier checks the order. |
 | `files[].path` | Relative to the app scope, no leading `/`, no `..`, no empty segment, no `?` or `#`, NFC, ASCII only, at most 200 chars. Never `sw.js` (the worker is never a release file, section 10.9). Never a path matching `MODEL_RE` from `routes.js`; the build script asserts this too. |
@@ -125,7 +125,7 @@ Covers: every file that `build.sh` puts in `web_demo/` except `sw.js`, including
 
 Does not cover:
 - `sw.js` (origin only, 10.9);
-- models (provisional D3);
+- models (D3, decided);
 - anything outside the app scope, or any `build_check=` request (these always go to the network, as today).
 
 Reproducibility (SHOULD): rebuilding the same inputs gives the same file list, order and chunk hashes. The only intended per-build variation is the stamp, which is baked into `index.html` and several bundles. R1-build adds a test that two runs of the manifest step over the same `web_demo/` give identical bytes.
@@ -199,7 +199,7 @@ A manifest or announcement is accepted only if its `keyId` is in `active` with r
 - Rotation records travel with manifests (R3-update carries the newest record in the same gossip message family, section 8.4), and are also fetched from `/release/keyrot-<seq>.json` on the origin.
 - At the next origin deploy the new key goes into `PINNED_KEYS`, and the record is no longer needed (pins subsume records with lower `seq`).
 
-### 6.5 Custody (D1, provisional)
+### 6.5 Custody (D1, decided)
 
 The plan assumes the release key lives in the Mac's keychain. Work on this spec runs on the Linux PC `main`, which has no keychain. Consequences, spelled out so nobody works around them:
 
@@ -338,10 +338,10 @@ For each missing chunk: connected peers that advertise the build, then Helia, th
 
 R2-helia `provide(sha256, bytes)` after a chunk is verified and committed and `fetch(sha256, size)` for untrusted bytes, as in `HeliaShards`. Same limits as `helia_shards.js`: messages at most 256 KiB, bounded index (the release index is capped per build: 512 files x about 70 chunks of 256 KiB is at most about 1100 entries for 256 MiB; the cap is 4096 and 2 builds fit). An index entry is never trusted: it is a locator.
 
-### 9.5 Seeding caps (opt-in, provisional D2)
+### 9.5 Seeding caps (opt-in, D2 decided)
 
 Defaults, all configurable by R3-ui, all enforced in `peer.js`:
-- Off unless the user opts in. Off by default (provisional D2).
+- Off unless the user opts in. Off by default (D2, decided).
 - At most 2 uploads at a time across both channels and all peers (`MAX_UPLOADS` of `model_share.js` becomes a shared counter), 1 per peer.
 - A daily upload budget (default 500 MB) and a per-peer budget (default 150 MB per day); when exhausted, answer `busy` and stop advertising.
 - A request rate limit per peer (default 8 `want` per second), after that `busy`; repeated violations close the link.
@@ -432,14 +432,14 @@ Cost: about 70 MB through SHA-256 is well under a few seconds on a phone and run
 5. **Unstamped assets.** Today they `bypass` (rule 6). A build whose files are listed in the manifest but fetched without `?v=` (workers, ORT files) is only offline-capable if the worker serves them. Proposal (R2-sw decides, 13.5): a same-origin GET whose path is in the manifest of the active build is served `staged` when a peer-delivered build is active, and is `network-first` with hash check when the worker's own build is active. Staged data is immutable per build, so there is no staleness risk; the `?v=` only mattered for CDN caching.
 6. Everything else `bypass`.
 
-#### 10.6.1 D5: verify origin-served files (provisional D5)
+#### 10.6.1 D5: verify origin-served files (D5, decided)
 
 For the worker's own build the manifest is fetched from the origin at `install`, verified (4.1, pins), and stored in `pocagi-shell-manifests`. If it fails verification, `install` fails: no worker, no verification, same as today's unregistered state (fail closed for new installs; existing installs keep their current worker).
 - On a cache miss for a `?v=` asset the worker reads the body, hashes it in chunks against the manifest entry, and only then calls `cache.put` and returns the response. A mismatch returns a 502 with `x-pocagi-verify: failed`, caches nothing, and posts `{t:"verify-failed", path}` to clients.
 - **Navigations.** A deploy of build N+1 reaches a browser still running `sw.js` of N before that worker updates, so the live `index.html` can legitimately be N+1's. The worker therefore does not compare against its own manifest only: it reads the stamp from the body as `canCacheIndex` already does (`v=<14 digits>`), fetches `/release/manifest-<stamp>.json` from the origin, verifies it as in 7.1, and checks `sha256(body)` against the `index.html` entry. If verification fails, it serves the cached shell for its own build and posts `verify-failed`. The page gets a signed-and-verified `index.html` or the old shell, never a bare network response. (This closes the hole that today's `canCacheIndex` only checks the response "looks like" this build.)
 - With the origin unreachable the worker serves the committed shell (the existing 3 s `NAV_TIMEOUT_MS` fallback). Offline start is not slowed down by verification.
 
-### 10.7 Quota and eviction (provisional D6)
+### 10.7 Quota and eviction (D6, decided)
 
 - Keep two committed builds (the active one and the previous), about 140 MB at today's size; **one build on mobile** (decided by `navigator.storage.estimate()` and a user-agent hint; R1-store picks the rule).
 - The order of eviction is: uncommitted half-stages; chunks not referenced by any kept manifest; committed builds older than the previous; then, before ever touching model caches, nothing else. Model caches (`webllm/model`, Helia blocks) are not evicted by this feature in v1. If after evicting the above the new build still does not fit, `stage-begin` returns `quota` and the update is skipped.
@@ -567,7 +567,7 @@ Detection: equivocation reports (7.1) and `verify-failed` events (10.6.1) are lo
 ### 12.6 IP exposure
 
 - WebRTC connections reveal the page's public (server-reflexive) address to every peer it connects to, and host candidates in some cases (browsers mask them with mDNS names unless media permission has been granted). This is inherent and already disclosed in the existing "Fetch from peers" consent.
-- **Serving** makes the user a long-lived node others connect to. That is the reason D2 keeps it opt-in and off by default (provisional D2). The opt-in text MUST say that peers can see the user's IP address and that pocagi traffic is visible to them.
+- **Serving** makes the user a long-lived node others connect to. That is the reason D2 keeps it opt-in and off by default (D2, decided). The opt-in text MUST say that peers can see the user's IP address and that pocagi traffic is visible to them.
 - **Fetching** an update from peers also exposes the downloader's IP to those peers, and tells them which build the user is running and when it updates. Whether fetching updates from peers needs its own consent (separate from serving) is open question 13.2; the spec's default is: fetching is gated by the existing "Fetch from peers" setting, and **not** performed otherwise.
 - Peers learn the user's pocagi usage and installed builds (a fingerprint of when they update). The release exchange sends no document data, no model names and no identity; `have` lists builds only.
 - Mitigations available: a relay-only mode (TURN) is not offered in v1; the origin path (no peers) remains available for users who do not opt in.
@@ -578,9 +578,9 @@ Supply-chain attacks on the build inputs (npm, cargo) before signing; a maliciou
 
 ## 13. Open questions
 
-**Decisions D1 to D6 are unconfirmed**; the spec follows the plan's recommendation for each and marks it provisional.
+**Decisions D1 to D6 are decided** (Aditya, 2026-12-23: the plan's recommendation for each, as in the column below).
 
-| # | Question | Recommendation used here | If it changes |
+| # | Question | Decided | If it changes |
 |---|---|---|---|
 | D1 | Signing key custody: offline key on the Mac keychain plus an offline rotation key; the alternative is CI signing. This work is on the Linux PC `main`, which has no keychain. | Mac holds `release` key; sign step separate from build step; `main` never holds a private key (6.5) | 6.5 and R1-build; nothing else |
 | D2 | Seeding: opt-in, off by default | As recommended; caps 9.5 | 9.5, 12.6, R3-ui defaults |
@@ -591,7 +591,7 @@ Supply-chain attacks on the build inputs (npm, cargo) before signing; a maliciou
 
 Other questions this draft raised:
 
-1. **Where may releases be signed and deployed?** If only on the Mac, a deploy from `main` needs a signed manifest copied over (tailnet file copy). Is that acceptable, or should the signing key be reachable from `main` (some form of 6.5.6)? Aditya must decide; the spec assumes Mac-only.
+1. **Where may releases be signed and deployed?** Settled by D1: signing happens on the Mac only, and `main` never holds a private key. A deploy from `main` uses a signed manifest copied over from the Mac (tailnet file copy).
 2. **Does fetching an update from peers need consent separate from serving?** The plan's D2 covers serving. Default used: fetching follows the existing "Fetch from peers" toggle and is off otherwise.
 3. **Gating by `ts` window and clock.** The 24 h future bound needs a sane device clock. OK to show a "check your clock" message instead of silent refusal?
 4. **Rotation key format.** A printed seed in hex with a checksum is assumed; a word list or QR is also possible. Cosmetic, but decide before the key is generated.
