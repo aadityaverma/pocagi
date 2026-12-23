@@ -3,6 +3,7 @@
 #
 #   bash deploy.sh            # web app only (the usual case)
 #   bash deploy.sh --server   # also replace the server (server/app.ts)
+#   bash deploy.sh --verify-only   # no deploy: does the live site serve the signed bytes?
 #
 # Web-only deploys need no restart: the server reads each file from disk per
 # request. The server is opt-in because the live /home/ubuntu/app.ts is the
@@ -11,6 +12,10 @@
 # ../src/proxy_policy.js that does not exist on the VPS. Pushing it as-is
 # crash-loops webserver.service, so --server refuses a file with placeholders
 # and rolls back automatically if the service does not stay up.
+#
+# A signed release is checked last through the public URL, as curl and as Chrome
+# (scripts/verify_live.sh): an edge proxy that rewrites index.html or sw.js
+# makes the deploy exit non-zero with the command that restores the backup.
 set -euo pipefail
 
 REMOTE_HOST="${REMOTE_HOST:-oracle-mumbai}"
@@ -20,10 +25,12 @@ SITE_HOST="pocagi.com"
 LOCAL_DIR="web_demo"
 
 DEPLOY_SERVER=0
+VERIFY_ONLY=0
 for arg in "$@"; do
   case "$arg" in
     --server) DEPLOY_SERVER=1 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --verify-only) VERIFY_ONLY=1 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -38,6 +45,27 @@ node scripts/release_manifest.mjs check-publish "$LOCAL_DIR" --build "$BUILD" ||
   echo "ERROR: build $BUILD is not published: run build.sh with POCAGI_RELEASE=1 where the signing key is" >&2
   exit 1
 }
+
+# How to put a backup back (suffix $1). The server reads each file per request, so no restart is needed for the web app.
+rollback_hint() {
+  echo "  ssh $REMOTE_HOST \"mv '$REMOTE_WEB' '$REMOTE_WEB.failed.$1' && cp -a '$REMOTE_WEB.bak.$1' '$REMOTE_WEB'\"" >&2
+  [ "$DEPLOY_SERVER" = 0 ] ||
+    echo "  ssh $REMOTE_HOST \"cp -a '$REMOTE_APP.bak.$1' '$REMOTE_APP' && sudo systemctl restart webserver\"" >&2
+}
+
+if [ "$VERIFY_ONLY" = 1 ]; then
+  [ "$DEPLOY_SERVER" = 0 ] || { echo "--verify-only does not take --server" >&2; exit 2; }
+  echo "=== Verifying https://$SITE_HOST/ against build $BUILD (nothing is deployed) ==="
+  rc=0
+  bash scripts/verify_live.sh "$LOCAL_DIR" "$BUILD" "https://$SITE_HOST" || rc=$?
+  if [ "$rc" = 1 ]; then
+    echo "ROLL BACK: find the backup's suffix with: ssh $REMOTE_HOST \"ls -dt '$REMOTE_WEB'.bak.*\"" >&2
+    echo "then restore it (replace <TS>):" >&2
+    rollback_hint '<TS>'
+  fi
+  exit "$rc"
+fi
+
 echo "=== Deploying build $BUILD to $REMOTE_HOST ==="
 
 if [ "$DEPLOY_SERVER" = 1 ] && grep -qE '"[^"]*<[a-z-]+>[^"]*"' server/app.ts; then
@@ -100,6 +128,25 @@ if [ "$code" = 200 ]; then
   echo "https://$SITE_HOST/ OK"
 else
   echo "WARNING: https://$SITE_HOST/ returned $code (the origin is fine; check the CDN/DNS)" >&2
+fi
+
+# The signed bytes, as a browser gets them. An unsigned deploy has no manifest (check-publish passed, so sw.js is
+# unpinned and refuses nothing).
+if [ -f "$LOCAL_DIR/release/manifest-$BUILD.json" ]; then
+  echo "=== Verifying the signed files through https://$SITE_HOST/ ==="
+  rc=0
+  bash scripts/verify_live.sh "$LOCAL_DIR" "$BUILD" "https://$SITE_HOST" || rc=$?
+  if [ "$rc" != 0 ]; then
+    if [ "$rc" = 3 ]; then
+      echo "ERROR: the live site could not be checked. Run: bash deploy.sh --verify-only. If it cannot pass, roll back:" >&2
+    else
+      echo "ERROR: the deploy FAILED verification. ROLL BACK now:" >&2
+    fi
+    rollback_hint "$TS"
+    exit 1
+  fi
+else
+  echo "NOTE: no signed manifest for build $BUILD; the live bytes were not compared"
 fi
 
 echo "=== Deployment complete. Rollback: restore $REMOTE_WEB.bak.$TS ==="
