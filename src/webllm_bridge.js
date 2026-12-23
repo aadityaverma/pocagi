@@ -2,6 +2,7 @@ import { stageProgress, switchMode } from "./ui/model_switch.js";
 import { buildSystemPrompt } from "./ui/prompt.js";
 import { installModelShare, SHARD_RE } from "./model_share.js";
 import { ShardSource } from "./model_source.js";
+import { bootRelease } from "./release/update.js"; // p2p release updates: inert unless the bundle carries release pins
 import "./docs/client.js"; // defines globalThis.pocagiDocs (thin loader; the docs worker is a separate bundle)
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
@@ -62,6 +63,8 @@ function withHeliaBackend(opts) {
   if (modelShare && !opts.backends.includes("helia")) return { ...opts, backends: [...opts.backends, "helia"] };
   return opts;
 }
+
+bootRelease();
 
 globalThis.pocagiSignal = {
   start(opts) {
