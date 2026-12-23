@@ -2,3 +2,5 @@
 
 pub mod canon;
 pub mod manifest;
+pub mod origin;
+pub mod store;
