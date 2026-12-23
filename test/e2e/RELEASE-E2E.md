@@ -94,3 +94,24 @@ Limits:
 - Not covered: Cloudflare or VPS rewriting of bytes, live headers, quota and eviction, mobile, the egui consent panel,
   wasm streaming compile from a staged stream, mirrors.
 - Written without a browser: only `node --check`, the fixtures and the origin overrides were run.
+
+# Sharing over Trystero and channel 2 (`test/e2e/release_trystero_share.spec.cjs`)
+
+Two tabs meet through `src/signal_trystero.js` and one gets a signed release from the other over data channel 2, with the
+real `bootRelease()`, `peer.js`, `hosting_settings.js` and service worker. **Mac only**, as above. Needs Playwright 1.48
+or newer (`routeWebSocket`) and `bun` (the config starts `server/app.ts`, which this spec does not use).
+
+```bash
+npm install
+npm run build:signal                       # web_demo/signal_trystero.js; rebuild after changing src/signal_trystero.js
+E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release_trystero_share.spec.cjs
+```
+
+- Signalling is local: every WebSocket is answered in the test process. The default Nostr relay URLs reach a stub relay,
+  torrent and MQTT sockets are closed, and ICE uses no STUN server (Chromium's mDNS candidates are switched off).
+- Cases: B gets N from A and boots it offline; B's consent off; A's seeding off; a chunk tampered in A's storage (A
+  withholds it); a chunk tampered on the wire (B drops the link).
+- Not covered: the egui app and its identity (the link hello is signed by a stand-in), and public relays, trackers,
+  brokers or NAT traversal.
+- A failure of the first case with no `have` on B may be real: channel 2 is negotiated on both sides separately, so a
+  `have` sent before the other side has created its channel could be lost.

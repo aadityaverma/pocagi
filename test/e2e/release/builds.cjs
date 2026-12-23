@@ -91,15 +91,17 @@ function swSource() {
  *   stamp, prev, variant  identify it; the same stamp with another variant is an equivocation
  *   keys                  the key set (a keys.json path plus the release seed) that builds, signs and is pinned
  *   site                  false: only the manifest and content (a build that is never served by an origin)
+ *   extra                 (contentDir, {stamp, variant, keys}) adds files to a generated build before it is hashed
  * Result: { stamp, variant, contentDir, siteDir, manifest, hash, manifestFile }.
  */
-async function makeBuild(work, { stamp, prev = null, variant = "a", keys, site = true, realRoot = null }) {
+async function makeBuild(work, { stamp, prev = null, variant = "a", keys, site = true, realRoot = null, extra = null }) {
   const { manifestHash } = await import(pathToFileURL(CLI).href);
   const dir = path.join(work, `${stamp}-${variant}`);
   const content = path.join(dir, "site");
   fs.mkdirSync(content, { recursive: true });
   if (realRoot) copyReal(realRoot, content, { stamp, variant });
   else genContent(content, { stamp, variant });
+  if (extra) extra(content, { stamp, variant, keys });
 
   const unsigned = path.join(dir, "manifest.unsigned.json");
   const signedFile = path.join(dir, `manifest-${stamp}.json`);
@@ -138,17 +140,17 @@ function writeKeys(work, name, release, rotation, minBuild) {
  *   n2bad          n2's stamp, signed by a key that no client pins
  *   keys.good      the pinned set, keys.attacker the unpinned one, both with their seeds (in memory only)
  */
-async function makeFixtures({ realRoot = process.env.POCAGI_ROOT || null, now = Date.now() } = {}) {
+async function makeFixtures({ realRoot = process.env.POCAGI_ROOT || null, now = Date.now(), extra = null } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "pocagi-release-e2e-"));
   const minBuild = stampAt(-30 * DAY, now);
   const good = writeKeys(work, "good", await newKey("release"), await newKey("rotation"), minBuild);
   const attacker = writeKeys(work, "attacker", await newKey("release"), await newKey("rotation"), minBuild);
   const s0 = stampAt(-4 * DAY, now), s1 = stampAt(-3 * DAY, now), s2 = stampAt(-2 * DAY, now);
-  const n0 = await makeBuild(work, { stamp: s0, prev: null, keys: good, realRoot });
-  const n1 = await makeBuild(work, { stamp: s1, prev: s0, keys: good, realRoot });
-  const n2 = await makeBuild(work, { stamp: s2, prev: s1, keys: good, realRoot });
-  const n2x = await makeBuild(work, { stamp: s2, prev: s1, variant: "equivocation", keys: good, site: false, realRoot });
-  const n2bad = await makeBuild(work, { stamp: s2, prev: s1, variant: "wrongkey", keys: attacker, site: false, realRoot });
+  const n0 = await makeBuild(work, { stamp: s0, prev: null, keys: good, realRoot, extra });
+  const n1 = await makeBuild(work, { stamp: s1, prev: s0, keys: good, realRoot, extra });
+  const n2 = await makeBuild(work, { stamp: s2, prev: s1, keys: good, realRoot, extra });
+  const n2x = await makeBuild(work, { stamp: s2, prev: s1, variant: "equivocation", keys: good, site: false, realRoot, extra });
+  const n2bad = await makeBuild(work, { stamp: s2, prev: s1, variant: "wrongkey", keys: attacker, site: false, realRoot, extra });
   if (n2x.hash === n2.hash) throw new Error("fixture bug: the equivocating manifest has the same hash");
   return { work, keys: { good, attacker }, n0, n1, n2, n2x, n2bad, minBuild, cleanup: () => fs.rmSync(work, { recursive: true, force: true }) };
 }
