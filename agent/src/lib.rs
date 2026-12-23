@@ -20,6 +20,7 @@ pub mod audit;
 pub mod authorizer;
 pub mod exec;
 pub mod jail;
+pub mod mobile;
 #[cfg(feature = "desktop")]
 pub mod mcp;
 #[cfg(feature = "desktop")]

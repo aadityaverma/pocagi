@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 /// The test clock: 2026-12-23T12:00:00Z, the time in the JS vectors.
-const NOW: u64 = 1_798_027_200_000;
+pub(crate) const NOW: u64 = 1_798_027_200_000;
 
 fn fixture(name: &str) -> Value {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../test/fixtures/release/");
@@ -35,6 +35,10 @@ fn signer(name: &str) -> SigningKey {
 
 fn key(name: &str) -> ReleaseKey {
     ReleaseKey::from_hex(fixture("keys.json")["keys"][name]["pk"].as_str().unwrap()).unwrap()
+}
+
+pub(crate) fn release_key_hex() -> String {
+    fixture("keys.json")["keys"]["release_A"]["pk"].as_str().unwrap().into()
 }
 
 fn keys() -> Vec<ReleaseKey> {
@@ -56,8 +60,8 @@ fn data(n: usize, k: usize) -> Vec<u8> {
 }
 
 /// A signed manifest over `files`, its chunks and its announcement.
-struct Release {
-    build: String,
+pub(crate) struct Release {
+    pub(crate) build: String,
     manifest: Vec<u8>,
     latest: Vec<u8>,
     chunks: HashMap<String, Vec<u8>>,
@@ -94,7 +98,7 @@ fn release(build: &str, files: &[(&str, Vec<u8>)]) -> Release {
 }
 
 /// The release in the JS vectors: a 302144-byte file and a small page.
-fn vector_release() -> Release {
+pub(crate) fn vector_release() -> Release {
     let v = vectors();
     let big = data(v["bigLen"].as_u64().unwrap() as usize, 31);
     let page = hex_decode(v["pageHex"].as_str().unwrap()).unwrap();
@@ -108,13 +112,13 @@ fn vector_release() -> Release {
 }
 
 #[derive(Default)]
-struct FakeOrigin {
+pub(crate) struct FakeOrigin {
     files: HashMap<String, Vec<u8>>,
     asked: RefCell<Vec<String>>,
 }
 
 impl FakeOrigin {
-    fn publish(r: &Release) -> FakeOrigin {
+    pub(crate) fn publish(r: &Release) -> FakeOrigin {
         let mut o = FakeOrigin::default();
         o.files.insert("release/latest.json".into(), r.latest.clone());
         o.files.insert(format!("release/manifest-{}.json", r.build), r.manifest.clone());
