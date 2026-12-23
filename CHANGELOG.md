@@ -16,6 +16,7 @@
 - **Delete a published link.** The Share dialog has "Delete from server" (with a confirm step) next to a new encrypted link, and a "Your links on pocagi.com" list of every copy this browser published and can still delete. The delete tokens stay in this browser (localStorage) and are never shown; a copy the server no longer has (expired) is simply forgotten. Opening a share always asks the server (never the browser's HTTP cache), so a deleted link stops opening at once, even in a browser that just viewed it.
 
 ### Fixed
+- LLM Chat no longer sticks on the last progress line ("done") with Send disabled when a model fails to load: every load failure (worker error, worker crash, a load replaced by a newer one, unload) now rejects the load, so the chat shows the reason and "Load model" works again. The next load always starts on a fresh worker. Found by the pocagi chat-fix session; tested with a real failing load in Chrome (`webllm_init.spec.cjs`).
 - The peer-to-peer model transfer now works (peers first, Helia capped at 8 s, ordered chunks); its browser test passes.
 - Sample workbooks store real computed values instead of `#ERROR!`.
 - **Paid lane: a Priority seller that split the task into sub-tasks was never paid** (the assembled answer went out without streaming on the paid channel, so the buyer signed no receipt). The assembled answer now streams through the receipt window before the Result.

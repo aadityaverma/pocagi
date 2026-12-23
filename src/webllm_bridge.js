@@ -106,6 +106,8 @@ const QUEUE_CAP = 4;
 let worker = null;
 let resolveInit = null;
 let rejectInit = null;
+/** The current worker's load failed or was cut off: the next initModel must start a fresh one. */
+let workerSpent = false;
 let onProgressCallback = null;
 let resolveCatalog = null;
 let loadedInfo = null;
@@ -132,6 +134,19 @@ function failAll(reason) {
   running = null;
   for (const job of pending) job.reject(new Error(reason));
   if (current) current.reject(new Error(reason));
+}
+
+// A model load that will not finish (worker error, crash, superseded, unloaded) must
+// reject initModel: the Rust side awaits that promise and otherwise stays on the
+// last progress line ("done") with Send disabled.
+function failInit(reason) {
+  const r = rejectInit;
+  resolveInit = rejectInit = null;
+  if (!r) return false;
+  onProgressCallback = null;
+  workerSpent = true;
+  r(new Error(reason));
+  return true;
 }
 
 function startNext() {
@@ -184,10 +199,17 @@ function ensureWorker() {
       const parts = [];
       if (event?.message) parts.push(String(event.message));
       if (event?.filename) parts.push(`at ${event.filename}:${event.lineno ?? "?"}`);
+      const reason = `Worker error: ${parts.join(" ") || "worker failed to start"}`;
       worker = null;
-      failAll(`Worker error: ${parts.join(" ") || "worker failed to start"}`);
+      loadedInfo = null;
+      failInit(reason);
+      failAll(reason);
     };
-    worker.onmessageerror = () => failAll("Worker message could not be deserialized");
+    worker.onmessageerror = () => {
+      const reason = "Worker message could not be deserialized";
+      failInit(reason);
+      failAll(reason);
+    };
 
     worker.onmessage = onWorkerMessage;
   }
@@ -257,6 +279,8 @@ function onWorkerMessage(event) {
             if (!running) startNext();
           }
         } else {
+          // Not tied to a request: during a load, it is the load's error.
+          failInit(String(data));
           failAll(String(data));
         }
         break;
@@ -310,13 +334,17 @@ export async function initModel(configJson, onProgress) {
   // Reloading the model invalidates anything in flight or queued; fail them
   // explicitly instead of leaving callers pending against a terminated worker.
   if (queue.length > 0 || running) failAll("Model reload cancels queued generations");
-  // Switching models: start from a fresh worker. Each model compiles its own
-  // output grammar, and several compiles in one WASM instance abort it.
-  if (loadedInfo && worker) {
+  // A load still running is replaced by this one: its caller gets an error, not silence.
+  const superseded = failInit("Superseded by a newer model load");
+  // Start from a fresh worker when one held a model (each model compiles its own
+  // output grammar, and several compiles in one WASM instance abort it), or when
+  // its last load failed or was cut off (its engine state is unknown).
+  if (worker && (loadedInfo || workerSpent || superseded)) {
     worker.terminate();
     worker = null;
     loadedInfo = null;
   }
+  workerSpent = false;
   const w = ensureWorker();
   return new Promise((resolve, reject) => {
     resolveInit = resolve;
@@ -416,8 +444,16 @@ export async function switchModel(configJson, onProgress, hintsJson) {
         worker = staging;
         staging.onmessage = onWorkerMessage;
         staging.onerror = (e) => {
+          const reason = `Worker error: ${e?.message || "worker failed"}`;
           worker = null;
-          failAll(`Worker error: ${e?.message || "worker failed"}`);
+          loadedInfo = null;
+          failInit(reason);
+          failAll(reason);
+        };
+        staging.onmessageerror = () => {
+          const reason = "Worker message could not be deserialized";
+          failInit(reason);
+          failAll(reason);
         };
         loadedInfo = data ?? null;
         lastConfigJson = configJson;
@@ -486,6 +522,9 @@ export function interruptGeneration() {
 
 export async function unloadModel() {
   if (queue.length > 0 || running) failAll("Model unload cancels queued generations");
+  failInit("Model unloaded");
+  workerSpent = false;
+  loadedInfo = null;
   if (worker) {
     worker.postMessage({ type: "unload" });
     worker.terminate();
