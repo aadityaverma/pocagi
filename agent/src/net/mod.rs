@@ -13,4 +13,6 @@
 //! `OwnerConsole`.
 
 pub mod browser;
+pub mod link;
 pub mod secret;
+pub mod swarm;

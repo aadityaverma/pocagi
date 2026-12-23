@@ -2,20 +2,29 @@
 
 Core of the pocagi companion agent: an [MCP](https://modelcontextprotocol.io) server that lets an
 authorised peer (a browser LLM, Claude Desktop, ...) use shells and files on this machine.
-Lane C1. Policy/pairing (C2), transports with origin/PNA/token checks (C4), tray and approval UI (C3)
-come in other lanes.
+Core (lane C1), policy/pairing (C2) and transports (C4). The tray and approval UI (C3) come in
+another lane.
+
+## Layout and toolchain
+
+The wire protocol, identity and sealing come from `pocagi-swarm-core`, which lives in the egui repo.
+The dependency is the relative path `../../egui/crates/pocagi-swarm-core`, so **the pocagi and egui
+checkouts must sit side by side** (`<dir>/pocagi`, `<dir>/egui`; for a worktree, put an `egui`
+symlink next to it). That crate needs rustc 1.92, which the repo's `rust-toolchain.toml` pins.
 
 ## Run
 
 ```
 cargo build
 target/debug/pocagi-agent --root ~/work [--root DIR ...] [--audit-log FILE] [--ws 127.0.0.1:PORT]
+                          [--allow-origin ORIGIN ...] [--state-dir DIR]
+target/debug/pocagi-agent --show-token [--state-dir DIR]
 ```
 
 - MCP over **stdio** (newline-delimited JSON-RPC) unless `--no-stdio`.
-- Optional WebSocket on **127.0.0.1 only**; any non-loopback bind is refused.
+- Optional WebSocket on **127.0.0.1 or ::1 only**; any other bind is refused.
 - No autostart, no installer. It runs only when you start it, and exits when stdin closes (and no `--ws`).
-- Until C2's policy is plugged in the binary uses `DenyAll`: every call is refused and audited.
+- Until grants can be created and stored (approval UI lane) the binary uses `DenyAll`: every call is refused and audited.
   For local development build with `--features test-util` and pass `--dev-allow-all`. Never ship that.
 
 ## Tools
@@ -45,10 +54,39 @@ process tree), `shell.open` / `shell.write` / `shell.read` / `shell.kill` (PTY v
    bodies), cwd, decision (allow/deny + reason), exit code, duration. Shell exits, pause and resume
    are logged too. Denied calls are logged. If the log cannot be written the call reports an error.
    Local file permissions can still edit it; hash chaining is future work.
-6. **WebSocket gate seam.** `ws::ConnectionGate` decides who may connect. The default
-   `StrictLocalGate` admits only loopback clients that send *no* `Origin` header, so a web page
-   cannot reach the agent through the browser. Lane C4 replaces it with the real origin, Private
-   Network Access and pairing-token checks.
+6. **Transports** (below) authenticate a caller; they never approve anything. They hold at most a
+   `PolicyEngine`, never an `OwnerConsole`. Every refusal is audited (swarm refusals are capped at
+   60 entries a minute, because the hub is public).
+
+## Localhost WebSocket (`net::browser`, `ws`)
+
+A connection needs a loopback client and `Host`, an `Origin` on the allowlist (`https://pocagi.com`
+plus each `--allow-origin`) and the per-install token. The token is in `<state-dir>/ws-token`
+(mode 0600) and is printed only by `--show-token`. A page offers the subprotocols `pocagi.v1` and
+`pocagi.token.<token>`; native clients may send `Authorization: Bearer <token>`. Private Network
+Access preflights get CORS and `Access-Control-Allow-Private-Network` headers for allowed origins
+only. With `PolicyAuthorizer`, `BrowserGate::acting_as(key)` says whose grant token holders use;
+without it they are refused.
+
+## Swarm peer (`net::swarm`)
+
+Library only for now: the binary has no stored grants, so it does not join a hub.
+`swarm::spawn(config, server, grants, connect)` runs one thread that owns the identity and the link;
+tool calls run on worker threads (at most 8).
+
+- **Carrier:** `net::link::SwarmLink`; `HubLink` is the hub WebSocket (`wss://`, or `ws://` to
+  loopback). A libp2p relay link can implement the same trait.
+- **Hello:** sent to each paired key, `root_id` = this run's session id; `models` holds
+  `exec:mcp/1` only when the grant allows `run_command` and the agent is not paused.
+- **Requests:** `Kind::Task`, `target` = agent peer id, `root_id` = session id, `deadline` at most
+  5 minutes ahead, payload `Raw { model_hint: "mcp-jsonrpc/1", bytes: <JSON-RPC> }` sealed to the
+  agent and then signed. Replies are `Kind::Result` with the same `task_id`, sealed to the sender.
+- **Refused:** unsigned or tampered, no grant, expired, old session id, replayed, unsealed.
+- **Limits:** a sealed frame must fit the hub's 256 KiB; a larger result comes back as an error.
+
+The hub still sees who talks to whom, sizes, timing, the agent's nickname and whether a key has
+`exec`. Identity keys double as sealing keys and there is no forward secrecy (see the shared
+crate's `crypto.rs`).
 
 ## Test
 
@@ -56,6 +94,6 @@ process tree), `shell.open` / `shell.write` / `shell.read` / `shell.kill` (PTY v
 cargo test
 ```
 
-Tests use temp dirs and harmless commands (`echo`, `sleep`, `cat`, `head`) only.
+Tests use temp dirs, loopback sockets and harmless commands (`echo`, `sleep`, `cat`, `head`) only.
 
-`src/proto.rs` holds transport-neutral message types; C0 moves shared parts into `pocagi-swarm-core`.
+`src/proto.rs` re-exports the shared wire types and keeps the agent-only MCP and audit types.

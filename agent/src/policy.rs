@@ -813,6 +813,17 @@ impl PolicyEngine {
         self.0.with(|st, _, _| st.paused)
     }
 
+    /// Keys with a live grant (`(key, role, screenshot)`), for transports that
+    /// must know whom to talk to. Read-only.
+    pub fn granted_peers(&self) -> Vec<(PeerKey, Role, bool)> {
+        self.0.with(|st, _, _| {
+            let mut v: Vec<_> =
+                st.grants.values().filter(|g| g.role != Role::Guest).map(|g| (g.peer, g.role, g.screenshot)).collect();
+            v.sort_by_key(|g| g.0);
+            v
+        })
+    }
+
     pub fn role_of(&self, peer: &PeerKey) -> Option<Role> {
         self.0.with(|st, _, _| st.grants.get(peer).map(|g| g.role))
     }
