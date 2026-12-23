@@ -5,17 +5,39 @@ export const COMMIT = "74ea256a2eaee74ecb663b94370a214d15cb2a44";
 export const DEFAULT_BASE = `https://huggingface.co/${REPO}/resolve/${COMMIT}/`;
 export const CACHE_NAME = "pocagi-lfm3-omni-v1";
 
-export const TEXT_FILES = [
+const SHARED = [
   { path: "config.json", size: 5912, sha256: "17e3792551ef56b37e85bbd1e6e968f70dc5b4b14c96f1339d0be85e0ba46875" },
   { path: "generation_config.json", size: 392, sha256: "5f069cac2df137d9ac81bdd7aee88d48052a3897f9761cc9ba2f357f93405b85" },
   { path: "tokenizer_config.json", size: 674, sha256: "ee4860abad5b84284f816d2812fc23a7477ce827ed6b4708af9a02c68ed00c7c" },
   { path: "chat_template.jinja", size: 13861, sha256: "b7d180820051154eac8587b02c4044665bf8b6acef9984a559f1139bce8605e8" },
   { path: "tokenizer.json", size: 17908634, sha256: "41927bd314d17d7d7fadb44e10cd0919f7b71528d7741596d8cbd15c6945ec44" },
-  { path: "onnx/decoder_q4f16.onnx", size: 278229, sha256: "3cc0daf4b27ce50369b5f8f8622f90f911f36977d19dd25adf76720faf405550" },
-  { path: "onnx/decoder_q4f16.onnx_data", size: 1413388288, sha256: "e661c08241056ca0a62e84f8437274100a54c3f864ddd8a5c5f755c1f5b8167c" },
 ];
 
-export const TOTAL_BYTES = TEXT_FILES.reduce((a, f) => a + f.size, 0);
+/**
+ * Text bundles. `decoder` and `data` are the graph and its external-data file (the name the graph refers to);
+ * `maxContext` is the longest prompt + reply the graph supports (the shrunken one has 32,768 rotary rows).
+ * q4f16s: our shrink of the official q4f16 (every 8-bit weight to 4-bit, rotary tables cut), 1.12 GB instead of
+ * 1.41 GB, for 8 GB machines. Not published yet; served from a local base until it is.
+ */
+export const MODELS = {
+  "lfm3-omni-2b-q4f16": {
+    decoder: "onnx/decoder_q4f16.onnx", data: "decoder_q4f16.onnx_data", maxContext: 128000,
+    files: [...SHARED,
+      { path: "onnx/decoder_q4f16.onnx", size: 278229, sha256: "3cc0daf4b27ce50369b5f8f8622f90f911f36977d19dd25adf76720faf405550" },
+      { path: "onnx/decoder_q4f16.onnx_data", size: 1413388288, sha256: "e661c08241056ca0a62e84f8437274100a54c3f864ddd8a5c5f755c1f5b8167c" }],
+  },
+  "lfm3-omni-2b-q4f16s": {
+    decoder: "onnx/decoder_q4f16s.onnx", data: "decoder_q4f16s.onnx_data", maxContext: 32768,
+    files: [...SHARED,
+      { path: "onnx/decoder_q4f16s.onnx", size: 278601, sha256: "bed8a965c8742d1d40bd8fe2df382f789fc3cd41019a47da72f1cb66c35bb9c1" },
+      { path: "onnx/decoder_q4f16s.onnx_data", size: 1115920384, sha256: "23dee0250faac1365c227633e5e04a82192d797297f1bc407b9c3b3e0da74f9f" }],
+  },
+};
+export const DEFAULT_MODEL = "lfm3-omni-2b-q4f16";
+export const TEXT_FILES = MODELS[DEFAULT_MODEL].files;
+
+export const totalBytes = (files) => files.reduce((a, f) => a + f.size, 0);
+export const TOTAL_BYTES = totalBytes(TEXT_FILES);
 
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -60,10 +82,10 @@ export async function fetchFile(file, { base = DEFAULT_BASE, onBytes, signal, ca
 }
 
 /** True when every text file is already in the Cache API (no download needed). */
-export async function isCached({ base = DEFAULT_BASE, caches: cs = globalThis.caches } = {}) {
+export async function isCached({ base = DEFAULT_BASE, caches: cs = globalThis.caches, files = TEXT_FILES } = {}) {
   if (!cs) return false;
   const cache = await cs.open(CACHE_NAME);
-  for (const file of TEXT_FILES) {
+  for (const file of files) {
     if (!(await cache.match(new URL(file.path, base).href))) return false;
   }
   return true;

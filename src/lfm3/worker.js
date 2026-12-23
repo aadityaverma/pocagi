@@ -5,7 +5,7 @@
 import * as ort from "ort-b4/webgpu";
 import { createEngine, cacheLayout } from "./engine.js";
 import { createText } from "./text.js";
-import { TEXT_FILES, TOTAL_BYTES, fetchFile, isCached } from "./files.js";
+import { MODELS, DEFAULT_MODEL, totalBytes, fetchFile, isCached } from "./files.js";
 
 let engine = null;
 let text = null;
@@ -18,22 +18,27 @@ const post = (m) => self.postMessage(m);
 const decoder = new TextDecoder();
 const json = (bytes) => JSON.parse(decoder.decode(bytes));
 
-async function load({ base, wasmBase, debug = false }) {
+let maxContext = 0;
+
+async function load({ base, wasmBase, debug = false, model = DEFAULT_MODEL }) {
+  const spec = MODELS[model];
+  if (!spec) throw new Error(`Unknown model ${model}`);
   if (!("gpu" in navigator)) throw new Error("This browser has no WebGPU.");
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error("WebGPU is present but no GPU adapter is available.");
   const t0 = performance.now();
-  const cached = await isCached({ base });
+  const cached = await isCached({ base, files: spec.files });
+  const TOTAL = totalBytes(spec.files);
   const got = new Map();
   const done = new Map();
   let loaded = 0;
-  for (const file of TEXT_FILES) {
+  for (const file of spec.files) {
     const bytes = await fetchFile(file, {
       base,
       onBytes: (n) => {
         loaded += n - (done.get(file.path) ?? 0);
         done.set(file.path, n);
-        post({ type: "progress", loaded, total: TOTAL_BYTES, file: file.path });
+        post({ type: "progress", loaded, total: TOTAL, file: file.path });
       },
     });
     got.set(file.path, bytes);
@@ -62,9 +67,9 @@ async function load({ base, wasmBase, debug = false }) {
   for (const n of layout.attn) { gpuOut[`present.${n}.key`] = "gpu-buffer"; gpuOut[`present.${n}.value`] = "gpu-buffer"; }
   gpuOut.hidden_states = "gpu-buffer";
   gpuOut.logits = "cpu";
-  session = await ort.InferenceSession.create(got.get("onnx/decoder_q4f16.onnx"), {
+  session = await ort.InferenceSession.create(got.get(spec.decoder), {
     executionProviders: ["webgpu"],
-    externalData: [{ path: "decoder_q4f16.onnx_data", data: got.get("onnx/decoder_q4f16.onnx_data") }],
+    externalData: [{ path: spec.data, data: got.get(`onnx/${spec.data}`) }],
     graphOptimizationLevel: "all",
     preferredOutputLocation: gpuOut,
     ...(debug ? { logSeverityLevel: 0, logVerbosityLevel: 0 } : {}),
@@ -72,7 +77,8 @@ async function load({ base, wasmBase, debug = false }) {
   got.clear(); // the weights now live on the GPU
   const eosIds = [].concat(gen.eos_token_id ?? []);
   engine = createEngine({ session, Tensor: ort.Tensor, layout, eosIds });
-  post({ type: "ready", cached, loadMs: Math.round(performance.now() - t0) });
+  maxContext = spec.maxContext;
+  post({ type: "ready", cached, model, loadMs: Math.round(performance.now() - t0) });
 }
 
 async function generate({ id, messages, maxTokens = 512 }) {
@@ -83,6 +89,7 @@ async function generate({ id, messages, maxTokens = 512 }) {
   abort = new AbortController();
   try {
     const promptIds = text.encode(text.prompt(messages));
+    if (promptIds.length + maxTokens > maxContext) throw new Error(`Prompt plus reply (${promptIds.length} + ${maxTokens} tokens) is over this model's ${maxContext}-token context.`);
     const stream = text.streamer();
     let out = "";
     const r = await engine.generate(promptIds, {
