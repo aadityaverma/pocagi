@@ -107,6 +107,9 @@ echo "=== Service worker + PWA files (stamped with $BUILD_ID) ==="
 npx --no-install esbuild src/pwa/sw.js --bundle --format=iife --outfile="$OUT_DIR/sw.js"
 sed "s/__BUILD__/$BUILD_ID/g" "$OUT_DIR/sw.js" > "$OUT_DIR/sw.js.tmp" && mv "$OUT_DIR/sw.js.tmp" "$OUT_DIR/sw.js"
 grep -q "__BUILD__" "$OUT_DIR/sw.js" && { echo "ERROR: unstamped __BUILD__ left in sw.js" >&2; exit 1; }
+# Pin the release public keys (release/keys.json) where sw.js carries __PINNED_KEYS__ / __MIN_BUILD__.
+# No placeholder in sw.js: no-op. Placeholder but missing or fixture keys: the build fails.
+node scripts/release_manifest.mjs pins --file "$OUT_DIR/sw.js"
 cp src/pwa/pwa.js src/pwa/manifest.webmanifest "$OUT_DIR/"
 mkdir -p "$OUT_DIR/icons" && cp src/pwa/icons/icon-192.png src/pwa/icons/icon-512.png "$OUT_DIR/icons/"
 
@@ -131,5 +134,8 @@ else
   # wasm is larger but functionally identical.
   echo "NOTE: wasm-opt not found; skipping WASM optimization (larger output)."
 fi
+
+# Opt-in (POCAGI_RELEASE=1): unsigned manifest, signed too where a key is available. Otherwise a no-op.
+bash scripts/release_hook.sh "$OUT_DIR" "$BUILD_ID"
 
 echo "=== Build complete! Artifacts are in $OUT_DIR/ ==="
