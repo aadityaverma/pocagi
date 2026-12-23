@@ -157,10 +157,25 @@ test("R4-15 the daily upload budget survives a reload", TODO, () => {
   assert.equal(installBundlePeers(deps, g()).budgetLeft("p"), 0);
 });
 
-test("R4-18 an honest peer asking for chunks back to back is not disconnected", TODO, async () => {
+test("R4-18 an honest peer asking for chunks back to back is not disconnected", async () => {
   const { hub, h } = await hubWith(new Uint8Array(10), { now: () => NOW });
   const t = wire();
   hub.addPeer("honest", t);
   for (let id = 1; id <= 20; id++) { t.recv(json({ t: "want", id, k: "c", h })); await settle(2); }
   assert.equal(t.closed, false, "closed for request rate after 13 wants");
+});
+
+test("R4-18 a peer that backs off is never disconnected, strikes decay, and a flood closes at once", async () => {
+  let now = NOW;
+  const { hub, h } = await hubWith(new Uint8Array(10), { env: { now: () => now } });
+  const t = wire();
+  hub.addPeer("honest", t);
+  let id = 1;
+  const want = async (n) => { for (let i = 0; i < n; i++) t.recv(json({ t: "want", id: id++, k: "c", h })); await settle(10); };
+  for (let second = 0; second < 30; second++, now += 1000) await want(10); // 8 served, 2 refused, then it waits
+  assert.equal(t.closed, false);
+  for (let i = 0; i < 6; i++, now += 60_000) await want(20); // an occasional burst, a minute apart
+  assert.equal(t.closed, false);
+  await want(100);
+  assert.equal(t.closed, true);
 });

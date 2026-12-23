@@ -46,7 +46,10 @@ export const DEFAULT_CAPS = Object.freeze({
   perPeerDailyBytes: 150 * MB,
   wantsPerSecond: 8,
   maxViolations: 5, // rate-limit strikes before the link is closed
+  floodWants: 64, // wants over the rate within one second: closed at once
 });
+export const STRIKE_DECAY_MS = 10_000; // one rate strike is forgiven this often
+export const MAX_BUSY_WAIT_MS = 2_000;
 /** A request must average at least this, on top of the stall time, or it is abandoned (12.1 slow-loris). */
 export const MIN_BYTES_PER_SECOND = 16 * 1024;
 export const MAX_TIMEOUTS = 3; // consecutive stalled or too-slow requests before a peer is skipped
@@ -87,6 +90,8 @@ class BundleLink {
     this.pending = new Map(); // id -> download state
     this.wantTimes = [];
     this.strikes = 0;
+    this.strikeAt = 0; // last strike or last forgiveness
+    this.excess = []; // times of the wants refused for rate, last second
     this.timeouts = 0;
     this.buckets = {}; // frame type -> {tokens, at}
     this.dropped = { n: 0, at: owner.now() };
@@ -232,7 +237,7 @@ class BundleLink {
       case "none":
       case "busy": {
         const d = this.pending.get(m.id);
-        if (d) d.fail(m.t);
+        if (d) d.fail(m.t, m.retryMs);
         break;
       }
       default:
@@ -251,20 +256,32 @@ class BundleLink {
 
   // ---- serving -----------------------------------------------------------
 
-  /** Rate limit (9.5). Returns false after answering `busy` (or closing the link). */
-  rateOk() {
+  /**
+   * Rate limit (9.5). Returns 0 when the want may be served, else how long the peer should wait (the link is closed on
+   * sustained abuse). A requester that backs off after `busy` overshoots by a few and earns no strike; a second in which
+   * it sends over twice the rate is one strike, and strikes decay.
+   */
+  rateWait() {
     const now = this.owner.now();
+    const { wantsPerSecond, maxViolations, floodWants } = this.owner.caps;
     this.wantTimes = this.wantTimes.filter((t) => now - t < 1000);
-    if (this.wantTimes.length >= this.owner.caps.wantsPerSecond) {
-      this.strikes++;
-      if (this.strikes >= this.owner.caps.maxViolations) {
-        this.violation("request rate");
-        return false;
-      }
-      return false;
+    if (this.wantTimes.length < wantsPerSecond) {
+      this.wantTimes.push(now);
+      return 0;
     }
-    this.wantTimes.push(now);
-    return true;
+    this.excess = this.excess.filter((t) => now - t < 1000);
+    this.excess.push(now);
+    const forgiven = Math.floor((now - this.strikeAt) / STRIKE_DECAY_MS);
+    if (forgiven > 0) {
+      this.strikes = Math.max(0, this.strikes - forgiven);
+      this.strikeAt = now;
+    }
+    if (this.excess.length === wantsPerSecond + 1) {
+      if (!this.strikes) this.strikeAt = now;
+      this.strikes++;
+    }
+    if (this.strikes >= maxViolations || this.excess.length > floodWants) this.violation("request rate");
+    return Math.max(1, this.wantTimes[0] + 1000 - now);
   }
 
   async serve(m) {
@@ -281,8 +298,9 @@ class BundleLink {
 
   async serve1(m, id) {
     const o = this.owner;
-    if (!this.rateOk()) {
-      if (!this.bad) this.send({ t: "busy", id });
+    const retryMs = this.rateWait();
+    if (retryMs) {
+      if (!this.bad) this.send({ t: "busy", id, retryMs });
       return;
     }
     if (m.k !== "c" && m.k !== "m") return this.send({ t: "none", id });
@@ -372,10 +390,10 @@ class BundleLink {
           clearTimeout(timer);
           timer = setTimeout(() => state.fail("stall"), stallMs);
         },
-        fail: (why) => {
+        fail: (why, retryMs) => {
           stop();
           if (why === "stall" || why === "too-slow") this.timeouts++;
-          reject(new Error(why));
+          reject(Object.assign(new Error(why), { retryMs }));
         },
         done: (n) => {
           stop();
@@ -592,7 +610,9 @@ export class BundlePeers {
         return await link.download(k, h, { ...opts, stallMs: this.stallMs });
       } catch (e) {
         if (String(e?.message) !== "busy" || tries >= 5 || link.bad) throw e;
-        await new Promise((r) => setTimeout(r, this.busyRetryMs));
+        // back off: what the server asked for (bounded), else a little longer each time
+        const asked = Number.isFinite(e.retryMs) ? Math.min(e.retryMs, MAX_BUSY_WAIT_MS) : 0;
+        await new Promise((r) => setTimeout(r, Math.max(asked, this.busyRetryMs * (tries + 1))));
       }
     }
   }
