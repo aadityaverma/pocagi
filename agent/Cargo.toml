@@ -34,6 +34,8 @@ rand = "0.8"
 sha2 = "0.10"
 # Seeding (lane R5-seed): NFC for the canonical JSON, as canon.js does it.
 unicode-normalization = "0.1"
+# Seeding: a small blocking HTTPS client, on the rustls+ring above (its "rustls" feature would add aws-lc).
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

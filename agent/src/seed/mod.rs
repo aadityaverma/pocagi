@@ -4,11 +4,13 @@
 //!
 //! * [`manifest`], [`canon`]: the Rust side of `src/release/manifest.js`.
 //! * [`store`]: chunks by sha256, two builds.
-//! * [`origin`]: fetching a build, over a pluggable [`origin::OriginClient`].
+//! * [`origin`]: fetching a build, over a pluggable [`origin::OriginClient`]
+//!   ([`http::HttpsOrigin`] is the real one).
 //! * [`Seeder`]: the channel-2 "bundle" server over a [`channel::BundleChannel`].
 
 pub mod canon;
 pub mod channel;
+pub mod http;
 pub mod manifest;
 pub mod origin;
 mod seeder;
