@@ -345,3 +345,20 @@ test('the serving build survives eviction under pressure and persists across ins
   assert.deepEqual((await narrow.state()).builds, [r1.manifest.build, r3.manifest.build]);
   assert.ok((await hasAll(narrow, r1)).every(Boolean));
 });
+
+test('committed() lists builds newest first with their hashes, chunks and manifest', async () => {
+  const { store, caches, disk } = setup();
+  assert.deepEqual(await store.committed(), []);
+  const a = rel('20261201000000', 'a'), b = rel('20261202000000', 'b');
+  const ha = sha('manifest-a'), hb = sha('manifest-b');
+  assert.equal((await store.beginStage(a.manifest, ha)).ok, true);
+  await putAll(store, a); await store.commitStage();
+  assert.equal((await store.beginStage({ ...b.manifest, manifestHash: hb })).ok, true);
+  assert.deepEqual((await store.committed()).map((c) => c.build), [a.manifest.build]); // a stage is not committed
+  await putAll(store, b); await store.commitStage();
+  const again = createChunkStore({ caches, opfsRoot: null, estimate: disk.estimate, mobile: false });
+  const list = await again.committed();
+  assert.deepEqual(list.map((c) => [c.build, c.manifestHash]), [[b.manifest.build, hb], [a.manifest.build, ha]]);
+  assert.deepEqual(list[0].chunks, [...b.chunkBytes.keys()]);
+  assert.deepEqual(JSON.parse(list[0].manifest), b.manifest);
+});

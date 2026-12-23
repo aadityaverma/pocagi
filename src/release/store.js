@@ -253,11 +253,14 @@ export function createChunkStore(opts = {}) {
 
     delete(h) { return HEX64.test(h) ? be.delete(cname(h)) : Promise.resolve(false); },
 
-    // Start staging `manifest` ({build, chunkSize, files}). Replaces any pending
+    // Start staging `manifest` ({build, chunkSize, files}). `manifestHash` (or
+    // manifest.manifestHash) records the hash and manifest for committed(). Replaces any pending
     // stage, makes room by the 10.7 order, and answers {ok:true} or
     // {ok:false, reason:'quota'|'too-large', needed, free}.
-    beginStage(manifest) {
+    beginStage(manifest, manifestHash) {
       return serial(async () => {
+        const { manifestHash: ownHash, ...signed } = manifest;
+        const mh = manifestHash ?? ownHash ?? null;
         const build = String(manifest.build);
         const chunks = manifestChunks(manifest);
         const uniq = new Map();
@@ -267,7 +270,7 @@ export function createChunkStore(opts = {}) {
         const ix = await readIndex();
         // 1. the old half-stage goes; the new one is registered before any GC
         if (ix.stage) note({ step: 'stage', build: ix.stage.build });
-        ix.stage = { build, chunks: [...uniq.keys()], size: total };
+        ix.stage = { build, chunks: [...uniq.keys()], size: total, ...(mh ? { manifestHash: mh, manifest: JSON.stringify(signed) } : {}) };
         await writeIndex(ix);
         const needed = async () => {
           let n = 0;
@@ -318,8 +321,8 @@ export function createChunkStore(opts = {}) {
         for (const h of ix.stage.chunks) {
           if (!(await be.has(cname(h)))) throw new StoreError('incomplete', `chunk ${h} is not stored`);
         }
-        const { build, chunks, size } = ix.stage;
-        ix.builds[build] = { chunks, size };
+        const { build, ...record } = ix.stage;
+        ix.builds[build] = record;
         ix.active = build;
         ix.stage = null;
         await pruneIx(ix);
@@ -388,6 +391,20 @@ export function createChunkStore(opts = {}) {
       });
     },
     serving() { return serial(async () => (await readIndex()).serving ?? null); },
+
+    // Every committed build, newest first: what this client can serve to others.
+    // `manifest` is its JSON text. Both are null for a build staged without a hash.
+    committed() {
+      return serial(async () => {
+        const { builds } = await readIndex();
+        return Object.keys(builds).sort((a, b) => Number(b) - Number(a)).map((build) => ({
+          build,
+          manifestHash: builds[build].manifestHash ?? null,
+          chunks: [...builds[build].chunks],
+          manifest: builds[build].manifest ?? null,
+        }));
+      });
+    },
 
     state() {
       return serial(async () => {
