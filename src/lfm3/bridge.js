@@ -36,14 +36,14 @@ function spawn() {
   };
 }
 
-function load({ base, onProgress, debug = false } = {}) {
+function load({ base, onProgress, debug = false, model } = {}) {
   if (ready) return Promise.resolve({ cached: true, loadMs: 0 });
   if (loading) return loading.promise;
   if (!worker) spawn();
   let resolve, reject;
   const promise = new Promise((a, b) => { resolve = a; reject = b; });
   loading = { promise, resolve, reject, onProgress };
-  worker.postMessage({ type: "load", base, wasmBase, debug });
+  worker.postMessage({ type: "load", base, wasmBase, debug, model });
   return promise;
 }
 
