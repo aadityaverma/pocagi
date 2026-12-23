@@ -1,0 +1,126 @@
+// R4 security review: service-worker findings (docs/W4-security-review.md). Each test asserts the SECURE behaviour
+// and is marked todo because the product code does not do it yet.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildSync } from "esbuild";
+import { substitutePins } from "../scripts/release_manifest.mjs";
+import { signRecord } from "../src/release/manifest.js";
+import { createStaging } from "../src/pwa/staging.js";
+import { makeDisk, fakeCaches } from "./fixtures/release_store/fakes.js";
+import { setup, makeRelease, K, pin, SCOPE, ORIGIN, OWN, NEW1, NEW2, MIN, NOW, PINS } from "./fixtures/pwa/harness.js";
+
+const TODO = { todo: true };
+const SW_SRC = buildSync({ entryPoints: [new URL("../src/pwa/sw.js", import.meta.url).pathname], bundle: true, format: "iife", write: false }).outputFiles[0].text;
+const pinKeys = { keys: PINS };
+
+/** The real bundled sw.js, installed for build OWN, in a minimal fake ServiceWorkerGlobalScope. */
+async function bootSw(own) {
+  const handlers = {};
+  const disk = makeDisk(100 * 1024 * 1024);
+  const caches = Object.assign(fakeCaches(disk), { keys: async function () { return [...this._stores.keys()]; }, delete: async function (n) { return this._stores.delete(n); } });
+  const env = { net: async () => new Response(JSON.stringify(own.manifest)) };
+  const self = {
+    location: { origin: ORIGIN }, registration: { scope: SCOPE }, caches, navigator: { storage: { estimate: disk.estimate } },
+    clients: { matchAll: async () => [], claim: async () => {} }, skipWaiting() {},
+    addEventListener: (t, f) => { handlers[t] = f; }, fetch: (...a) => env.net(...a),
+  };
+  new Function("self", "caches", "fetch", substitutePins(SW_SRC.split("__BUILD__").join(OWN), pinKeys, MIN))(self, caches, (...a) => env.net(...a));
+  const dispatch = async (type, ev = {}) => {
+    const waits = []; let responded;
+    handlers[type]({ ...ev, waitUntil: (p) => waits.push(p), respondWith: (p) => { responded = Promise.resolve(p); } });
+    await Promise.all(waits);
+    return responded;
+  };
+  await dispatch("install");
+  await dispatch("activate");
+  return { env, dispatch };
+}
+const net = (body, { status = 200, type = "basic", headers } = {}) => {
+  const r = new Response(body, { status, headers });
+  Object.defineProperty(r, "type", { value: type });
+  return r;
+};
+const nav = { url: `${SCOPE}index.html`, method: "GET", mode: "navigate" };
+const EVIL = "<script>steal()</script>";
+
+test("R4-01 a navigation answered with a non-200 HTML body is not handed to the page unverified", TODO, async () => {
+  const sw = await bootSw(await makeRelease(OWN));
+  for (const status of [203, 404, 500]) {
+    sw.env.net = async () => net(EVIL, { status, headers: { "content-type": "text/html" } });
+    const res = await sw.dispatch("fetch", { request: nav });
+    assert.notEqual(await res.text(), EVIL, `status ${status}`);
+  }
+});
+
+test("R4-01 a listed script that the network redirects cross-origin (opaque response) is not handed to the page", TODO, async () => {
+  const sw = await bootSw(await makeRelease(OWN));
+  // status is 200 here only because Response cannot be built with status 0; type is what the worker looks at.
+  sw.env.net = async () => net("evil()", { type: "opaque" });
+  const res = await sw.dispatch("fetch", { request: { url: `${SCOPE}app.js?v=${OWN}`, method: "GET", mode: "no-cors" } });
+  assert.equal(res.status, 502);
+});
+
+test("R4-02 after an honest deploy, the still-active old worker lets the new build's assets load", TODO, async () => {
+  const own = await makeRelease(OWN), next = await makeRelease(NEW1);
+  const sw = await bootSw(own);
+  sw.env.net = async (req) => {
+    const url = String(req.url ?? req);
+    if (url.includes("release/manifest-")) return new Response(JSON.stringify(next.manifest));
+    if (url.includes("app.js")) return net(next.files.get("app.js"));
+    return net(next.files.get("index.html"), { headers: { "content-type": "text/html" } });
+  };
+  const page = await sw.dispatch("fetch", { request: nav });
+  assert.match(await page.text(), new RegExp(NEW1), "the signed new index.html is served");
+  const js = await sw.dispatch("fetch", { request: { url: `${SCOPE}app.js?v=${NEW1}`, method: "GET", mode: "no-cors" } });
+  assert.equal(js.status, 200, "but its script is checked against the OLD manifest");
+});
+
+// ---------------------------------------------------------------- staging / trust
+
+const rec = (kind, body) => signRecord(kind, { createdAt: "2026-12-23T10:00:00Z", keyId: K.rotation_A.keyId, ...body }, K.rotation_A.seed);
+const revoke = (seq, builds) => rec("revoke", { schema: "pocagi.revoke/v1", seq, builds, keys: [] });
+async function env() { return setup({ own: await makeRelease(OWN) }); }
+async function commit(e, rel) { const b = await e.stage(rel); assert.equal(b.ok, true, JSON.stringify(b)); return e.commit(b); }
+
+test("R4-04 an origin deploy with a new rotation key drops what the old (stolen) rotation key added", TODO, async () => {
+  const e = await env();
+  const add = await rec("keyrot", { schema: "pocagi.keyrot/v1", seq: Number.MAX_SAFE_INTEGER, add: [pin(K.release_B)], retire: [] });
+  assert.equal((await e.send({ t: "trust-record", record: add })).ok, true);
+  // new sw.js: same persisted trust store, the rotation pin replaced (release_C stands in for the new rotation key)
+  const fixed = createStaging({
+    caches: e.caches, store: e.store, trust: e.trust, pins: [pin(K.release_A), { ...pin(K.release_C), role: "rotation" }],
+    minBuild: MIN, ownBuild: OWN, scope: SCOPE, now: () => NOW, fetch: async () => new Response("", { status: 404 }),
+  });
+  await fixed.init();
+  const attacker = await makeRelease(NEW2, { key: K.release_B });
+  const r = await fixed.handleMessage({ v: 1, t: "stage-begin", manifest: attacker.manifest }, { type: "window", url: SCOPE });
+  assert.equal(r.ok, false, "the attacker's added release key must be gone");
+});
+
+test("R4-12 a build whose key was retired outright is no longer served", TODO, async () => {
+  const e = await env();
+  const rel = await makeRelease(NEW1);
+  await commit(e, rel);
+  assert.equal((await e.send({ t: "switch-build", build: NEW1 })).ok, true);
+  const r = await rec("keyrot", { schema: "pocagi.keyrot/v1", seq: 1, add: [pin(K.release_B)], retire: [K.release_A.keyId] });
+  assert.equal((await e.send({ t: "trust-record", record: r })).ok, true);
+  assert.equal(e.staging.routeCtx().activeBuild, null);
+});
+
+test("R4-13 the worker refuses a second signed manifest for an already committed build (equivocation)", TODO, async () => {
+  const e = await env();
+  await commit(e, await makeRelease(NEW1));
+  const other = await makeRelease(NEW1, { extra: { note: "second signature for the same stamp" } });
+  const b = await e.send({ t: "stage-begin", manifest: other.manifest });
+  assert.equal(b.reason, "equivocation", JSON.stringify(b));
+});
+
+test("R4-14 a revoked build's index.html stops passing the navigation check", TODO, async () => {
+  const own = await makeRelease(OWN), next = await makeRelease(NEW1);
+  const e = await setup({ own, originManifests: { [NEW1]: next } });
+  const html = next.files.get("index.html"), text = new TextDecoder().decode(html);
+  assert.equal((await e.staging.verifyNavigation(html, text)).ok, true);
+  assert.equal((await e.send({ t: "trust-record", record: await revoke(1, [NEW1]) })).ok, true);
+  assert.equal((await e.staging.verifyNavigation(html, text)).ok, false);
+});
