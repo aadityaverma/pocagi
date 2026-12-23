@@ -23,6 +23,35 @@ Signing on another machine than the build: copy the build tree and `manifest.uns
 
 `deploy.sh` runs `release_manifest.mjs check-publish web_demo --build <stamp>` before it touches the server. When `web_demo/sw.js` carries release pins, the deploy is refused unless the signed manifest, `latest.json` and every chunk are there and match the tree, `sw.js` included (its hash against `sw.sha256`). So once `release/keys.json` exists, every deploy needs a signed build. An unpinned `sw.js` passes, unless this build's published manifest records a different hash; the kill switch `sw_kill.js`, copied byte for byte, always passes.
 
+## Edge proxies must not rewrite signed files
+
+The service worker accepts `index.html` and the other release files only when their bytes hash to the signed manifest (`sw.js` is recorded there too). An edge proxy that changes one byte, even for some clients only, makes a returning visitor get 502 "this file failed release verification". Cloudflare Web Analytics did this on 2026-12-24: it added its beacon script to `index.html` for browser User-Agents, while `curl` got the signed bytes.
+
+Turn these off for the site in the Cloudflare dashboard (menu names move between dashboard versions; these paths were not checked against the live dashboard):
+
+| Feature | What it changes | How to turn it off |
+|---|---|---|
+| Web Analytics automatic setup | injects `beacon.min.js` into HTML | Account home > Analytics & Logs > Web Analytics > the site > Manage site > **Disable** (or "Enable with JS Snippet installation" and add no snippet) |
+| Email Address Obfuscation | rewrites addresses in HTML, adds a decoder script | the zone > Scrape Shield > Email Address Obfuscation > Off |
+| Rocket Loader | rewrites `<script>` tags, adds its loader | the zone > Speed > Optimization > Content Optimization > Rocket Loader > Off |
+| Auto Minify | rewrites HTML, CSS and JS | retired by Cloudflare in 2024; if the zone still shows it, Speed > Optimization > Content Optimization > uncheck all three |
+| Mirage | rewrites how images load (script in HTML) | the zone > Speed > Optimization > Image Optimization > Mirage > Off (being retired) |
+| Polish | recompresses images, so signed icons change | the zone > Speed > Optimization > Image Optimization > Polish > Off |
+
+The same applies to anything else that edits responses: Cloudflare Fonts and Automatic HTTPS Rewrites (SSL/TLS > Edge Certificates), Zaraz, Bot Fight Mode's JavaScript detections (Security > Bots), and any Worker or Snippet on the route. A Configuration Rule (Rules > Configuration Rules) can switch several of these off for one hostname.
+
+The origin can also send `Cache-Control: no-transform` (for example `no-store, no-transform` on `index.html` and `sw.js`, edited by hand in the live `app.ts`). This is **not guaranteed** to stop every Cloudflare feature, so turn the features off and let the check below confirm it.
+
+### What deploy.sh checks
+
+After a signed release is synced, `deploy.sh` runs `scripts/verify_live.sh`: it fetches `https://pocagi.com/`, `/index.html` and `/sw.js` twice, with curl's User-Agent and with a desktop Chrome User-Agent and browser-like headers (`Cache-Control: no-cache`, no query string), and compares each body's sha256 with the signed manifest. Any difference, or a fetch that is not 200, makes the deploy exit non-zero and print the command that restores the backup. Run the same check at any time, from the tree that is deployed:
+
+```bash
+bash deploy.sh --verify-only
+```
+
+Set `VERIFY_CHROME_UA` to use a newer User-Agent. The check sees only what these requests get: a rewrite that depends on the visitor's country, cookies, TLS fingerprint or a real browser can pass it, so after changing edge settings also load the site twice in a real browser. It does not fetch the other release files.
+
 ## Server: no change needed, one proposal
 
 The files are plain static files, which the server already reads from disk. Nothing in `server/app.ts` has to change, and the VPS copy was not looked at: check the live URLs after the first release deploy.
