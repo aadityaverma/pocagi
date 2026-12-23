@@ -138,7 +138,7 @@ export function setup({ release, peers, helia, origin, installed = null, sw: swO
   const u = new Updater({
     pinned: PINS, store, peers: peers ?? null, helia: helia ?? null, sw, fetch: origin?.fetch ?? (async () => { throw new Error("no origin"); }),
     origin: "https://pocagi.test/", now: () => NOW, notice: (i) => notices.push(i), onEvent: (e) => events.push(e),
-    reload: () => { u.reloaded = true; }, ...extra,
+    reload: () => { u.reloaded = true; }, peerFetch: () => true, ...extra,
   });
   u.attach();
   return { u, store, sw, notices, events };

@@ -5,7 +5,7 @@ import { BundlePeers, channelTransport, installBundlePeers } from "../src/releas
 import { sha256Hex, signRecord } from "../src/release/manifest.js";
 import { Updater } from "../src/release/update.js";
 import { encodeChunk } from "../src/model_share.js";
-import { PINS, NOW, B_OLD, B_NEW, K, makeRelease, fakeStore, fakeSw, settle } from "./release_update_helpers.mjs";
+import { PINS, NOW, B_OLD, B_NEW, K, makeRelease, fakeStore, fakeSw, fakePeers, fakeOrigin, settle } from "./release_update_helpers.mjs";
 
 const TODO = { todo: true };
 
@@ -222,4 +222,34 @@ test("R4-08 `have` claims are deduplicated and capped per peer and overall, and 
   now += 60_000;
   await claim(1, "a");
   assert.equal(asked, 17, "a new window");
+});
+
+test("R4-17 without the \"Fetch from peers\" consent no peer is asked for anything; the origin serves the update", async () => {
+  const rel = await makeRelease(B_NEW);
+  const ann = await signRecord("latest", { schema: "pocagi.latest/v1", build: B_NEW, manifestHash: rel.hash, keyId: K.release_A.keyId, ts: NOW / 1000 }, K.release_A.seed);
+  const none = [undefined, () => false, () => { throw new Error("storage blocked"); }];
+  for (const peerFetch of none) {
+    const peers = fakePeers(rel);
+    let syncs = 0;
+    peers.sync = () => syncs++;
+    const origin = fakeOrigin([rel]);
+    const u = updater({ peers, fetch: origin.fetch, ...(peerFetch ? { peerFetch } : {}) }).attach();
+    peers.onHave({ peerId: "p", builds: new Map([[B_NEW, rel.hash]]) });
+    await settle(20);
+    assert.equal(origin.urls.length, 0);
+    const r = await u.onAnnouncement(ann, { carrier: "peer" });
+    assert.deepEqual([r.ok, r.source], [true, "origin"]);
+    assert.deepEqual([peers.manifests, peers.calls.length, syncs], [0, 0, 0]);
+  }
+});
+
+test("R4-17 opting in to hosting counts as consent; withdrawing it stops peer requests at once", async () => {
+  const rel = await makeRelease(B_NEW);
+  const peers = fakePeers(rel);
+  peers.caps.enabled = true;
+  const u = updater({ peers });
+  assert.ok(await u.getChunk([...rel.chunks.keys()][0], { build: B_NEW, size: [...rel.chunks.values()][0].length }, new Set()));
+  peers.caps.enabled = false;
+  assert.equal(await u.getChunk([...rel.chunks.keys()][0], { build: B_NEW, size: [...rel.chunks.values()][0].length }, new Set()), null);
+  assert.equal(peers.calls.length, 1);
 });

@@ -30,6 +30,7 @@ const MAX_HINTS = 256;
 export const HAVE_WINDOW_MS = 60 * 1000;
 export const HAVE_PER_PEER = 4; // unsigned claims tried per peer per window
 export const HAVE_TOTAL = 16; // and over all peers
+export const PEER_FETCH_KEY = "pocagi.peerFetch.v1"; // "1" = the user turned "Fetch from peers" on (12.6)
 const SOURCE_RANK = { peers: 0, helia: 1, origin: 2 };
 
 /** "peers" | "origin" | "mixed" as the sw's commit record wants it (helia counts as peers). */
@@ -57,6 +58,8 @@ export class Updater {
    * @param {(info:{build:string,manifestHash:string,source:string,text:string})=>void} [d.notice]
    * @param {() => void} [d.reload] @param {object} [d.revoked] @param {string} [d.minBuild]
    * @param {() => boolean} [d.seed] provide fetched chunks to Helia after commit (default: peers.caps.enabled)
+   * @param {() => boolean} [d.peerFetch] the "Fetch from peers" consent (12.6), read before every peer request;
+   *        default: only a user who opted in to hosting
    * @param {(ev:object)=>void} [d.onEvent] observer (refusals, stages) for logs and tests
    */
   constructor(d) {
@@ -73,6 +76,7 @@ export class Updater {
     this.onEvent = d.onEvent ?? (() => {});
     this.seedFn = d.seed ?? (() => !!this.peers?.caps?.enabled);
     this.minBuild = d.minBuild;
+    this.peerFetch = d.peerFetch ?? (() => this.peers?.caps?.enabled === true);
     this.timers = d.timers ?? globalThis;
     this.concurrency = d.concurrency ?? 4;
     this.originTimeoutMs = d.originTimeoutMs ?? 30_000;
@@ -120,6 +124,11 @@ export class Updater {
     return { ok: true };
   }
 
+  /** May we ask peers for anything (which tells them what build we want)? Unknown counts as no. */
+  mayFetchFromPeers() {
+    try { return this.peerFetch() === true; } catch { return false; }
+  }
+
   // ---- sw state ----------------------------------------------------------------------------------------------------
 
   async refresh() {
@@ -146,6 +155,7 @@ export class Updater {
       const prevHave = peers.onHave;
       peers.onHave = (link) => {
         try { prevHave?.call(peers, link); } catch { /* ignore */ }
+        if (!this.mayFetchFromPeers()) return;
         // newest first: one claim is tried at a time
         for (const [build, mh] of [...(link.builds ?? [])].sort((a, b) => (a[0] < b[0] ? 1 : -1))) {
           this.consider({ build, manifestHash: mh, from: link.peerId, carrier: "have" }).catch(() => {});
@@ -230,6 +240,7 @@ export class Updater {
     const prev = this.hints.get(key);
     if (prev && (prev.state !== "seen" || this.now() - prev.at < RETRY_MS)) return Promise.resolve({ ok: false, reason: "duplicate" });
     if (unsigned) {
+      if (!this.mayFetchFromPeers()) return Promise.resolve({ ok: false, reason: "no-consent" });
       const no = this.admitHave(key, h.from);
       if (no) return Promise.resolve({ ok: false, reason: no });
       this.pendingHave = true;
@@ -402,7 +413,7 @@ export class Updater {
       if (c.manifest.build !== build || c.hash !== mh) { last = { reason: "hash-mismatch", detail: "manifest is not the announced one", retry: false }; return null; }
       return { ok: true, manifest: c.manifest, hash: c.hash, source };
     };
-    if (this.peers?.getManifest) {
+    if (this.peers?.getManifest && this.mayFetchFromPeers()) {
       try {
         this.peers.sync?.();
         const m = await this.peers.getManifest(mh, { build });
@@ -433,7 +444,7 @@ export class Updater {
   /** One chunk: peers, then Helia, then the origin. Returns {bytes, source} or null. Hash and size are checked here. */
   async getChunk(h, { build, size }, avoidPeers) {
     const good = async (bytes) => bytes instanceof Uint8Array && bytes.length === size && (await sha256Hex(bytes)) === h;
-    if (this.peers?.getChunk && !avoidPeers.has(h)) {
+    if (this.peers?.getChunk && !avoidPeers.has(h) && this.mayFetchFromPeers()) {
       try {
         const b = await this.peers.getChunk(h, { build, size });
         if (b && (await good(b))) { this.stats.fromPeers++; return { bytes: b, source: "peers" }; }
@@ -521,6 +532,7 @@ export function bootRelease(g = globalThis, { pinned = PINNED, build } = {}) {
       const { createChunkStore } = await import("./store.js");
       const store = createChunkStore();
       const u = new Updater({
+        peerFetch: () => u.peers?.caps?.enabled === true || g.localStorage?.getItem(PEER_FETCH_KEY) === "1",
         pinned, store, peers: g.pocagiBundle ?? null, helia: g.pocagiReleaseHelia ?? null, sw: browserSw(g),
         estimate: () => g.navigator.storage.estimate(),
         notice: (info) => g.__pocagiStaged?.(info),
