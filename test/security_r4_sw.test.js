@@ -6,6 +6,7 @@ import { buildSync } from "esbuild";
 import { substitutePins } from "../scripts/release_manifest.mjs";
 import { signRecord } from "../src/release/manifest.js";
 import { createStaging } from "../src/pwa/staging.js";
+import { decide } from "../src/pwa/routes.js";
 import { makeDisk, fakeCaches } from "./fixtures/release_store/fakes.js";
 import { setup, makeRelease, K, pin, SCOPE, ORIGIN, OWN, NEW1, NEW2, MIN, NOW, PINS } from "./fixtures/pwa/harness.js";
 
@@ -277,4 +278,22 @@ test("R4-22 a cache entry written by someone else is not served: scripts and the
   await cache.put(shell, new Response(own.files.get("index.html")));
   sw.env.net = async () => { throw new TypeError("offline"); };
   assert.equal(await (await sw.dispatch("fetch", { request: nav })).text(), new TextDecoder().decode(own.files.get("index.html")));
+});
+
+test("R4-23 with D5 on, unlisted code and build_check navigations are routed to the check; the rest is as listed", () => {
+  const ctx = { origin: ORIGIN, scope: SCOPE, build: OWN, verifying: true, manifestHas: () => false };
+  const route = (path, mode = "no-cors", c = ctx) => decide({ url: `${SCOPE}${path}`, method: "GET", mode }, c);
+  for (const c of [ctx, { ...ctx, activeBuild: NEW1 }]) {
+    for (const p of ["extra.js", "w.mjs", "x.wasm", `extra.js?v=${NEW2}`]) assert.equal(route(p, "no-cors", c), "network-first", p);
+    for (const p of ["models/x.js", "weights.bin", "logo.png", "?build_check=1"]) assert.equal(route(p, "cors", c), "bypass", p);
+  }
+  assert.equal(route("?build_check=1", "navigate"), "network-first");
+  assert.equal(route("extra.js", "no-cors", { ...ctx, verifying: false }), "bypass");
+});
+
+test("R4-23 an unlisted, unstamped script gets a 502 from the real worker", async () => {
+  const sw = await bootSw(await makeRelease(OWN));
+  sw.env.net = async () => net("evil()");
+  const res = await sw.dispatch("fetch", { request: { url: `${SCOPE}injected.js`, method: "GET", mode: "no-cors" } });
+  assert.equal(res.status, 502);
 });

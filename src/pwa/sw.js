@@ -93,7 +93,7 @@ self.addEventListener("fetch", (event) => {
   if (STAGING_POSSIBLE && !staging.isReady()) {
     // Cold start: the routing snapshot is not loaded yet. Requests that bypass in every routing state (sw.js, the
     // __pocagi stores, cross-origin, non-GET, build_check, model files) never wait. The rest wait for the snapshot.
-    const always = decide({ ...info, method: info.method === "HEAD" ? "GET" : info.method }, { ...routeCtx(), activeBuild: null, manifestHas: () => true });
+    const always = decide({ ...info, method: info.method === "HEAD" ? "GET" : info.method }, { ...routeCtx(), verifying: true, activeBuild: null, manifestHas: () => true });
     if (always === "bypass") return;
     event.respondWith(staging.init().then(() => {
       const kind = decide(info, routeCtx());
