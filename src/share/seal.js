@@ -114,7 +114,8 @@ export async function uploadBlob(blob, { fetch, base = DEFAULT_BASE, ttl } = {})
 
 export async function fetchBlob(id, { fetch, base = DEFAULT_BASE } = {}) {
   unb64u(id);
-  const r = await need(fetch)(`${base}api/share/${id}`);
+  // always the network: a copy deleted a moment ago must not open from this browser's HTTP cache
+  const r = await need(fetch)(`${base}api/share/${id}`, { cache: "no-store" });
   if (r.status === 404) throw new Error("not found or expired");
   if (r.status !== 200) throw new Error(`fetch failed (${r.status})`);
   const b = new Uint8Array(await r.arrayBuffer());

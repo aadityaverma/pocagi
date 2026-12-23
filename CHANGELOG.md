@@ -13,7 +13,7 @@
 - **Model picker**: tiers (fast / balanced / best) with sizes, a one-tap upgrade chip, and switching models without a reload.
 - **Installable app (PWA)**: manifest, icons and an offline service worker with a kill switch.
 - **Calculation fallback** for word problems the model gets wrong (off by default; evaluated on 58 problems + 26 negatives, deterministic only).
-- **Delete a published link.** The Share dialog has "Delete from server" (with a confirm step) next to a new encrypted link, and a "Your links on pocagi.com" list of every copy this browser published and can still delete. The delete tokens stay in this browser (localStorage) and are never shown; a copy the server no longer has (expired) is simply forgotten.
+- **Delete a published link.** The Share dialog has "Delete from server" (with a confirm step) next to a new encrypted link, and a "Your links on pocagi.com" list of every copy this browser published and can still delete. The delete tokens stay in this browser (localStorage) and are never shown; a copy the server no longer has (expired) is simply forgotten. Opening a share always asks the server (never the browser's HTTP cache), so a deleted link stops opening at once, even in a browser that just viewed it.
 
 ### Fixed
 - The peer-to-peer model transfer now works (peers first, Helia capped at 8 s, ordered chunks); its browser test passes.
@@ -31,7 +31,7 @@
   - the privacy meter now counts circle contributions, borrowed turns, peer file answers, HTML exports and spot checks;
   - test hooks are compiled out unless built with `POCAGI_TEST_HOOKS=1`; the service worker only caches this build's real `index.html`.
 
-### Deployed (2026-12-23, build 20261223153346)
+### Deployed (2026-12-23, build 20261223182205)
 - Server: `server/share_api.ts` (encrypted share blobs: 29 B to 192 KiB, 7 or 30 days, delete token, per-IP rate limits, 20 GB cap, files owner-only outside the web root) mounted in `app.ts`; `sw.js` served `no-store` so Cloudflare can't stretch it to a 4 h browser cache.
 - Browser suites can run against the deployed site with `E2E_LIVE=https://pocagi.com` (private `e2e-…` rooms); all pass there, except the paid "garbage provider" case, which needs a test hook deploy builds leave out. `live_share.spec.cjs` publishes, opens and deletes a real share.
 

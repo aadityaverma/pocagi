@@ -148,3 +148,10 @@ test("helia link: cat() with a timeout, then decrypt", async () => {
   await assert.rejects(openLink(link, { cat: () => new Promise(() => {}), timeoutMs: 20 }), /timed out/);
   await assert.rejects(openLink(link, {}), /Helia/);
 });
+
+test("fetchBlob always asks the network (a deleted copy never opens from the HTTP cache)", async () => {
+  const seen = [];
+  const id = b64u(new Uint8Array(16));
+  await assert.rejects(fetchBlob(id, { fetch: async (u, init) => { seen.push(init); return { status: 404 }; } }), /not found/);
+  assert.equal(seen[0]?.cache, "no-store");
+});
