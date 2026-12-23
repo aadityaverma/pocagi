@@ -77,7 +77,7 @@ test("a source that fails does not hide the others; its typed error is reported"
   assert.equal(out.errors[0].source, "searxng");
 });
 
-test("an unconfigured SearXNG is reported, not guessed", async () => {
+test("SearXNG without a page origin or address is reported, not guessed", async () => {
   const s = createSearch({ fetchImpl: f.fetchImpl, settings: { sources: ["searxng"] } });
   const out = await s.search("x");
   assert.equal(out.errors[0].code, "permanent");

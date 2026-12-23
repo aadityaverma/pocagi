@@ -1,168 +1,136 @@
-# SearXNG on the VPS: proposed steps (NOT yet run)
+# SearXNG on the VPS: the deployed shape
 
-Status: **proposal for Aditya's approval.** Nothing here has been run, and nothing in the repo touches the
-VPS or `server/app.ts`. Every command below changes the VPS, so each needs a go first (the cluster rule
-does not apply: this is a single Docker host, but the same "show, then run" discipline holds).
+Status: the install is being done from the Mac session with Aditya's go; **this lane has no access to the
+VPS and ran nothing.** This document describes the intended end state so the pocagi adapter, the abuse
+controls and the rollback are written down in one place. Anything this lane could not see is marked
+**per the VPS setup** or **verify on the VPS**.
 
-Goal: a SearXNG instance whose JSON API pocagi's search (`src/ui/search/sources.js`, source `searxng`)
-can call from the browser. pocagi has no default host: the address is entered in the search settings.
+pocagi's adapter (`src/ui/search/sources.js`, source `searxng`) defaults to same-origin: it calls
+`<page origin>/search?q=...&format=json&pageno=N&safesearch=1`. A full URL in the search settings overrides it.
+Same origin means no CORS change, and COOP/COEP (`same-origin` / `require-corp`) stay intact.
 
-## 0. Before anything: confirm on the VPS (read-only)
+Access is open to every pocagi visitor unless blocklisted, so the abuse controls below are required, not optional.
 
-```bash
-docker --version && docker compose version
-ss -ltnp | grep -E ':(8888|80|443)\b'      # 8888 must be free
-ls /etc/nginx/sites-enabled /etc/caddy 2>/dev/null   # which reverse proxy serves pocagi.com
-```
+## 1. Shape
 
-The route in step 3 is written for nginx, with the Caddy equivalent. Use whichever the VPS already runs.
+| Piece | Value |
+|---|---|
+| Host | oracle-mumbai, about 956 MB RAM, no Docker (per the VPS setup) |
+| SearXNG | native install: Python venv + systemd unit, **no container** |
+| Listen | `127.0.0.1:8888` only (never a public interface) |
+| Memory | systemd `MemoryMax=300M` (so a runaway cannot take the pocagi server down) |
+| Config | `settings.yml`; its location is per the VPS setup |
+| Route | `https://pocagi.com/search` -> `127.0.0.1:8888/search`, in a NEW file `server/search_api.ts` |
+| `app.ts` | only a one-line import and call (see 3); never synced or replaced |
 
-## 1. Container (loopback only, never published to the internet)
+## 2. `settings.yml` (the parts that matter)
 
-Directory `/opt/searxng/` with two files.
-
-`/opt/searxng/docker-compose.yml`
-```yaml
-services:
-  searxng:
-    image: searxng/searxng:2025.12.1   # pin a dated tag; check Docker Hub for the current one before pulling
-    container_name: searxng
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8888:8080"          # loopback only: the proxy is the only way in
-    volumes:
-      - ./settings.yml:/etc/searxng/settings.yml:ro
-    environment:
-      - SEARXNG_BASE_URL=https://pocagi.com/searx/
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    mem_limit: 512m
-    logging:
-      driver: json-file
-      options: { max-size: "5m", max-file: "3" }
-```
-
-Start: `cd /opt/searxng && docker compose up -d`. Rollback: `docker compose down`.
-
-## 2. `settings.yml` (JSON enabled)
-
-`/opt/searxng/settings.yml`
 ```yaml
 use_default_settings: true
-general:
-  instance_name: "pocagi search"
-  enable_metrics: false
 server:
-  secret_key: "REPLACE-with-output-of: openssl rand -hex 32"   # generate on the VPS, never commit
-  bind_address: "0.0.0.0"          # inside the container; the host port is loopback-only (step 1)
-  port: 8080
-  limiter: false                   # rate limiting is done in the proxy (step 4); the built-in limiter needs Valkey
+  bind_address: "127.0.0.1"
+  port: 8888
+  secret_key: "<random: openssl rand -hex 32, generated on the VPS, never committed>"
+  limiter: true            # SearXNG's own bot limiter; verify on the VPS what it needs (see below)
   public_instance: false
   image_proxy: false
 search:
   safe_search: 1
-  formats:
-    - html
-    - json                         # required: without it SearXNG answers 403 to ?format=json
-  autocomplete: ""
-ui:
-  static_use_hash: true
+  formats: [html, json]    # json is required: without it SearXNG answers 403 to ?format=json
 outgoing:
   request_timeout: 4.0
   max_request_timeout: 8.0
-  useragent_suffix: ""
+# engines: keep a small list (fewer upstream requests per search, lower ban risk):
+# wikipedia, duckduckgo, brave, bing, and a couple of others, with the rest disabled: true.
+# The exact list is per the VPS setup.
 ```
 
-pocagi sends `?q=...&format=json&pageno=N&safesearch=1`. A 403 from pocagi's search means `json` is missing here.
+Notes, verify on the VPS:
+- The built-in limiter normally needs a Valkey/Redis server. On a 956 MB box prefer: limiter on only if Valkey is
+  already present, and rely on the per-IP limit in `search_api.ts` (section 4) either way.
+- When SearXNG sits behind a proxy it must trust the forwarded IP, or the limiter sees every visitor as 127.0.0.1
+  (`server.limiter` docs: `trusted_proxies`). `search_api.ts` sets `X-Forwarded-For` to the visitor IP.
+- Pin the SearXNG version in the venv (`pip install` of a fixed release or commit); check the current one then.
 
-## 3. Reverse-proxy route on pocagi.com
+## 3. Same-origin route: `server/search_api.ts`
 
-Same-origin path `https://pocagi.com/searx/` so the page needs no CORS at all. pocagi's search setting is then
-`https://pocagi.com/searx`. No change to `server/app.ts`: the proxy sits in front of it.
+Mirrors `share_api.ts` (`handleShare(req, url, ip)` returns a `Response`, or `null` when it is not its route).
+Proposed contract:
 
-nginx (inside the existing `server { ... }` for pocagi.com):
-```nginx
-location /searx/ {
-    access_log off;                            # do not store queries (step 7)
-    limit_req zone=searx burst=5 nodelay;      # zone defined in step 4
-    limit_req_status 429;
-    proxy_pass http://127.0.0.1:8888/;         # trailing slash strips /searx/
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_read_timeout 10s;
-    proxy_hide_header Access-Control-Allow-Origin;
-    # JSON only: the HTML UI is not for the public. Everything else under /searx/ is 404.
-    location = /searx/search {
-        if ($arg_format != "json") { return 404; }
-        limit_req zone=searx burst=5 nodelay;
-        proxy_pass http://127.0.0.1:8888/search;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_read_timeout 10s;
-    }
-    location ~ ^/searx/(?!search$) { return 404; }
-}
+```ts
+// server/search_api.ts
+export async function handleSearch(req: Request, url: URL, ip: string): Promise<Response | null>
 ```
-Test then reload: `sudo nginx -t && sudo systemctl reload nginx`. Rollback: remove the block, reload.
 
-Caddy equivalent:
-```caddyfile
-pocagi.com {
-    # ...existing config...
-    @searx path /searx/search
-    handle @searx {
-        @json query format=json
-        handle @json { reverse_proxy 127.0.0.1:8888 { rewrite /search } }
-        respond 404
-    }
-    respond /searx/* 404
-}
-```
-(Caddy rate limiting needs the `caddy-ratelimit` module; if it is not installed, use nginx or the per-IP
-firewall rule in step 4.)
+- Returns `null` unless `url.pathname === "/search"` (everything else untouched).
+- `GET` only; anything else -> 405. Forces `format=json` (other formats -> 400), so the HTML UI is never public.
+- Forwards only `q`, `pageno` (1-3), `safesearch`, `language`, `time_range`; drops every other parameter and all
+  client headers/cookies. Fetches `http://127.0.0.1:8888/search` with a 8 s timeout (AbortController).
+- Passes through status and `Retry-After`, with `Cache-Control: no-store` and the same COOP/COEP headers as the rest
+  of the app (`app.ts` lines 50-51 set them for its own responses: verify on the VPS that the new response gets
+  them too; CORP `same-origin` is enough for same-origin use).
+- Hooked into `app.ts` as an ADDITION ONLY, next to the share hook (`app.ts:167-169`), before static files so
+  `/search` never falls back to `index.html`:
+  ```ts
+  import { handleSearch } from "./search_api.ts";
+  // ...inside fetch(), beside handleShare:
+  const searched = await handleSearch(req, url, ip);
+  if (searched) return searched;
+  ```
+  Before touching it: `cp server/app.ts server/app.ts.bak-$(date +%F)` on the VPS. Never overwrite the VPS copy
+  from the repo: it is hand-edited. Apply the two additions by hand.
 
-## 4. Rate limiting
+## 4. Abuse controls (all required)
 
-In `http { ... }` of nginx (once):
-```nginx
-limit_req_zone $binary_remote_addr zone=searx:10m rate=30r/m;   # 30 searches a minute per IP
-```
-pocagi sends 1 to 2 requests per search (SearXNG pagination is capped at 2 pages) and treats a 429 as
-`rate_limited`, waiting `Retry-After` when it is at most 5 s. Optional hard stop for abuse:
-`sudo ufw limit 443/tcp`.
+1. **Blocklist, editable without a redeploy.** `search_api.ts` reads a JSON file (path per the VPS setup, for example
+   `/opt/searxng/blocklist.json`: `{ "cidrs": ["203.0.113.0/24"], "ips": [], "userAgents": ["BadBot"] }`), re-read when its mtime
+   changes (check at most once a second). A match -> 403 with an empty body. Edit the file to ban or unban; no restart.
+2. **Per-IP rate limit on `/search`.** In-process token bucket in `search_api.ts`, per IP (suggest 20 searches a minute,
+   burst 5; verify on the VPS what traffic looks like). Over the limit -> 429 with `Retry-After`; pocagi maps it to
+   `rate_limited` and waits up to 5 s, otherwise shows it. Bound the table (evict idle IPs) so it cannot grow without limit.
+3. **Cloudflare rate limiting, if the domain is behind Cloudflare** (verify on the VPS / DNS): a rule on
+   `URI Path equals /search` and a per-IP limit a little above the in-process one, action "Block" for a minute. It stops floods
+   before they reach the small VPS. Take the visitor IP from `CF-Connecting-IP` only when the request really came from
+   Cloudflare (otherwise it is spoofable).
+4. **Query-length cap.** `q` over 200 characters or empty -> 400. pocagi's masking runs first, so legitimate queries are short.
+5. **No query logging.** `search_api.ts` logs nothing from the query string; SearXNG's own logging at `warning` level
+   (`general.debug: false`, no access log); `journalctl` for the unit must not contain `q=`. Check after the first test:
+   `journalctl -u searxng --since "10 min ago" | grep -c 'q='` should print `0`.
 
-SearXNG forwards each query to upstream engines (Google, Bing, DuckDuckGo, ...). Those may CAPTCHA or ban the
-VPS IP if the volume is high; the proxy limit above keeps it low. If an engine bans the IP, disable it in
-`settings.yml` (`engines:` list with `disabled: true`) rather than raising limits.
+## 5. Upstream engines blocking the VPS IP
 
-## 5. CORS (only if the instance is NOT served from the pocagi.com origin)
+SearXNG forwards each query to upstream engines from the VPS IP. Under load they can answer CAPTCHA/429 or ban the IP,
+and pocagi then sees empty results or `transient` errors from the adapter.
 
-With the same-origin route in step 3, skip this. If SearXNG is instead put on a subdomain such as
-`search.pocagi.com`, add to that server block:
-```nginx
-add_header Access-Control-Allow-Origin "https://pocagi.com" always;
-add_header Access-Control-Allow-Methods "GET, OPTIONS" always;
-add_header Vary "Origin" always;
-if ($request_method = OPTIONS) { return 204; }
-```
-Never use `*` here: only the pocagi origin may read results in a browser. pocagi sends a plain GET
-with no custom headers and `credentials: "omit"`, so no preflight is expected.
+- Signs: `journalctl -u searxng | grep -iE 'captcha|too many|suspended'`; results shrinking to one or two engines.
+- Prevention: the small engine list, the rate limits above, and `outgoing.request_timeout` at a few seconds.
+- Response: disable the offending engine in `settings.yml` (`disabled: true`) and restart the unit; engines suspend themselves
+  for a while, so a short pause often clears it. Do not raise the limits.
+- Fallback: pocagi also queries keyless sources (Wikipedia and others) directly from the browser, so answers degrade, not fail.
+- If the IP itself is banned across engines: wait, or route SearXNG's outgoing requests through a proxy
+  (`outgoing.proxies`), which is a new cost and needs a separate decision.
 
-## 6. Verification (after the go, read-only)
+## 6. Verify (read-only, after the install)
 
 ```bash
-curl -s 'https://pocagi.com/searx/search?q=test&format=json' | head -c 300   # JSON with a "results" array
-curl -s -o /dev/null -w '%{http_code}\n' 'https://pocagi.com/searx/search?q=test'   # 404: HTML is not public
-for i in $(seq 40); do curl -s -o /dev/null -w '%{http_code} ' 'https://pocagi.com/searx/search?q=t&format=json'; done  # ends in 429s
-docker logs --tail 20 searxng
+curl -s 'https://pocagi.com/search?q=test&format=json' | head -c 300             # JSON with a "results" array
+curl -s -o /dev/null -w '%{http_code}\n' 'https://pocagi.com/search?q=test'       # 400: HTML is not public
+curl -s -o /dev/null -w '%{http_code}\n' "https://pocagi.com/search?q=$(printf 'a%.0s' $(seq 300))&format=json"   # 400: length cap
+for i in $(seq 40); do curl -s -o /dev/null -w '%{http_code} ' 'https://pocagi.com/search?q=t&format=json'; done   # ends in 429s
+systemctl status searxng --no-pager | head -5; systemctl show searxng -p MemoryMax    # active, 300M
+curl -sI https://pocagi.com/ | grep -i cross-origin                                # COOP/COEP still present
 ```
+Then open pocagi.com: the page must still load and a model must still start (COOP/COEP intact) after the `app.ts` restart.
 
-## 7. Privacy notes for the settings page copy
+## 7. Rollback
 
-- The browser sends the (masked) query to your server, and your server sends it on to the upstream engines.
-  SearXNG strips the visitor's IP and cookies from upstream requests, but the VPS's own IP is seen by them.
-- Do not enable access logging of query strings on the proxy for `/searx/` (`access_log off;` in that block),
-  so queries are not stored on the VPS.
-- Searches are opt-in and off by default in pocagi; bytes are counted on the privacy meter under "other".
+1. `sudo systemctl disable --now searxng` (remove the unit file and `/opt/searxng` if abandoning it).
+2. Restore `app.ts` from the backup taken in section 3 and restart the pocagi server; delete `server/search_api.ts`.
+3. pocagi search then shows `transient` for SearXNG and keeps working through the keyless sources; search is off by default anyway.
+
+## 8. Privacy copy for the settings page
+
+- The browser sends the masked query to pocagi.com, which forwards it to SearXNG, which forwards it to the upstream engines
+  from the VPS's IP. The visitor's IP and cookies are not forwarded.
+- Queries are not logged on the VPS (section 4.5).
+- Search is opt-in, off by default, and its bytes show on the privacy meter under "other".

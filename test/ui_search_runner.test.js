@@ -14,7 +14,15 @@ const run = (id, q, o = {}, settings) => runSource(resolveSource(id, settings), 
 // ---- each source's parsing ----------------------------------------------------------------
 
 test("searxng: json results, needs a configured base url, sends format=json", async () => {
-  assert.equal(resolveSource("searxng"), null); // no default host
+  // default is same-origin: it needs a page origin to resolve against, and goes to <origin>/search
+  assert.equal(resolveSource("searxng"), null);
+  assert.equal(resolveSource("searxng", { origin: "https://pocagi.com" }).baseUrl, "https://pocagi.com/");
+  assert.equal(resolveSource("searxng", { origin: "https://pocagi.com", baseUrls: { searxng: "" } }).baseUrl, "https://pocagi.com/"); // empty = unset
+  assert.equal(resolveSource("searxng", { origin: "https://pocagi.com", baseUrls: { searxng: "https://own.example" } }).baseUrl, "https://own.example");
+  f.json("pocagi.test/search", { results: [{ title: "Same", url: "https://a.org/s", content: "" }] });
+  const same = await run("searxng", "q", {}, { origin: "https://pocagi.test" });
+  assert.ok(same.ok, same.error?.message);
+  assert.equal(f.seen.at(-1).path, "/pocagi.test/search");
   f.json("s.example/search", { results: [{ title: "T1", url: "https://a.org/x", content: "C1", publishedDate: "2024-03-01T00:00:00" }, { title: "T2", url: "https://b.org/y", content: "C2" }] });
   const r = await run("searxng", "cats", {}, { baseUrls: { searxng: "https://s.example" } });
   assert.ok(r.ok, r.error?.message);

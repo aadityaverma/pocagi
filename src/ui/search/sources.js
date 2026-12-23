@@ -16,18 +16,19 @@
 const common = { auth: { type: "none" }, timeoutMs: 8000, retries: 1, pagination: { type: "none", max_pages: 1 }, response: "json" };
 
 export const SOURCES = {
-  // Primary. Self-hosted: no default host. The user supplies the base URL (docs/searxng-vps.md).
+  // Primary. Self-hosted. The default "/" is the page's own origin, so the request goes to
+  // same-origin /search (the route in docs/searxng-vps.md); a full URL in settings overrides it.
   searxng: {
     ...common,
     id: "searxng",
     label: "SearXNG (self-hosted)",
-    baseUrl: null,
+    baseUrl: "/",
     endpoint: "/search",
     params: { q: "{q}", format: "json", pageno: "{page}", safesearch: "1" },
     resultsPath: "results",
     map: { title: "title", url: "url", snippet: "content", date: "publishedDate" },
     pagination: { type: "page", param: "pageno", max_pages: 2 },
-    cors: "you configure it: the server must send Access-Control-Allow-Origin for the pocagi origin (see docs/searxng-vps.md)",
+    cors: "same origin by default (no CORS needed); a different host must send Access-Control-Allow-Origin for the pocagi origin",
     terms: "your own server; it queries upstream engines on your behalf",
   },
   // Search and summary in one request: a generator search with the intro extract of each page.
@@ -120,9 +121,15 @@ export const DEFAULT_SOURCE_IDS = ["wikipedia"];
  * settings.policy[id] sets a per-source domain policy. Returns null when it cannot run yet.
  */
 export function resolveSource(id, settings = {}, registry = SOURCES) {
+  // A relative base ("/" or "/prefix") is resolved against settings.origin or the page's own origin.
   const entry = registry[id];
   if (!entry) return null;
-  const baseUrl = String(settings.baseUrls?.[id] ?? entry.baseUrl ?? "").trim();
+  let baseUrl = String(settings.baseUrls?.[id] || entry.baseUrl || "").trim();
+  if (baseUrl.startsWith("/")) {
+    const origin = settings.origin ?? globalThis.location?.origin;
+    if (!origin || origin === "null") return null;
+    baseUrl = `${origin}${baseUrl}`;
+  }
   if (!baseUrl) return null;
   try {
     const u = new URL(baseUrl);
