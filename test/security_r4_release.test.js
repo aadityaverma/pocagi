@@ -9,7 +9,11 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { fresh, keysJson } from "./fixtures/release_build/keys.mjs";
 import { createHash } from "node:crypto";
-import { loadKeys, buildManifest, CHUNK_SIZE } from "../scripts/release_manifest.mjs";
+import { CID } from "multiformats/cid";
+import { sha256 } from "multiformats/hashes/sha2";
+import { loadKeys, buildManifest, signManifest, CHUNK_SIZE } from "../scripts/release_manifest.mjs";
+import { verifyCar, packBuild, main as carMain } from "../scripts/release_car.mjs";
+import { carHeader, varint, cat } from "../src/release/helia.js";
 import { K, PINS, NOW, B_OLD, fakeStore, fakeSw } from "./release_update_helpers.mjs";
 import { Updater } from "../src/release/update.js";
 import { signRecord } from "../src/release/manifest.js";
@@ -149,6 +153,93 @@ test("R4-21 sign re-verifies the build directory, paths, types and stamp first",
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, new RegExp(`${file.sha256}  ${file.size}  ${file.path.replace(".", "\\.")}`));
     assert.ok(!(r.stdout + r.stderr).includes(k.release.seed));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// A hand-built CAR: the packer refuses to make one like this, an attacker would not.
+const pbBytes = (field, b) => cat([varint(field * 8 + 2), varint(b.length), b]);
+const pbInt = (field, n) => cat([varint(field * 8), varint(n)]);
+async function evilCar(entries) {
+  const blocks = [];
+  const add = async (code, bytes) => {
+    const cid = CID.createV1(code, await sha256.digest(bytes));
+    blocks.push({ cid, bytes });
+    return cid;
+  };
+  const node = (unixfsType, links, data) => add(0x70, cat([
+    ...links.map(([name, cid]) => pbBytes(2, cat([pbBytes(1, cid.bytes), pbBytes(2, Buffer.from(name)), pbInt(3, 1)]))),
+    pbBytes(1, cat([pbInt(1, unixfsType), ...(data ? [pbBytes(2, data)] : [])])),
+  ]));
+  const build = async (tree) => {
+    const links = [];
+    for (const [name, v] of Object.entries(tree).sort()) {
+      if (typeof v === "string") links.push([name, await add(0x55, Buffer.from(v))]);
+      else if (v.symlink) links.push([name, await node(4, [], Buffer.from(v.symlink))]);
+      else links.push([name, await build(v)]);
+    }
+    return node(1, links);
+  };
+  const root = await build(entries);
+  return cat([carHeader([root.bytes]), ...blocks.flatMap((b) => [varint(b.cid.bytes.length + b.bytes.length), b.cid.bytes, b.bytes])]);
+}
+
+test("R4-16 a malicious CAR is refused and writes nothing, and the signature is checked before the files", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "r4-"));
+  try {
+    const keys = path.join(dir, "keys.json"), out = path.join(dir, "a", "b", "out");
+    const k = await fresh();
+    fs.writeFileSync(keys, keysJson(k.release, k.rotation));
+    const manifest = JSON.stringify({ schema: "pocagi.release/v1", build: "20261223120000", keyId: k.release.keyId, sig: "0".repeat(128), chunkSize: CHUNK_SIZE, files: [] });
+    const release = { "manifest-20261223120000.json": manifest };
+    const cases = [
+      [{ release, "..": { "evil-dotdot": "x" } }, /unsafe path/],
+      [{ release, ok: { "..": { "..": { "evil-deep": "x" } } } }, /unsafe path/],
+      [{ release, "../../evil-slash": "x" }, /unsafe path/],
+      [{ release, [path.join(dir, "evil-abs")]: "x" }, /unsafe path/],
+      [{ release, "a\\..\\evil-back": "x" }, /unsafe path/],
+      [{ release, link: { symlink: dir } }, /symlink/],
+    ];
+    const tmpBefore = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("pocagi-mirror-")).length;
+    for (const [tree, why] of cases) {
+      const car = await evilCar(tree);
+      await assert.rejects(verifyCar(car, keys), why);
+      const carFile = path.join(dir, "evil.car");
+      fs.writeFileSync(carFile, car);
+      await assert.rejects(carMain(["unpack", carFile, out], { out() {}, err() {} }), why);
+      assert.ok(!fs.existsSync(out));
+    }
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["evil.car", "keys.json"]);
+    // a forged manifest: refused on the signature alone, before any file is looked at or written
+    const forged = await verifyCar(await evilCar({ release, "index.html": "x" }), keys);
+    assert.deepEqual(forged.errs, ["signature does not verify"]);
+    await assert.rejects(verifyCar(await evilCar({ release }), undefined), /keys file/);
+    assert.equal(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith("pocagi-mirror-")).length, tmpBefore);
+    assert.doesNotMatch(read("scripts/release_car.mjs").slice(read("scripts/release_car.mjs").indexOf("function verifyCar"), read("scripts/release_car.mjs").indexOf("function main")), /writeFile|mkdir/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("R4-16 verify compares sw.js, the sidecar and the announcement too", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "r4-"));
+  try {
+    const BUILD = "20261223120000";
+    const site = path.join(dir, "site"), keys = path.join(dir, "keys.json"), out = path.join(dir, "out");
+    const k = await fresh();
+    fs.mkdirSync(site);
+    fs.writeFileSync(keys, keysJson(k.release, k.rotation));
+    fs.writeFileSync(path.join(site, "index.html"), "<html></html>");
+    fs.writeFileSync(path.join(site, "sw.js"), "sw");
+    const signed = await signManifest(await buildManifest(site, { keysFile: keys, build: BUILD }), k.release.seed, await loadKeys(keys));
+    const manifestFile = path.join(dir, `manifest-${BUILD}.json`), latestFile = path.join(dir, "latest.json");
+    fs.writeFileSync(manifestFile, JSON.stringify(signed));
+    fs.writeFileSync(latestFile, JSON.stringify({ schema: "pocagi.latest/v1", build: BUILD, keyId: k.release.keyId, sig: "0".repeat(128) }));
+    const bad = await packBuild(site, { manifestFile, latestFile, outDir: out });
+    assert.match((await verifyCar(fs.readFileSync(bad.carFile), keys)).errs.join(), /latest\.json/);
+    const good = await packBuild(site, { manifestFile, outDir: out });
+    const car = fs.readFileSync(good.carFile);
+    assert.deepEqual((await verifyCar(car, keys, { dir: site, sidecar: good.meta })).errs, []);
+    assert.match((await verifyCar(car, keys, { sidecar: { ...good.meta, rootCid: "bafyother" } })).errs.join(), /sidecar rootCid/);
+    fs.writeFileSync(path.join(site, "sw.js"), "other");
+    assert.match((await verifyCar(car, keys, { dir: site })).errs.join(), /sw\.js differs/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

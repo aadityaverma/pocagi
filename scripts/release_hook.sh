@@ -56,5 +56,5 @@ node "$TOOL" publish "$OUT_DIR" --manifest "$OUT/manifest-$BUILD_ID.json" --late
 if [ "${POCAGI_MIRROR:-0}" = "1" ]; then
   echo "=== Mirror CAR (build $BUILD_ID) ==="
   node scripts/release_car.mjs pack "$OUT_DIR" --manifest "$OUT/manifest-$BUILD_ID.json" --latest "$OUT/latest.json" --out-dir "$OUT"
-  node scripts/release_car.mjs verify "$OUT/mirror-$BUILD_ID.car" --keys "$KEYS"
+  node scripts/release_car.mjs verify "$OUT/mirror-$BUILD_ID.car" --keys "$KEYS" --dir "$OUT_DIR"
 fi

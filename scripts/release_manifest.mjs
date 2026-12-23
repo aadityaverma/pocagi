@@ -176,6 +176,13 @@ function pickReleaseKey(keys, keyId) {
 const stampIso = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}Z`;
 export const nowStamp = (d = new Date()) => d.toISOString().replace(/[-:T]/g, "").slice(0, 14);
 
+/** size, sha256 and chunk hashes of bytes already in memory (the same answer hashFile gives for a file). */
+function hashBytes(b) {
+  const chunks = [];
+  for (let at = 0; at < b.length; at += CHUNK_SIZE) chunks.push(sha256hex(b.subarray(at, at + CHUNK_SIZE)));
+  return { size: b.length, sha256: sha256hex(b), chunks };
+}
+
 function hashFile(abs) {
   const fd = fs.openSync(abs, "r");
   try {
@@ -324,32 +331,51 @@ export async function signAnnouncement(signed, seed, keys, ts = Math.floor(Date.
 }
 
 // ---- verify --------------------------------------------------------------------------------------------------
-/** List of problems; empty means the directory matches the manifest. `keys` (optional) also checks the signature. */
-export async function verifyDir(dir, m, keys) {
+/** null, or why the manifest's signature is not one by a pinned release key. */
+export async function checkSignature(m, keys) {
+  const k = keys.keys.find((x) => x.keyId === m.keyId && x.role === "release");
+  if (!k) return `keyId ${m.keyId} is not a pinned release key`;
+  if (typeof m.sig !== "string" || !(await verifyBytes(signedBytesOf(m), k.pk, m.sig))) return "signature does not verify";
+  return null;
+}
+
+/** `hashOf(path)` -> {size, sha256, chunks} or null when absent; `present` is every path there is. */
+async function verifyTree(m, keys, hashOf, present) {
   const errs = [];
   if (m.schema !== SCHEMA) return [`schema is ${m.schema}`];
   if (m.chunkSize !== CHUNK_SIZE) errs.push(`chunkSize ${m.chunkSize}`);
   if (keys) {
-    const k = keys.keys.find((x) => x.keyId === m.keyId && x.role === "release");
-    if (!k) errs.push(`keyId ${m.keyId} is not a pinned release key`);
-    else if (typeof m.sig !== "string" || !(await verifyBytes(signedBytesOf(m), k.pk, m.sig))) errs.push("signature does not verify");
+    const bad = await checkSignature(m, keys);
+    if (bad) errs.push(bad);
   }
   const files = Array.isArray(m.files) ? m.files : [];
   const paths = files.map((f) => f.path);
   if (paths.some((p, i) => i && !(paths[i - 1] < p))) errs.push("files are not sorted by path or have a duplicate");
   for (const f of files) {
     try { checkPath(f.path); if (f.type !== contentTypeFor(f.path)) errs.push(`${f.path}: type ${f.type}`); } catch (e) { errs.push(e.message); continue; }
-    const abs = path.join(dir, ...f.path.split("/"));
-    if (!fs.existsSync(abs)) { errs.push(`${f.path}: missing`); continue; }
-    const h = hashFile(abs);
+    const h = hashOf(f.path); // only ever a path checkPath accepted
+    if (!h) { errs.push(`${f.path}: missing`); continue; }
     if (h.size !== f.size) errs.push(`${f.path}: size ${h.size}, manifest says ${f.size}`);
     if (h.sha256 !== f.sha256) errs.push(`${f.path}: sha256 differs`);
     if (!Array.isArray(f.chunks) || f.chunks.length !== h.chunks.length) errs.push(`${f.path}: chunk count`);
     else f.chunks.forEach((c, i) => { if (c !== h.chunks[i]) errs.push(`${f.path}: chunk ${i} differs`); });
   }
   const listed = new Set(paths);
-  for (const p of listFiles(dir)) if (!listed.has(p)) errs.push(`${p}: in the directory but not in the manifest`);
+  for (const p of present()) if (!listed.has(p)) errs.push(`${p}: in the directory but not in the manifest`);
   return errs;
+}
+
+/** List of problems; empty means the directory matches the manifest. `keys` (optional) also checks the signature. */
+export async function verifyDir(dir, m, keys) {
+  return verifyTree(m, keys, (p) => {
+    const abs = path.join(dir, ...p.split("/"));
+    return fs.existsSync(abs) ? hashFile(abs) : null;
+  }, () => listFiles(dir));
+}
+
+/** verifyDir for a Map<path, bytes>: nothing is written anywhere. */
+export async function verifyFiles(files, m, keys) {
+  return verifyTree(m, keys, (p) => (files.has(p) ? hashBytes(files.get(p)) : null), () => [...files.keys()]);
 }
 
 // ---- publish (R4-06) -----------------------------------------------------------------------------------------
