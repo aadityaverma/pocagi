@@ -104,7 +104,7 @@ async function makeBuild(work, { stamp, prev = null, variant = "a", keys, site =
   const unsigned = path.join(dir, "manifest.unsigned.json");
   const signedFile = path.join(dir, `manifest-${stamp}.json`);
   cli(["build", content, "--keys", keys.file, "--build", stamp, ...(prev ? ["--prev", prev] : []), "--out", unsigned]);
-  cli(["sign", unsigned, "--keys", keys.file, "--seed-stdin", "--no-keychain", "--out", signedFile], keys.release.seed + "\n");
+  cli(["sign", unsigned, "--dir", content, "--keys", keys.file, "--seed-stdin", "--no-keychain", "--out", signedFile], keys.release.seed + "\n");
   const manifest = JSON.parse(fs.readFileSync(signedFile, "utf8"));
   const b = { stamp, variant, contentDir: content, siteDir: null, manifest, hash: manifestHash(manifest), manifestFile: signedFile };
   if (!site) return b;
