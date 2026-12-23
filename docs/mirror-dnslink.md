@@ -2,7 +2,16 @@
 
 Status: **proposal for Aditya's approval. Nothing in this file has been run.** No DNS change, no VPS change, no deploy was made by the lane that wrote it. Every numbered step below needs an explicit go on the exact step list (section 8).
 
-Goal: a visitor who cannot reach `pocagi.com` (or distrusts it) can boot pocagi from a public gateway or an `ipfs://`-capable browser. The mirror is a **second path, not a safer one** (spec R0 section 12, 11.3): the mirror origin boots a page that registers `sw.js` from **that** origin, and `sw.js` verifies every file against the Ed25519 keys compiled into it and the signed manifest (D5). A gateway that swaps a file gets a page that refuses to run it; a gateway that swaps `sw.js` itself is undefended, exactly as a compromised origin is (the CID, if the user got it from a trusted source, is what protects that: a CID names the bytes).
+Goal: a visitor who cannot reach `pocagi.com` (or distrusts it) can boot pocagi from a public gateway or an `ipfs://`-capable browser. The mirror is a **second path, not a safer one** (spec R0 section 12, 11.3).
+
+**What protects a mirror boot is the CID, and only when it comes from a trusted source.** The CID names the exact bytes; a browser that fetches by CID itself (`ipfs://` with local verification) checks them, a plain HTTPS gateway is trusted to serve them. The signature checks in the page do not replace this:
+
+- The **first load** from a gateway has no service worker yet, so nothing is verified: `index.html`, the bridge and `sw.js` run as the gateway sent them.
+- Later loads are checked by the `sw.js` that gateway served (D5). A gateway that swaps `sw.js` is undefended, exactly as a compromised origin is.
+- D5 itself covers only the response shapes and paths the worker checks. Review finding R4-01 (`docs/W4-security-review.md`) lets a tampering gateway or CDN get script past it by changing the response shape; do not count on D5 against a gateway until that is fixed and checked in a browser.
+- An **old CID is a frozen release**: it carries its own `sw.js`, pinned keys and `MIN_BUILD`. A later revoke, key rotation or floor raise does not reach it (R4-03), and old CIDs stay fetchable for as long as anyone holds the blocks.
+
+No user-facing text should call a gateway boot "verified".
 
 ## 1. What the build step produces
 
@@ -13,7 +22,7 @@ Goal: a visitor who cannot reach `pocagi.com` (or distrusts it) can boot pocagi 
 | `mirror-<build>.car` | CARv1, root = UnixFS directory, CIDv1 (base32 `bafy...`), raw leaves, 256 KiB fixed chunks, balanced layout, no mtime or mode. Deterministic: the same build dir and the same signed manifest give the same CID. |
 | `mirror-<build>.json` | Sidecar `pocagi.mirror/v1`: `rootCid`, `dnslink` (`/ipfs/<cid>`), `manifestHash`, `carSha256`, `carBytes`, `blocks`, `files`. **Unsigned, a hint**: the CID is never inside the signed manifest (that is circular), so the signed bytes are untouched. |
 
-The directory is the tree the origin serves: the whole build dir (including root `sw.js`, which is not a release file but must be reachable) plus `release/manifest-<build>.json` and `release/latest.json`. The hook then runs `release_car.mjs verify` (unpack in memory, check the manifest signature against `release/keys.json` and every file against the manifest). Manual use: `node scripts/release_car.mjs pack|unpack|verify`. Without `POCAGI_MIRROR=1` nothing changes. An unsigned manifest is refused (a mirror of it could not boot).
+The directory is the tree the origin serves: the whole build dir (including root `sw.js`, which is not a release file but must be reachable) plus `release/manifest-<build>.json` and `release/latest.json`. The hook then runs `release_car.mjs verify --dir <build>` (unpack in memory without writing anything; check the manifest signature against `release/keys.json` first, then every file against the manifest, the announcement, `sw.js` against the build's and the sidecar's CID, size and hash). A CAR with `..`, absolute or backslash paths, symlinks or duplicate names is refused. These checks show that the CAR matches what was signed; `sw.js` is not signed, so `--dir` needs your own build to compare with. The CAR holds `release/manifest-<build>.json` and `release/latest.json` only, not the chunk files or revoke records the origin also serves (`docs/release-publish.md`). Manual use: `node scripts/release_car.mjs pack|unpack|verify`. Without `POCAGI_MIRROR=1` nothing changes. An unsigned manifest is refused (a mirror of it could not boot).
 
 Size of the test fixture build: 826 499 bytes of files, 565 922 bytes of CAR (dedup of identical blocks; the real build is about 70 MB and compresses little, so expect the CAR to be about the build size plus ~0.5 percent of block framing; measure on the Mac, not assumed).
 
@@ -34,7 +43,7 @@ What breaks or differs (document, do not hide):
 | **Content types** | Gateways pick the type from the extension, not from our table (R0 11.2). `.wasm`, `.js`, `.json`, `.webmanifest` are normally right. | Live check asserts the wasm and sw.js types. `sw.js` must be JavaScript or registration fails. |
 | **`build_check` fetch, `Content-Encoding`** | The reload notice fetches `./?build_check=`; a gateway answers with `index.html`. `.gz` files are served as plain files, as the app expects. | None needed. |
 | **Cross-origin calls** | The relay, Hugging Face and Helia stay cross-origin. Under COEP (after the worker is in control) Hugging Face needs CORP/CORS as on pocagi.com today. | Unchanged from the origin. |
-| **Gateway as a single point of trust for `sw.js`** | A malicious gateway can serve a different `sw.js`. | Only a CID obtained from a trusted place (our DNSLink record, our site, the release notes) protects this. The sidecar's `rootCid` plus `release/latest.json` are published for that. |
+| **Gateway as a single point of trust for `sw.js`** | A malicious gateway can serve a different `sw.js`. | Only a CID obtained from a trusted place (our DNSLink record, our site, the release notes) protects this. The sidecar's `rootCid` is published for that; the sidecar is unsigned, so it is no better than the channel it came from. |
 | **Cold content** | A gateway fetches blocks from the IPFS network on the first request; a first fetch of a 70 MB tree through a public gateway can take minutes if nobody pins it. | This is why the mirror is pinned (section 4). |
 
 ## 3. DNSLink record (needs Aditya's go; not done)
@@ -64,7 +73,7 @@ How the relay "pins each release", without touching `server/app.ts` (the VPS cop
 - **Bad release on the mirror:** set the TXT value back to the previous `dnslink=/ipfs/<prevCid>` (kept in `release-out/mirror-<prevBuild>.json`; keep the last 3 builds pinned so this is always possible). With TTL 300 s it takes effect in about 5 minutes (resolver and gateway caches may take longer).
 - **Stop the mirror entirely:** delete the TXT record. `pocagi.com` itself is untouched.
 - **Unpin:** pinning service: delete the pin by name; Kubo: `ipfs pin rm <cid>` then `ipfs repo gc`. Do not unpin before the TXT no longer points at it.
-- **A signed revoke/`minBuild` bump** (R0 section 8) still applies on the mirror: an old build booted from an old CID installs its worker, which refuses builds below the pinned `minBuild`.
+- **A signed revoke or `minBuild` raise does not repair old CIDs.** An old CID installs its own `sw.js`, which refuses only builds below the `minBuild` compiled into *it* and knows no later revoke (R4-03). Rolling DNSLink forward protects visitors who use DNSLink; anyone holding an old CID keeps booting the old release.
 - **Key compromise:** rotate keys as in R0; the mirror is rebuilt and re-pointed like any release.
 
 ## 6. Live check (Mac, after approval; not run by lanes)
