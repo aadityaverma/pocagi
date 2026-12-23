@@ -335,6 +335,13 @@ export function createStaging(deps) {
     }
   }
 
+  /** 7.1: two signed manifests for one stamp. The committed one stays, unless its key or build is refused by now. */
+  const equivocates = (committed, hash) => !!committed && committed.record.manifestHash !== hash && !refused(committed.manifest);
+  function equivocation(build) {
+    notify({ t: "equivocation", build });
+    return no("equivocation");
+  }
+
   async function stageBegin(msg) {
     const p = parseManifest(msg.manifest);
     if (!p.ok) return no(p.reason === "schema-newer" ? "schema-newer" : p.reason, { detail: p.detail });
@@ -346,6 +353,7 @@ export function createStaging(deps) {
     }
     if (!m.files.some((f) => f.path === "index.html")) return no("bad-shape", { detail: "no index.html" });
     const have = await loadCommitted(m.build);
+    if (equivocates(have, v.hash)) return equivocation(m.build);
     if (have && have.record.manifestHash === v.hash) return ok({ build: m.build, manifestHash: v.hash, need: [], committed: true });
     const b = await store.beginStage(m, v.hash);
     if (!b.ok) return no("quota", { detail: b.reason, needed: b.needed, free: b.free });
@@ -366,6 +374,7 @@ export function createStaging(deps) {
     if (typeof build !== "string" || !STAMP.test(build) || typeof mh !== "string" || !HEX64.test(mh)) return no("bad-shape");
     const done = await loadCommitted(build);
     if (done && done.record.manifestHash === mh) return ok({ build, manifestHash: mh, idempotent: true, bad: [], missing: [] });
+    if (equivocates(done, mh)) return equivocation(build);
     if (!X.staging || X.staging.build !== build || X.staging.hash !== mh) return no("no-stage");
 
     // 1. the manifest again, from scratch: signature, rollback, revoke, clock
@@ -540,7 +549,8 @@ export function createStaging(deps) {
   }
   const otherManifests = new Map(); // stamp -> signed manifest as fetched
   async function usable(m) {
-    return (await verifyManifest(m, vctx({ installed: installedRef() }))).ok;
+    const v = await verifyManifest(m, vctx({ installed: installedRef() }));
+    return v.ok && !equivocates(await loadCommitted(m.build), v.hash);
   }
   /** The manifest of build `stamp`, verified against the trust state as it is now, or null. */
   async function manifestForStamp(stamp) {

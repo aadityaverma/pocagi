@@ -225,12 +225,21 @@ test("R4-12 a key retired with validUntilBuild keeps serving the builds up to it
   assert.equal(e.staging.routeCtx().activeBuild, NEW1);
 });
 
-test("R4-13 the worker refuses a second signed manifest for an already committed build (equivocation)", TODO, async () => {
+test("R4-13 the worker refuses a second signed manifest for an already committed build (equivocation)", async () => {
   const e = await env();
   await commit(e, await makeRelease(NEW1));
   const other = await makeRelease(NEW1, { extra: { note: "second signature for the same stamp" } });
   const b = await e.send({ t: "stage-begin", manifest: other.manifest });
   assert.equal(b.reason, "equivocation", JSON.stringify(b));
+});
+
+test("R4-13 a second manifest for a committed build is not accepted for origin files either", async () => {
+  const own = await makeRelease(OWN);
+  const other = await makeRelease(NEW1, { files: [{ path: "index.html", type: "text/html; charset=utf-8", data: new TextEncoder().encode(`<script src="x.js?v=${NEW1}"></script>`) }] });
+  const e = await setup({ own, originManifests: { [NEW1]: other } });
+  await commit(e, await makeRelease(NEW1));
+  const html = other.files.get("index.html");
+  assert.equal((await e.staging.verifyNavigation(html, new TextDecoder().decode(html))).reason, "no-manifest");
 });
 
 test("R4-14 a revoked build's index.html stops passing the navigation check", TODO, async () => {
