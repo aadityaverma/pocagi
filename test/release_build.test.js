@@ -25,7 +25,7 @@ function put(dir, rel, data) {
 /** A small fake web_demo tree: one multi-chunk file, one exact-multiple file, an empty file, a nested file, a sw.js. */
 function fakeApp() {
   const dir = tmp();
-  put(dir, "index.html", "<!doctype html><title>x</title>");
+  put(dir, "index.html", `<!doctype html><title>x</title><script src="./pwa.js?v=${BUILD}"></script>`);
   put(dir, "pwa.js", "console.log(1)");
   put(dir, "manifest.webmanifest", "{}");
   put(dir, "egui_demo_app_bg.wasm", Buffer.alloc(R.CHUNK_SIZE * 2 + 5, 7));
@@ -33,7 +33,7 @@ function fakeApp() {
   put(dir, "empty.json", "");
   put(dir, "ocr/lang/eng.traineddata.gz", Buffer.from("ocr data"));
   put(dir, "icons/icon-192.png", Buffer.from([0x89, 0x50]));
-  put(dir, "sw.js", "// never part of a release");
+  put(dir, "sw.js", `// never part of a release, build ${BUILD}`);
   put(dir, ".DS_Store", "junk");
   return dir;
 }
@@ -111,11 +111,11 @@ test("sign refuses a key whose public key is not pinned", async () => {
   // same through the CLI: seed from stdin, wrong key
   const unsigned = path.join(tmp(), "u.json");
   assert.equal(cli(["build", dir, "--keys", keysFile, "--build", BUILD, "--out", unsigned]).status, 0);
-  const bad = cli(["sign", unsigned, "--keys", keysFile, "--seed-stdin", "--out", path.join(tmp(), "s.json")], { input: other.release.seed + "\n" });
+  const bad = cli(["sign", unsigned, "--dir", dir, "--keys", keysFile, "--seed-stdin", "--out", path.join(tmp(), "s.json")], { input: other.release.seed + "\n" });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /not pinned/);
   const outFile = path.join(tmp(), "s.json");
-  const good = cli(["sign", unsigned, "--keys", keysFile, "--seed-stdin", "--out", outFile], { input: pinned.release.seed + "\n" });
+  const good = cli(["sign", unsigned, "--dir", dir, "--keys", keysFile, "--seed-stdin", "--out", outFile], { input: pinned.release.seed + "\n" });
   assert.equal(good.status, 0, good.stderr);
   assert.ok(!good.stdout.includes(pinned.release.seed) && !good.stderr.includes(pinned.release.seed));
   const v = cli(["verify", dir, outFile, "--keys", keysFile]);
@@ -142,8 +142,8 @@ test("sign: seed sources in order keychain, stdin, env; none gives exit 3; never
   const unsigned = path.join(tmp(), "u.json");
   assert.equal(cli(["build", dir, "--keys", keysFile, "--build", BUILD, "--out", unsigned]).status, 0);
   const env = { ...process.env }; delete env.SEEDVAR;
-  assert.equal(cli(["sign", unsigned, "--keys", keysFile, "--seed-env", "SEEDVAR"], { env }).status, R.EXIT_NO_SEED);
-  const arg = cli(["sign", unsigned, "--keys", keysFile, "--seed", seed]);
+  assert.equal(cli(["sign", unsigned, "--dir", dir, "--keys", keysFile, "--seed-env", "SEEDVAR"], { env }).status, R.EXIT_NO_SEED);
+  const arg = cli(["sign", unsigned, "--dir", dir, "--keys", keysFile, "--seed", seed]);
   assert.equal(arg.status, 2);
   assert.match(arg.stderr, /unknown option/);
 });
@@ -194,7 +194,7 @@ test("MODEL_RE equals the one in src/pwa/routes.js", () => {
 
 test("build fails on a fixture key id, library and CLI; sign and pins too", async () => {
   const fx = await fixture();
-  assert.deepEqual([fx.release.keyId, fx.rotation.keyId], R.FIXTURE_KEYS.map((k) => k.keyId), "FIXTURE_KEYS list matches the fixture seeds");
+  assert.deepEqual([fx.release.keyId, fx.rotation.keyId], R.FIXTURE_KEYS.slice(0, 2).map((k) => k.keyId), "FIXTURE_KEYS list matches the fixture seeds");
   const { dir, keysFile } = setup(fx);
   await assert.rejects(R.buildManifest(dir, { keysFile, build: BUILD }), /TEST ONLY fixture key/);
   const r = cli(["build", dir, "--keys", keysFile, "--build", BUILD, "--out", path.join(tmp(), "x.json")]);

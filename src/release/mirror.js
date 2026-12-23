@@ -31,9 +31,7 @@ export function collectMirrorEntries(dir, { manifestFile, latestFile } = {}) {
   const out = [...rels].map((p) => ({ path: p, bytes: fs.readFileSync(path.join(dir, p)) }));
   const addRelease = (file, name) => {
     if (!file) return;
-    const rel = `release/${name}`;
-    if (rels.has(rel)) throw new Error(`build dir already has ${rel}`);
-    out.push({ path: rel, bytes: fs.readFileSync(file) });
+    out.push({ path: `release/${name}`, bytes: fs.readFileSync(file) }); // listFiles skips the build dir's release/
   };
   if (manifestFile) addRelease(manifestFile, path.basename(manifestFile));
   if (latestFile) addRelease(latestFile, "latest.json");
@@ -103,7 +101,17 @@ export async function readCar(car) {
   return { roots: [root.toString()], blocks };
 }
 
-/** Unpack a CAR into Map<relPath, Uint8Array> by walking the UnixFS directory from its root. */
+/** Refuses a CAR entry name that could land outside the directory it is unpacked into. */
+function checkEntryPath(rel) {
+  if (/[\\\0]/.test(rel) || rel.split("/").some((seg) => seg === "" || seg === "." || seg === "..")) {
+    throw new Error(`unsafe path in CAR: ${JSON.stringify(rel)}`); // "..", absolute (empty first segment), backslash
+  }
+}
+
+/**
+ * Unpack a CAR into Map<relPath, Uint8Array> by walking the UnixFS directory from its root. A CAR is untrusted input:
+ * every path is contained, and symlinks, other special nodes and duplicate names are refused.
+ */
 export async function unpackCar(car) {
   const { roots, blocks } = await readCar(car);
   // interface-blockstore v6: get() yields the block as an iterable of byte chunks.
@@ -114,10 +122,18 @@ export async function unpackCar(car) {
   if (top.type !== "directory") throw new Error("CAR root is not a UnixFS directory");
   for await (const ent of recursive(rootCid, bs)) {
     const e = await exporter(ent.cid, bs);
-    if (e.type !== "file" && e.type !== "raw") continue;
+    const [top0, ...segs] = ent.path.split("/");
+    if (top0 === ent.path) continue; // the root itself
+    const rel = segs.join("/");
+    checkEntryPath(rel);
+    const kind = e.unixfs?.type;
+    if (kind === "symlink") throw new Error(`symlink in CAR: ${rel}`);
+    if (e.type === "directory") continue;
+    if (!(e.type === "raw" || (e.type === "file" && (kind === "file" || kind === "raw")))) throw new Error(`unsupported entry in CAR: ${rel}`);
+    if (out.has(rel)) throw new Error(`duplicate path in CAR: ${rel}`);
     const parts = [];
     for await (const c of e.content()) parts.push(c);
-    out.set(ent.path.split("/").slice(1).join("/"), cat(parts));
+    out.set(rel, cat(parts));
   }
   return { rootCid: roots[0], files: out };
 }

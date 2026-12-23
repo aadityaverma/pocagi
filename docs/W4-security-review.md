@@ -39,6 +39,17 @@ Counts: critical 0, high 6, medium 11, low 7, info 2.
 | R4-24 | info | `src/release/helia.js:61`, `:126` | The Helia rung is not wired (`pocagiReleaseHelia` is never set); peer re-broadcast (8.3) is never called. `blockstore.get` in the current interface yields an iterable, not a `Uint8Array`, so the adapter would reject every block. | code reading; not run against a real Helia | Wire and test against the real node, or drop the claim. |
 | R4-25 | info | `staging.js` `switchBuild` | `switch-build` needs no proof of user consent and applies to all tabs: any same-origin script can switch to a newer committed, signed build, and open old tabs then lazy-load new files. Never downgrades. | code reading | Accept, or notify other tabs to reload. |
 
+### Fix status, lane F3 (release build, publish, mirror)
+
+| id | status |
+|---|---|
+| R4-05 | fixed: `build.sh` pins `webllm_bridge.js` as well as `sw.js`; `hosting_settings.js` is imported by `src/webllm_bridge.js` since 1d3f27f. The consent panel still needs a browser check |
+| R4-06 | fixed: the hook publishes `web_demo/release/` and `deploy.sh` refuses a pinned build without it (`docs/release-publish.md`) |
+| R4-16 | fixed: verification is in memory, keys required, signature first, paths contained, symlinks refused; `sw.js`, announcement and sidecar compared |
+| R4-20 | fixed |
+| R4-21 | fixed: `sign --dir` |
+| R4-26 | fixed: `docs/mirror-dnslink.md` reworded |
+
 ## R0 threats
 
 | R0 threat | status | evidence |

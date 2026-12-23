@@ -14,9 +14,9 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "pocagi-relhook-"));
 
 function tree() {
   const dir = tmp();
-  fs.writeFileSync(path.join(dir, "index.html"), "<html></html>");
+  fs.writeFileSync(path.join(dir, "index.html"), `<script src="./pwa.js?v=${BUILD}"></script>`);
   fs.writeFileSync(path.join(dir, "pwa.js"), "1");
-  fs.writeFileSync(path.join(dir, "sw.js"), "sw");
+  fs.writeFileSync(path.join(dir, "sw.js"), `const BUILD = "${BUILD}";`);
   return dir;
 }
 function hook(dir, env) {
