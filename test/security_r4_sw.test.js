@@ -185,6 +185,27 @@ test("R4-04 replacing the rotation pin resets seq and the floor; adding a releas
   assert.deepEqual([S.maxRotSeq, S.added, S.installedBuild, X.activeBuild], [0, [], null, null]);
 });
 
+test("R4-03 trust-record accepts and persists signed records and refuses unsigned, forged and old ones", async () => {
+  const e = await env();
+  const send = (record) => e.send({ t: "trust-record", record });
+  const rot = await rec("keyrot", { schema: "pocagi.keyrot/v1", seq: 2, add: [pin(K.release_B)], retire: [] });
+  const rev = await revoke(3, [NEW1]);
+  const { sig: _s, ...unsigned } = rev;
+  assert.equal((await send(unsigned)).ok, false);
+  assert.equal((await send({ ...rev, builds: [NEW2] })).reason, "bad-sig");
+  const byRelease = await signRecord("revoke", { ...unsigned, keyId: K.release_A.keyId }, K.release_A.seed);
+  assert.equal((await send(byRelease)).reason, "unknown-key");
+  assert.equal((await send(rot)).ok, true);
+  assert.equal((await send(rev)).ok, true);
+  assert.equal((await send(rev)).reason, "replay");
+  assert.equal((await send(await revoke(1, [OWN]))).reason, "replay", "an older record");
+  // a restarted worker still has both
+  const again = createStaging({ caches: e.caches, store: e.store, trust: e.trust, pins: PINS, minBuild: MIN, ownBuild: OWN, scope: SCOPE, now: () => NOW, fetch: async () => new Response("", { status: 404 }) });
+  await again.init();
+  const { S } = again._state();
+  assert.deepEqual([S.maxRotSeq, S.added.map((k) => k.keyId), S.revoked.builds], [3, [K.release_B.keyId], [NEW1]]);
+});
+
 test("R4-12 a build whose key was retired outright is no longer served", TODO, async () => {
   const e = await env();
   const rel = await makeRelease(NEW1);
