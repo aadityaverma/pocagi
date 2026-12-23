@@ -1,0 +1,40 @@
+{
+  "_warning": "TEST ONLY fixture keys. Never use or pin in production.",
+  "keys": {
+    "release_A": {
+      "role": "release",
+      "label": "pocagi TEST ONLY fixture key: release A",
+      "seed": "db4ef3d05e59023dcdb211f2eec5a8909e5e8fcbcda3f9630537ef79e1fd93f3",
+      "pk": "7535cd056a53af8dbb6b5adbbb72145d9223cc7fd943778b86ee06458e82a45b",
+      "keyId": "0714aa379a5c8787"
+    },
+    "release_B": {
+      "role": "release",
+      "label": "pocagi TEST ONLY fixture key: release B",
+      "seed": "c7c6c1cd1406e6f6fa794da825a3b9a25d0e637b48222d85306a1cf00bf0d657",
+      "pk": "022f7dd835d1cc53ee8b555c2486db38c12352e3feda72a949d9dd60b74f4382",
+      "keyId": "b0a15b16f3702bf4"
+    },
+    "release_C": {
+      "role": "release",
+      "label": "pocagi TEST ONLY fixture key: release C",
+      "seed": "9b2bc1058e1da7bd582c939eddfa050bcb810c516331f0e91bd5e013a54e1e90",
+      "pk": "29a8940f273adc7c3bdb6dc60a58a6ae00ed3318e69361f23e1260ff15251bfe",
+      "keyId": "a0ebb88c8bbc9692"
+    },
+    "rotation_A": {
+      "role": "rotation",
+      "label": "pocagi TEST ONLY fixture key: rotation A",
+      "seed": "4105e06c3bce70a916bb691f581d8e3ca12d1eae987bd1b710f168cdde6da28d",
+      "pk": "1110e1cf5f4ea04b0f07402c6f4ccd6713e4c3f950d277ade6c4e8a8ce80d870",
+      "keyId": "40dcdb663ea2c6b2"
+    },
+    "share_author": {
+      "role": "share",
+      "label": "pocagi TEST ONLY fixture key: share author",
+      "seed": "0280a5ee78c4ba15f7b9ff9b1a197a92b9fa71485e7f67c6de7f4892749c1cf9",
+      "pk": "811e3d517531e338bb3a1597f423c7c128f8d64e8a05f75ba44ff1cf07495d7f",
+      "keyId": "f2c544285d2f710d"
+    }
+  }
+}
