@@ -9,6 +9,7 @@
 //   publish(json)    {target:"server"|"peer"} -> {ok, link, target, bytes, expiresAt?, deleteToken?}. Server: encrypt +
 //                    POST /api/share (key stays in the #fragment). Peer: encrypt + Helia add/provide, link `p1.<cid>.<key>`.
 //   exportHtml()     -> {ok, filename, bytes}; downloads a standalone pocagi-share-<date>.html.
+//   appSuggest(json) / appBuild(json)   sheet -> app (src/share/app_export.js): candidates, then the signed app that exportHtml()/publish() send.
 //   open(link)       link or "#share=..." -> {ok, state:"valid", peerId, envelope} | {ok:false, state, code, message, ...}.
 //                    Strips the fragment from the address bar first (the key must not stay in history).
 //   stopSharing()    stops the page's Helia node (a peer link then stops resolving from this tab).
@@ -87,6 +88,36 @@ export function createShareBridge(d = {}) {
       }
     },
 
+    /** Sheet -> app: what-if candidates of an open spreadsheet {file} -> {inputs, outputs}. */
+    async appSuggest(input) {
+      try {
+        return JSON.stringify({ ok: true, ...jsonOf(await docs().appSuggest(String(jsonOf(input).file ?? ""))) });
+      } catch (e) {
+        return JSON.stringify(fail(e));
+      }
+    },
+
+    /**
+     * Sheet -> app (lane A4). Input as docs worker `appBuild` ({file, inputs, outputs, mode, approved, axes, shareName,
+     * title, description, dryRun}). Answers with the preview always ({ok, errors, warnings, needsApproval, slice,
+     * estimate}); when the app is complete it is signed and remembered as "the share" (so exportHtml() / publish() send
+     * exactly it) and the reply adds {htmlBytes, jsonBytes, signer}. `returnEnvelope:true` adds the signed envelope.
+     */
+    async appBuild(input) {
+      try {
+        const req = jsonOf(input);
+        const r = jsonOf(await docs().appBuild({ ...req, app: { build, web: "pocagi" } }));
+        const { envelope, raw: _raw, ...rest } = r;
+        if (!r.ok || !envelope) return JSON.stringify({ ...rest, ok: false, errors: r.errors || [] });
+        const signed = await signShare(envelope, await seed());
+        last = { signed, token: null, committed: true, preview: { app: true } };
+        const html = await renderShareHtml(signed);
+        return JSON.stringify({ ...rest, ok: true, htmlBytes: new TextEncoder().encode(html).length, signer: { peerId: await peerId(signed.pk) }, ...(req.returnEnvelope ? { envelope: signed } : {}) });
+      } catch (e) {
+        return JSON.stringify({ ok: false, errors: [String(e?.message ?? e)] });
+      }
+    },
+
     async publish(input) {
       try {
         if (!last) return JSON.stringify(fail("Preview the share first."));
@@ -115,7 +146,7 @@ export function createShareBridge(d = {}) {
       try {
         if (!last) return JSON.stringify(fail("Preview the share first."));
         const html = await renderShareHtml(last.signed);
-        const filename = exportFileName(last.signed.createdAt);
+        const filename = last.signed.app_export ? exportFileName(last.signed.createdAt).replace("pocagi-share-", "pocagi-app-") : exportFileName(last.signed.createdAt);
         if (d.download) d.download(filename, html);
         else {
           const url = g.URL.createObjectURL(new g.Blob([html], { type: "text/html" }));
