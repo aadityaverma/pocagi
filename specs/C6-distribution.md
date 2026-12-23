@@ -1,6 +1,6 @@
 # C6: distribution of the pocagi companion (native agent, browser extension, mobile)
 
-Status: **draft spec, 2026-12-23.** Lane C6-dist-spec (Wave 2b). Built since (lane R5-sign, 2026-12-24): the artefact record of 2.1, its tooling and the download data. It rests on **D10, which is provisional until the owner confirms it**. Nothing else here is built.
+Status: **draft spec, 2026-12-23.** Lane C6-dist-spec (Wave 2b). Built since (lane R5-sign, 2026-12-24): the artefact record of 2.1, its tooling and the download data. It rests on **D10, confirmed by Aditya on 2026-12-24**. Nothing else here is built.
 Sources: `PLAN-companion-agent.md` (the agent, its safety rules, lanes S0–S11), `PLAN-p2p-hosting-2026-12-23.md` section 9.1 and "Wave 2b", and `specs/R0-release-v1.md` (the release key, manifest, rotation and revoke rules this spec reuses).
 
 ## 0. Contents
@@ -30,15 +30,15 @@ Status of the plan's decisions, copied as the plan marks them. This spec decides
 | # | Decision | Status in the plan | How this spec treats it |
 |---|---|---|---|
 | D7 | Companion starts now, in parallel with Wave 2 | **Decided 2026-12-23** | This lane exists because of it |
-| D8 | Native companion first, extension follows | **Proposed** (a recommendation; Aditya has not confirmed it) | Section 8 is written so the extension can follow; section 11 orders lanes native-first. If D8 flips, only the lane order changes |
-| D9 | Android: companion (seeding plus sandboxed shell). iOS: controller and approver only | **Proposed** | Section 9 follows it and gives the platform limits behind it. Android desktop-use (Accessibility Service) is **not** in D9 and is left open (13.12) |
-| D10 | One trust root: the release key signs companion and extension builds too, replacing the separate minisign key | **Proposed; provisional until the owner confirms** | Section 2 and the R5-sign tooling are written on D10. Section 2.6 says what changes if it is rejected |
+| D8 | Native companion first, extension follows | **Decided 2026-12-24** (Aditya: "confirm D8–D10 as recommended") | Section 8 is written so the extension can follow; section 11 orders lanes native-first. If D8 flips, only the lane order changes |
+| D9 | Android: companion (seeding plus sandboxed shell). iOS: controller and approver only | **Decided 2026-12-24** | Section 9 follows it and gives the platform limits behind it. Android desktop-use (Accessibility Service) is **not** in D9 and is left open (13.12) |
+| D10 | One trust root: the release key signs companion and extension builds too, replacing the separate minisign key | **Decided 2026-12-24** | Section 2 and the R5-sign tooling are written on D10. Section 2.6 says what changes if it is rejected |
 
 Also noted, not decided here: the plan's section 9.1 says S6, Wave 5 and Wave 6 "start only with Aditya's go". This spec can be reviewed now; building from it needs that go. The companion plan's last "Needs you" line (whether public visitors are offered the download at all, or only after sign-in) is still open (13.1) and changes section 5.
 
 ## 2. One trust root: how every artefact is signed
 
-**D10 is provisional: the owner has not confirmed it. Do not publish a signed artefact before that.** The release key of R0 (Ed25519, offline, Mac only: R0 D1 and 6.5) signs the artefacts. The rotation key signs rotation and revoke records, never artefacts. There is no second signing key (D10, proposed).
+**D10 is decided (2026-12-24).** The release key of R0 (Ed25519, offline, Mac only: R0 D1 and 6.5) signs the artefacts. The rotation key signs rotation and revoke records, never artefacts. There is no second signing key (D10).
 
 ### 2.1 The artefact manifest `pocagi.artifacts/v1`
 
@@ -103,7 +103,7 @@ The page reads `download/artifacts.json` (`{"schema":"pocagi.download/v1","manif
 
 **Not built yet:** no `.minisig` or `SHA256SUMS.minisig` is written; `SHA256SUMS` is unsigned. The one-liners of section 6 depend on this.
 
-Companion plan rule 7 asks for minisign signatures and published checksums. Under D10 (proposed) there is no separate minisign key: the **release key is the minisign key**.
+Companion plan rule 7 asks for minisign signatures and published checksums. Under D10 there is no separate minisign key: the **release key is the minisign key**.
 
 - A minisign key is an Ed25519 key. The release tooling writes a standard minisign public-key file for the release public key and a standard `.minisig` for every artefact, with the 8-byte minisign key id set to the first 8 bytes of `sha256(pk)` (our `keyId`), so the two can be matched by eye. The `.minisig` uses minisign's prehashed mode (BLAKE2b-512 over the file) and a trusted comment of `pocagi <product> <version> build <build>`.
 - Purpose: anyone can check a download with the stock `minisign -Vm <file> -P <public key>` and no pocagi software. This is how the one-liners (section 6) verify.
@@ -407,7 +407,7 @@ One source tree, one build per browser; a small per-browser overlay for manifest
 
 ## 9. Mobile
 
-D9 (proposed): Android gets a companion app (seeding plus sandboxed shell). iOS is controller and approver only. The limits behind that:
+D9 (decided 2026-12-24): Android gets a companion app (seeding plus sandboxed shell). iOS is controller and approver only. The limits behind that:
 
 ### 9.1 What each OS allows
 
