@@ -369,6 +369,11 @@ fn only_two_builds_are_kept_and_old_ones_are_not_refetched() {
     assert_eq!(std::fs::read_dir(rig.store().dir().join("manifests")).unwrap().count(), 2);
     assert_eq!(s.sync(&FakeOrigin::publish(&builds[0])), Err(FetchError::Refused("rollback")));
 
+    let mut cfg = rig.config();
+    cfg.min_build = Some("20261222000000".into());
+    let mut raised = rig.seeder(cfg);
+    assert_eq!(connect(&mut raised, "p").texts()[0]["builds"].as_array().unwrap().len(), 1, "below the floor");
+
     let ch = connect(&mut s, "p");
     let msgs = ch.texts();
     assert_eq!(msgs[0]["builds"].as_array().unwrap().len(), 2);

@@ -232,6 +232,9 @@ impl Seeder {
     pub fn reload(&mut self) {
         let now = self.now();
         self.builds = self.store.builds(&self.cfg.keys, now);
+        // A raised floor also stops serving what is already held.
+        let floor = self.cfg.min_build.as_deref().unwrap_or("");
+        self.builds.retain(|b| b.manifest.build.as_str() >= floor);
         self.chunks = self.builds.iter().flat_map(|b| &b.manifest.files).flat_map(|f| f.chunks.clone()).collect();
         let newest = self.builds.first();
         self.announcement = read_capped(&self.store.dir().join("latest.json"), 1024).ok().and_then(|bytes| {
