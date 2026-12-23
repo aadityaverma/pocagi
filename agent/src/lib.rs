@@ -10,13 +10,19 @@
 //! folder jail ([`jail`]) guards against *mistakes* by structured tools and
 //! sets the starting directory of shells; it is **not a security boundary**
 //! for a full shell. There is no autostart and no install step.
+//!
+//! The `desktop` feature (default) holds the PTY shells, the MCP server and the
+//! transports. Without it the crate is the library the Android app builds on.
 
+#[cfg(feature = "desktop")]
 pub mod agent;
 pub mod audit;
 pub mod authorizer;
 pub mod exec;
 pub mod jail;
+#[cfg(feature = "desktop")]
 pub mod mcp;
+#[cfg(feature = "desktop")]
 pub mod net;
 pub mod pairing;
 pub mod policy;
@@ -24,10 +30,14 @@ pub mod policy_authorizer;
 pub mod proto;
 pub mod registry;
 pub mod seed;
+#[cfg(feature = "desktop")]
 pub mod shell;
+#[cfg(feature = "desktop")]
 pub mod stdio;
+#[cfg(feature = "desktop")]
 pub mod ws;
 
+#[cfg(feature = "desktop")]
 pub use agent::{Agent, Config};
 pub use authorizer::{Authorizer, DenyAll};
 pub use policy_authorizer::PolicyAuthorizer;
@@ -35,5 +45,5 @@ pub use policy_authorizer::PolicyAuthorizer;
 pub use authorizer::AllowAll;
 pub use proto::{Decision, Peer};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "desktop"))]
 mod tests;

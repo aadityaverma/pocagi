@@ -7,7 +7,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[cfg(feature = "desktop")]
 pub use pocagi_swarm_core::identity::Identity;
+#[cfg(feature = "desktop")]
 pub use pocagi_swarm_core::proto::{Cap, Envelope, Kind, Lane, Payload, PeerId, RoomCaps, SealedKey};
 
 /// Who is asking. For stdio this is the local process; for a WebSocket it is

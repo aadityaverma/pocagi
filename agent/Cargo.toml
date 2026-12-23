@@ -13,21 +13,30 @@ path = "src/lib.rs"
 [[bin]]
 name = "pocagi-agent"
 path = "src/main.rs"
+required-features = ["desktop"]
+
+[[test]]
+name = "transport"
+required-features = ["desktop"]
 
 [features]
+default = ["desktop"]
+# PTY shells, the MCP server, the WebSocket and swarm transports. Off for the
+# Android library (seeding, jail, policy, pairing, audit, one-shot commands).
+desktop = ["dep:portable-pty", "dep:sysinfo", "dep:tungstenite", "dep:pocagi-swarm-core"]
 # Exposes the allow-all Authorizer. Never enable in a release build.
 test-util = []
 
 [dependencies]
-portable-pty = "0.9"
+portable-pty = { version = "0.9", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"], optional = true }
 # TLS provider for wss:// hubs (tungstenite enables rustls without one).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Shared swarm protocol, identity and sealing. The egui repo sits next to this one.
-pocagi-swarm-core = { path = "../../egui/crates/pocagi-swarm-core", features = ["swarm-signed", "swarm-sealed"] }
-sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+pocagi-swarm-core = { path = "../../egui/crates/pocagi-swarm-core", features = ["swarm-signed", "swarm-sealed"], optional = true }
+sysinfo = { version = "0.37", default-features = false, features = ["system"], optional = true }
 # Policy and pairing (lane C2).
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 rand = "0.8"
