@@ -19,7 +19,7 @@ const { keysJson } = await import(path.join(repo, "test/fixtures/release_build/k
 const T = process.env.T, keys = await fresh();
 fs.writeFileSync(`${T}/keys.json`, keysJson(keys.release, keys.rotation));
 const rel = await release(keys, { ts: Date.now() / 1000, files: {
-  "app.js": "document.body.append('booted, isolated=' + crossOriginIsolated)",
+  "app.js": "addEventListener('DOMContentLoaded', () => document.body.append('booted, isolated=' + crossOriginIsolated))",
 } });
 for (const [p, b] of rel.served) {
   fs.mkdirSync(path.dirname(`${T}/site/${p}`), { recursive: true });
@@ -61,6 +61,20 @@ unpacked" `$T/dist/chrome` (Edge: `edge://extensions`, `$T/dist/edge`; recent br
    not pass extension page requests to the worker, and the offline boot design does not work there.
 5. Stop the worker on `chrome://serviceworker-internals`, reload the app page: it still loads.
 6. DevTools console: no CSP errors.
+
+## Scripted, branded Chrome (Mac, 2026-12-24)
+
+`extension/test-chrome-cdp.cjs` runs steps 1-6 above in an installed Chrome without Playwright's bundled browser:
+it starts Chrome with `--remote-debugging-port` and `--enable-unsafe-extension-debugging`, loads `$T/dist/chrome` with
+CDP `Extensions.loadUnpacked`, serves `$T/site` itself (so step 4 can stop it), and writes `$T/result-<TAG>.json`.
+
+```bash
+T=$T TAG=chrome DIST=chrome BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  NODE_PATH=$HOME/pocagi-wt/.pw/node_modules node extension/test-chrome-cdp.cjs
+```
+
+Result on Chrome 159 stable and Canary: all six pass (offline boot from the extension worker with the server down,
+`isolated=true`, survives a stopped worker, no CSP errors). Edge Dev has no `Extensions.loadUnpacked`; load it by hand.
 
 ## Manual, Firefox
 
