@@ -285,6 +285,10 @@ function onWorkerMessage(event) {
         }
         break;
       }
+      case "meter":
+        // Bring-your-own-server traffic made inside the worker (bytes only).
+        try { globalThis.pocagiMeter?.record?.("other", data); } catch (_) { /* never break chat */ }
+        break;
       case "unloaded":
         break;
     }
@@ -424,7 +428,9 @@ export async function switchModel(configJson, onProgress, hintsJson) {
     staging.onmessageerror = () => fail("Worker message could not be deserialized");
     staging.onmessage = async (event) => {
       const { type, data } = event.data;
-      if (type === "progress") {
+      if (type === "meter") {
+        try { globalThis.pocagiMeter?.record?.("other", data); } catch (_) { /* ignore */ }
+      } else if (type === "progress") {
         const st = stageProgress(data, { mode, oldReleased: released });
         if (st.phase !== "download") releaseOld();
         safeCall(onProgress, st.text, st.fraction);
