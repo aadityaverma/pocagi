@@ -120,7 +120,10 @@ test("cancel mid-run aborts promptly and leaves no worker running", { skip }, as
 test("aborted before start rejects without creating a worker", async () => {
   const ac = new AbortController();
   ac.abort();
-  await assert.rejects(ocrImage(await textPng(["x"]).catch(() => new Uint8Array([0x89, 0x50, 0x4e, 0x47])), "a.png", { signal: ac.signal }), (e) => e.name === "AbortError" || /PNG/.test(e.message));
+  // Without sips (Linux) textPng fails; fall back to a bare 1 x 1 PNG header (signature + IHDR),
+  // which passes the sniff and size checks, so the abort is what must stop it.
+  const header = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+  await assert.rejects(ocrImage(await textPng(["x"]).catch(() => header), "a.png", { signal: ac.signal }), (e) => e.name === "AbortError");
 });
 
 test("worker message protocol: progress, result, cancel", { skip }, async () => {
