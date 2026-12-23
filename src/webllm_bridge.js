@@ -3,6 +3,7 @@ import { buildSystemPrompt } from "./ui/prompt.js";
 import { installModelShare, SHARD_RE } from "./model_share.js";
 import { ShardSource } from "./model_source.js";
 import { bootRelease } from "./release/update.js"; // p2p release updates: inert unless the bundle carries release pins
+import "./release/hosting_settings.js"; // publishes globalThis.pocagiHosting for the egui "Help host pocagi" menu (browser only)
 import "./docs/client.js"; // defines globalThis.pocagiDocs (thin loader; the docs worker is a separate bundle)
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
