@@ -6,6 +6,7 @@
 // A real server is a measurement, not a unit test: nothing here runs under `npm test` except with fakes.
 
 import { writeFile } from "node:fs/promises";
+import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { createOpenAICompatEngine } from "../engines/openai_compat.js";
 import { runEval } from "./run.js";
@@ -83,7 +84,7 @@ export function armStats(records) {
   };
 }
 
-export async function runNode(opts, { fetchImpl, log = () => {}, engine } = {}) {
+export async function runNode(opts, { fetchImpl, log = () => {}, engine, onRecord } = {}) {
   const eng = engine ?? createOpenAICompatEngine({ fetchImpl });
   const cfg = { baseUrl: opts.baseUrl, modelId: opts.model ?? "", autoModel: !opts.model, provider: opts.provider, apiKey: opts.apiKey, contextWindow: opts.ctx };
   const label = await eng.load(cfg, () => {});
@@ -91,7 +92,7 @@ export async function runNode(opts, { fetchImpl, log = () => {}, engine } = {}) 
   log(`engine ${label}; constrained=${eng.capabilities.constrained}; ${prompts.length} prompts x ${opts.arms.length} arms`);
   const res = await runEval(eng, prompts, opts.arms, {
     temperature: opts.temperature, maxTokens: opts.maxTokens, seed: opts.seed,
-    onRecord: (r, i) => log(`${i}/${prompts.length * opts.arms.length} ${r.arm}/${r.promptId} ${Math.round(r.stats?.elapsedMs ?? 0)}ms ${r.error ?? ""}`),
+    onRecord: (r, i) => { onRecord?.(r, i); log(`${i}/${prompts.length * opts.arms.length} ${r.arm}/${r.promptId} ${Math.round(r.stats?.elapsedMs ?? 0)}ms ${r.error ?? ""}`); },
   });
   const stats = {};
   for (const a of opts.arms) stats[a.name] = armStats(res.records.filter((r) => r.arm === a.name));
@@ -102,13 +103,15 @@ export async function runNode(opts, { fetchImpl, log = () => {}, engine } = {}) 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
     const opts = parseArgs(process.argv.slice(2), process.env);
-    const r = await runNode(opts, { log: (s) => console.error(s) });
+    // Every finished reply is appended at once, so a killed run keeps what it measured.
+    const live = opts.out ? opts.out.replace(/\.json$/, "") + "-records.jsonl" : null;
+    if (live) await writeFile(live, "");
+    const r = await runNode(opts, { log: (s) => console.error(s), onRecord: (rec) => live && appendFileSync(live, JSON.stringify(rec) + "\n") });
     console.log(r.table);
     console.log(JSON.stringify(r.stats, null, 2));
     if (opts.out) {
-      const { records, ...small } = r; // records are large; write them next to the summary on request
+      const { records: _r, ...small } = r; // the records are in the .jsonl next to it
       await writeFile(opts.out, JSON.stringify({ ...small, at: new Date().toISOString() }, null, 2));
-      await writeFile(opts.out.replace(/\.json$/, "") + "-records.json", JSON.stringify(records));
     }
   } catch (e) {
     console.error(String(e?.message ?? e));

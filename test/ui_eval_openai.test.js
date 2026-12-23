@@ -104,3 +104,9 @@ test("preset with a differently named server model falls back to the first liste
   const e3 = createOpenAICompatEngine({ fetchImpl });
   await assert.rejects(e3.load({ baseUrl: "http://127.0.0.1:8091" }), /Enter the model name/);
 });
+
+test("toGbnf renames underscored rules but not literals or classes", async () => {
+  const { toGbnf } = await import("../src/ui/engines/openai_compat.js");
+  const g = 'root ::= text_node "a_b\\"_c" [^"\\\\_x]\ntext_node ::= "{" s_md\n';
+  assert.equal(toGbnf(g), 'root ::= text-node "a_b\\"_c" [^"\\\\_x]\ntext-node ::= "{" s-md\n');
+});

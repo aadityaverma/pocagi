@@ -324,7 +324,7 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
     const rf = req.responseFormat;
     if (rf) {
       if (rf.type === "grammar") {
-        if (provider === "llamacpp") body.grammar = rf.grammar;
+        if (provider === "llamacpp") body.grammar = toGbnf(rf.grammar);
         // Other providers cannot take a grammar; the prompt carries it.
       } else if (rf.type === "json_object") {
         const schema = typeof rf.schema === "string" ? safeParse(rf.schema) : rf.schema;
@@ -348,6 +348,17 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
   }
 
   return eng;
+}
+
+/**
+ * pocagi's grammar names rules like `text_node`; llama.cpp's GBNF allows only letters, digits and
+ * dashes in a name and rejects the whole grammar otherwise (HTTP 400 "failed to parse grammar").
+ * Rewrite names, leaving string literals and [character classes] alone.
+ */
+export function toGbnf(grammar) {
+  return String(grammar).replace(/"(?:\\.|[^"\\])*"|\[(?:\\.|[^\]\\])*\]|[A-Za-z_][A-Za-z0-9_-]*/g, (m) =>
+    m[0] === '"' || m[0] === "[" ? m : m.replace(/_/g, "-"),
+  );
 }
 
 function safeParse(s) {
