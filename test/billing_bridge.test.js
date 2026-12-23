@@ -105,3 +105,54 @@ test("install is idempotent and works without localStorage", () => {
   const withStore = { localStorage: memStore() };
   assert.equal(install(withStore).balance(), 1_000_000);
 });
+
+test("earn is idempotent per (channel, seq), credits only the increase and honours the cap", () => {
+  const w = createWallet(memStore());
+  w.reset();
+  assert.equal(w.earn("c", 10, 2, 100).creditedMc, 10);
+  assert.equal(w.earn("c", 10, 2, 100).creditedMc, 0, "replayed seq");
+  assert.equal(w.earn("c", 50, 1, 100).creditedMc, 0, "older seq");
+  assert.equal(w.earn("c", 30, 3, 100).creditedMc, 20, "newer seq pays the difference");
+  assert.equal(w.earn("c", 500, 4, 100).creditedMc, 70, "capped at the voucher terms");
+  assert.equal(w.state().earned_mc, 100);
+});
+
+test("randomized sessions: provider credits never exceed buyer debits, holds are released", () => {
+  let seed = 12345;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  const buyer = createWallet(memStore());
+  const prov = createWallet(memStore());
+  buyer.reset(); prov.reset();
+  let debits = 0, credits = 0;
+  for (let i = 0; i < 200; i++) {
+    const ch = `ch${i}`;
+    const hold = 1 + rnd(2000);
+    const r = buyer.reserve(ch, hold);
+    if (!r.holdId) continue;
+    let seq = 0, cum = 0, delivered = 0, deliveredSeq = 0;
+    const receipts = rnd(6);
+    for (let k = 0; k < receipts; k++) {
+      seq += 1 + rnd(2); // skipped seqs are fine
+      cum = Math.min(hold + rnd(500), cum + rnd(600)); // a buggy signer may even exceed the hold
+      if (rnd(4) !== 0) { delivered = cum; deliveredSeq = seq; } // else the receipt was dropped
+      if (rnd(5) === 0 && deliveredSeq) credits += prov.earn(ch, delivered, deliveredSeq, hold).creditedMc; // replay-ish early earn
+    }
+    debits += buyer.settle(ch, JSON.stringify({ cumulative_amount: cum })).debitedMc;
+    if (deliveredSeq) credits += prov.earn(ch, delivered, deliveredSeq, hold).creditedMc;
+    assert.equal(buyer.state().held_mc, 0, "no hold left behind");
+  }
+  assert.ok(credits <= debits, `provider credited ${credits} > buyer debited ${debits}`);
+  assert.equal(buyer.state().spent_mc, debits);
+  assert.equal(prov.state().earned_mc, credits);
+});
+
+test("meter_files marks the privacy meter", () => {
+  const marks = [];
+  globalThis.pocagiMeter = { mark: (k, n) => marks.push([k, n]) };
+  try {
+    const w = createWallet(memStore());
+    const j = (o) => JSON.parse(w.call(JSON.stringify(o)));
+    assert.equal(j({ op: "meter_files", bytes: 321 }).ok, true);
+    assert.deepEqual(marks, [["files", 321]]);
+  } finally { delete globalThis.pocagiMeter; }
+});

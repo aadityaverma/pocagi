@@ -72,7 +72,11 @@ pushd "$EGUI_DIR" > /dev/null
 # stale wasm to the VPS on 2026-12-18, so resolve it and check freshness below.
 TARGET_DIR="${CARGO_TARGET_DIR:-$EGUI_DIR/target}"
 WASM_IN="$TARGET_DIR/wasm32-unknown-unknown/release/egui_demo_app.wasm"
-cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features glow,persistence,swarm-leases,swarm-signed,swarm-sealed,swarm-paid
+# URL test hooks (garbage=1, tok_per_s=...) are compiled in only for the browser suites:
+# POCAGI_TEST_HOOKS=1 bash build.sh. A deploy build leaves them out.
+FEATURES="glow,persistence,swarm-leases,swarm-signed,swarm-sealed,swarm-paid"
+[ "${POCAGI_TEST_HOOKS:-0}" = "1" ] && FEATURES="$FEATURES,test-hooks"
+cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features "$FEATURES"
 # cargo leaves an up-to-date file untouched, so "older than this build" is
 # fine; a file missing, or left over from another checkout, is not.
 [ -f "$WASM_IN" ] || { echo "ERROR: cargo produced no $WASM_IN" >&2; exit 1; }
