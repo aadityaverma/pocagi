@@ -16,6 +16,31 @@ export const CPU_MODELS = [
   { id: "onnx-community/Qwen2.5-1.5B-Instruct", family: "Qwen", params: "1.5B", sizeMB: 1221, ctx: 32768, slow: true },
 ];
 
+/**
+ * The bring-your-own-server entry. Not a download: the user supplies a base URL,
+ * model id and (optionally) an API key (see engines/openai_compat.js). Chats leave
+ * the browser, so it is always flagged `offDevice` and the UI must label it and
+ * keep it opt-in (never recommended, never in a tier).
+ */
+export const BYO_ENTRY = {
+  id: "openai-compat",
+  engine: "openai",
+  family: "Your server",
+  label: "Your own server (OpenAI-compatible)",
+  params: "",
+  quant: "",
+  sizeMB: 0,
+  lowResource: true,
+  ctx: 8192,
+  slow: false,
+  compatible: true,
+  why: "",
+  uiCapable: true,
+  offDevice: true,
+  byo: true,
+  settings: ["baseUrl", "modelId", "apiKey", "provider", "contextWindow", "allowCloud"],
+};
+
 export const DEFAULT_WEBLLM_MODEL = "SmolLM2-360M-Instruct-q4f16_1-MLC";
 export const DEFAULT_CPU_MODEL = "HuggingFaceTB/SmolLM2-360M-Instruct";
 
@@ -86,7 +111,7 @@ export function buildCatalog(modelList, device) {
   const gpuOk = models.some((m) => m.engine === "webllm" && m.compatible);
   const catalog = {
     device: { ...device, recommendedEngine: gpuOk ? "webllm" : "transformers", recommendedModel: gpuOk ? DEFAULT_WEBLLM_MODEL : DEFAULT_CPU_MODEL },
-    models,
+    models: [...models, { ...BYO_ENTRY }],
   };
   return { ...catalog, tiers: tiers(catalog, device) };
 }
