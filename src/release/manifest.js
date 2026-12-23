@@ -125,6 +125,9 @@ function checkShape(m, requireSig) {
   if (typeof m.createdAt !== "string" || !RFC3339.test(m.createdAt) || Number.isNaN(Date.parse(m.createdAt))) return bad("createdAt");
   if (m.chunkSize !== LIMITS.chunkSize) return bad("chunkSize");
   if (typeof m.keyId !== "string" || !KEYID.test(m.keyId)) return bad("keyId");
+  // Optional (older manifests lack it): the hash of the final, pinned root sw.js (spec 4.3). The worker itself never
+  // reads it; the extension does.
+  if (m.sw !== undefined && !(isObj(m.sw) && typeof m.sw.sha256 === "string" && HEX64.test(m.sw.sha256))) return bad("sw.sha256");
   if (!Array.isArray(m.files)) return bad("files");
   if (m.files.length > LIMITS.files) return bad("too many files");
   let total = 0, last = null;
