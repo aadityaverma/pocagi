@@ -169,7 +169,7 @@ test("Snapshot: the size is shown before building, the file is tiny, and values 
   // an oversize grid is refused with the reason, before anything is built
   await cmd(d.page, "input:Inputs!B2|Interest rate|0.0001|0.5|0.00001");
   const over = await until(d.page, (x) => settled(x) && !x.canBuild, "the oversize grid was not blocked");
-  expect(over.snapshot, "the dialog still shows the grid size it refused").toBeGreaterThan(512 * 1024);
+  expect(over.snapshot, "49,991 combinations, over the 20,000 limit, still shown").toBe(49_991 * 8);
   await cmd(d.page, "input:Inputs!B2|Interest rate|0.06|0.12|0.005");
   await until(d.page, (x) => settled(x) && x.canBuild, "the grid did not recover");
   await cmd(d.page, "build");
