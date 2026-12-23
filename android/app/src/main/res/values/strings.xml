@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">pocagi companion</string>
     <string name="approvals">Pairing and approvals</string>
-    <string name="shell">Sandbox shell</string>
+    <string name="shell">Sandbox files</string>
 </resources>

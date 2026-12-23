@@ -1,12 +1,53 @@
 //! JNI for `com.pocagi.companion.NativeBridge`. All logic is in
-//! [`pocagi_agent::mobile`]; this only converts strings.
+//! [`pocagi_agent::mobile`]; this converts strings and calls the Kotlin
+//! `KeyGuard`, which holds the Android Keystore keys.
 
-use jni::objects::{JObject, JString};
+use jni::objects::{GlobalRef, JByteArray, JObject, JString, JValue};
 use jni::sys::jstring;
-use jni::JNIEnv;
+use jni::{JNIEnv, JavaVM};
+use pocagi_agent::keyguard::KeyGuard;
 use pocagi_agent::mobile::Mobile;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
+
+struct JavaGuard {
+    vm: JavaVM,
+    guard: GlobalRef,
+}
+
+impl JavaGuard {
+    /// `guard.name(input)`, a `ByteArray` to a `ByteArray`.
+    fn call(&self, name: &str, input: &[u8]) -> Result<Vec<u8>, String> {
+        let mut env = self.vm.attach_current_thread().map_err(|e| e.to_string())?;
+        // Freed per call: checking the audit chain makes one per line.
+        let result = env.with_local_frame(8, |env| -> Result<Vec<u8>, jni::errors::Error> {
+            let input = env.byte_array_from_slice(input)?;
+            let out = env.call_method(&self.guard, name, "([B)[B", &[JValue::Object(&input)])?.l()?;
+            env.convert_byte_array(JByteArray::from(out))
+        });
+        result.map_err(|e| {
+            // A pending exception would surface in the caller's Java code.
+            let _ = env.exception_clear();
+            format!("keystore {name}: {e}")
+        })
+    }
+}
+
+impl KeyGuard for JavaGuard {
+    fn mac(&self, data: &[u8]) -> Result<Vec<u8>, String> {
+        self.call("mac", data)
+    }
+    fn seal(&self, plain: &[u8]) -> Result<Vec<u8>, String> {
+        self.call("seal", plain)
+    }
+    fn unseal(&self, blob: &[u8]) -> Result<Vec<u8>, String> {
+        self.call("unseal", blob)
+    }
+}
+
+fn java_guard(env: &mut JNIEnv, guard: &JObject) -> Result<Arc<dyn KeyGuard>, jni::errors::Error> {
+    Ok(Arc::new(JavaGuard { vm: env.get_java_vm()?, guard: env.new_global_ref(guard)? }))
+}
 
 static APP: OnceLock<Mobile> = OnceLock::new();
 
@@ -26,12 +67,17 @@ pub extern "system" fn Java_com_pocagi_companion_NativeBridge_nativeOpen<'l>(
     _this: JObject<'l>,
     files_dir: JString<'l>,
     release_key: JString<'l>,
+    guard: JObject<'l>,
 ) -> jstring {
     let (Some(dir), Some(key)) = (string(&mut env, &files_dir), string(&mut env, &release_key)) else {
         return reply(&mut env, "bad arguments");
     };
     if APP.get().is_none() {
-        match Mobile::open(Path::new(&dir), &key) {
+        let guard = match java_guard(&mut env, &guard) {
+            Ok(g) => g,
+            Err(e) => return reply(&mut env, &e.to_string()),
+        };
+        match Mobile::open(Path::new(&dir), &key, guard) {
             Ok(m) => {
                 let _ = APP.set(m);
             }

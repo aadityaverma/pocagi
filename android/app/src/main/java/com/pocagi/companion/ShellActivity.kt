@@ -12,8 +12,8 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /**
- * One command at a time, as this app's own Android user (no root), starting in
- * the app's sandbox folder. Each command is shown and approved before it runs.
+ * One file command at a time on the app's sandbox folder. There is no shell and
+ * no program is run. Each command is shown and approved before it runs.
  */
 class ShellActivity : Activity() {
     private lateinit var output: TextView
@@ -22,7 +22,7 @@ class ShellActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val column = column()
-        column.label("Runs as this app only, starting in its sandbox folder. 30 s limit.")
+        column.label("File commands on the sandbox folder. Not a shell. Type help for the list.")
         val input = EditText(this).apply {
             hint = "command"
             typeface = Typeface.MONOSPACE

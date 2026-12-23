@@ -3,22 +3,16 @@ package com.pocagi.companion
 import android.content.Context
 import org.json.JSONObject
 
-/** The Rust library (android/rust). Only this app's own screens may call it. */
-object NativeBridge {
-    init {
-        System.loadLibrary("pocagi_android")
-    }
-
-    external fun nativeOpen(filesDir: String, releaseKey: String): String
-    external fun nativeCall(request: String): String
-}
-
 class AgentException(message: String) : Exception(message)
 
 /** `pocagi_agent::mobile` as Kotlin calls. */
 object Agent {
     fun open(context: Context) {
-        val error = NativeBridge.nativeOpen(context.filesDir.absolutePath, BuildConfig.RELEASE_KEY)
+        val error = NativeBridge.nativeOpen(
+            context.filesDir.absolutePath,
+            BuildConfig.RELEASE_KEY,
+            KeyGuard.androidKeystore(),
+        )
         if (error.isNotEmpty()) throw AgentException(error)
     }
 

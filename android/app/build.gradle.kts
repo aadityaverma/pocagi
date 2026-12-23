@@ -44,6 +44,20 @@ if (!project.hasProperty("skipNative")) {
     tasks.named("preBuild") { dependsOn(buildNative) }
 }
 
+// The same library for this machine, so JVM tests cross the real JNI boundary.
+val hostLibDir = layout.buildDirectory.dir("hostLib")
+val buildHostNative by tasks.registering(Exec::class) {
+    workingDir = rootProject.file("rust") // for the repo's pinned toolchain
+    commandLine("cargo", "build", "--locked", "--lib", "--target-dir", hostLibDir.get().asFile.absolutePath)
+}
+tasks.withType<Test>().configureEach {
+    if (!project.hasProperty("skipNative")) {
+        dependsOn(buildHostNative)
+        systemProperty("java.library.path", hostLibDir.get().dir("debug").asFile.absolutePath)
+        systemProperty("pocagi.hostLib", "true")
+    }
+}
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
 }

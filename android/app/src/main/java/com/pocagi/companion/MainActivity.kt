@@ -84,7 +84,12 @@ class MainActivity : Activity() {
         optIn.isChecked = s.getBoolean("opted_in")
         val builds = s.getJSONArray("builds")
         status.text = buildString {
-            appendLine(if (s.getBoolean("stopped")) "STOPPED. Nothing runs until you press Resume." else "Ready.")
+            if (s.isNull("tampered")) {
+                appendLine(if (s.getBoolean("stopped")) "STOPPED. Nothing runs until you press Resume." else "Ready.")
+            } else {
+                appendLine("REFUSING EVERYTHING: ${s.getString("tampered")}.")
+                appendLine("The app's files changed outside the app. Clearing its storage starts over.")
+            }
             if (!s.getBoolean("has_release_key")) appendLine("This build has no release key: it cannot fetch releases.")
             appendLine("Releases held: " + if (builds.length() == 0) "none" else builds.join(", "))
             append("Device key: " + s.getString("device"))
