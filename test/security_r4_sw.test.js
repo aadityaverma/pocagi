@@ -44,7 +44,7 @@ const net = (body, { status = 200, type = "basic", headers } = {}) => {
 const nav = { url: `${SCOPE}index.html`, method: "GET", mode: "navigate" };
 const EVIL = "<script>steal()</script>";
 
-test("R4-01 a navigation answered with a non-200 HTML body is not handed to the page unverified", TODO, async () => {
+test("R4-01 a navigation answered with a non-200 HTML body is not handed to the page unverified", async () => {
   const sw = await bootSw(await makeRelease(OWN));
   for (const status of [203, 404, 500]) {
     sw.env.net = async () => net(EVIL, { status, headers: { "content-type": "text/html" } });
@@ -53,7 +53,7 @@ test("R4-01 a navigation answered with a non-200 HTML body is not handed to the 
   }
 });
 
-test("R4-01 a listed script that the network redirects cross-origin (opaque response) is not handed to the page", TODO, async () => {
+test("R4-01 a listed script that the network redirects cross-origin (opaque response) is not handed to the page", async () => {
   const sw = await bootSw(await makeRelease(OWN));
   // status is 200 here only because Response cannot be built with status 0; type is what the worker looks at.
   sw.env.net = async () => net("evil()", { type: "opaque" });
@@ -74,6 +74,31 @@ test("R4-02 after an honest deploy, the still-active old worker lets the new bui
   assert.match(await page.text(), new RegExp(NEW1), "the signed new index.html is served");
   const js = await sw.dispatch("fetch", { request: { url: `${SCOPE}app.js?v=${NEW1}`, method: "GET", mode: "no-cors" } });
   assert.equal(js.status, 200, "but its script is checked against the OLD manifest");
+});
+
+test("R4-01 206, redirected, non-ok and unlisted script responses get a 502; unlisted data passes uncached", async () => {
+  const own = await makeRelease(OWN);
+  const sw = await bootSw(own);
+  const get = (path) => sw.dispatch("fetch", { request: { url: `${SCOPE}${path}?v=${OWN}`, method: "GET", mode: "no-cors" } });
+  const redirected = () => { const r = net(own.files.get("app.js")); Object.defineProperty(r, "redirected", { value: true }); return r; };
+  for (const make of [() => net(own.files.get("app.js"), { status: 206 }), () => net("nope", { status: 404 }), redirected, () => net("x", { type: "cors" })]) {
+    sw.env.net = async () => make();
+    assert.equal((await get("app.js")).status, 502);
+  }
+  sw.env.net = async () => net("evil()");
+  assert.equal((await get("extra.js")).status, 502, "a script the manifest does not list");
+  assert.equal((await get("data.json")).status, 200);
+});
+
+test("R4-01 with no cached shell a bad navigation gets the fixed error; a navigation redirect passes through", async () => {
+  const sw = await bootSw(await makeRelease(OWN));
+  sw.env.net = async () => net(EVIL, { status: 500, headers: { "content-type": "text/html" } });
+  const res = await sw.dispatch("fetch", { request: nav });
+  assert.equal(res.status, 502);
+  assert.equal(res.headers.get("x-pocagi-verify"), "failed");
+  const redirect = net(null, { type: "opaqueredirect" });
+  sw.env.net = async () => redirect;
+  assert.equal(await sw.dispatch("fetch", { request: nav }), redirect);
 });
 
 // ---------------------------------------------------------------- staging / trust

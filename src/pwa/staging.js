@@ -518,7 +518,7 @@ export function createStaging(deps) {
     return ok({ stamp });
   }
 
-  /** Is `bytes` the body the worker's own manifest lists for `rel`? Unlisted paths are `listed:false`. */
+  /** Is `bytes` the body the worker's own manifest lists for `rel`? Unlisted paths are `listed:false`; `bytes` null = uncheckable response. */
   async function verifyAsset(rel, bytes) {
     await init();
     if (!enabled) return ok({ skipped: true });
@@ -526,6 +526,7 @@ export function createStaging(deps) {
     if (!m) return no("no-manifest");
     const f = m.files.find((x) => x.path === rel);
     if (!f) return ok({ listed: false });
+    if (!bytes) return no("bad-response"); // listed, but not a response that can be checked
     if (f.size !== bytes.length || (await sha256Hex(bytes)) !== f.sha256) return no("hash-mismatch");
     return ok({ listed: true });
   }

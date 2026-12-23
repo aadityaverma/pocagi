@@ -107,22 +107,36 @@ self.addEventListener("fetch", (event) => {
 });
 
 function respond(kind, req) {
-  if (kind === "staged") return staging.serve(req).then((r) => r || fetch(req));
+  // A staged request the store cannot answer (damaged or refused build) goes to the origin through the D5 check,
+  // never as a bare fetch. HEAD has no body to check.
+  if (kind === "staged") return staging.serve(req).then((r) => r || ((req.method || "GET").toUpperCase() === "HEAD" ? fetch(req) : networkFirst(req)));
   return kind === "cache-first" ? cacheFirst(req) : networkFirst(req);
 }
 
+// Is D5 on? Stamped, pinned and the pins consistent. Off (dev builds, broken pins): the worker behaves as before.
+async function verifying() {
+  if (!STAGING_POSSIBLE) return false;
+  await staging.init();
+  return staging.isEnabled();
+}
+
+// Unlisted files of these kinds are never handed to a page by a verifying worker: they would run unchecked.
+const CODE_RE = /\.(js|mjs|wasm|css|html)$/i;
+// Only a plain same-origin 200 can be checked against a manifest: not 203/206/4xx/5xx, opaque, cors or redirected.
+const isPlain200 = (res) => res.status === 200 && res.type === "basic" && !res.redirected;
+
 // D5 (spec 10.6.1): a same-origin asset body must be the one the signed manifest lists, before it is cached or returned.
-// Returns null when fine (or unverifiable because unlisted / verification is off), else the 502 to send.
+// Returns { cache } when the response may go to the page, or { fail: true }.
 async function assetVerdict(req, res) {
-  if (!STAGING_POSSIBLE || !(res.ok && res.type === "basic")) return { cache: res.ok && res.type === "basic" };
+  if (!(await verifying())) return { cache: res.ok && res.type === "basic" };
   const rel = staging.relOf(req.url);
-  const bytes = new Uint8Array(await res.clone().arrayBuffer());
+  const bytes = isPlain200(res) ? new Uint8Array(await res.clone().arrayBuffer()) : null;
   const v = await staging.verifyAsset(rel, bytes);
-  if (!v.ok) {
+  if (!v.ok || (v.listed === false && CODE_RE.test(rel))) {
     broadcast({ t: "verify-failed", path: rel }).catch(() => {});
     return { fail: true };
   }
-  return { cache: v.listed !== false };
+  return { cache: v.listed === true };
 }
 
 async function cacheFirst(req) {
@@ -143,12 +157,17 @@ async function networkFirst(req) {
   const key = isNav ? new URL("./index.html", self.registration.scope).href : req;
   const net = fetch(req).then(async (res) => {
     if (isNav) {
-      if (STAGING_POSSIBLE && res.status === 200 && res.type === "basic" && !res.redirected) {
-        // D5: the page gets a signed-and-verified index.html or the old shell, never a bare network response.
-        const bytes = new Uint8Array(await res.clone().arrayBuffer());
-        const v = await staging.verifyNavigation(bytes, new TextDecoder().decode(bytes));
-        if (!v.ok) {
-          broadcast({ t: "verify-failed", path: "index.html", reason: v.reason }).catch(() => {});
+      // D5: the page gets a signed-and-verified index.html or the old shell, never a bare network response. A
+      // navigation's redirect (opaqueredirect) carries no body: the browser follows it and asks again.
+      if (res.type !== "opaqueredirect" && (await verifying())) {
+        let reason = "bad-response";
+        if (isPlain200(res)) {
+          const bytes = new Uint8Array(await res.clone().arrayBuffer());
+          const v = await staging.verifyNavigation(bytes, new TextDecoder().decode(bytes));
+          reason = v.ok ? null : v.reason;
+        }
+        if (reason) {
+          broadcast({ t: "verify-failed", path: "index.html", reason }).catch(() => {});
           return (await cache.match(key)) || verifyFailedResponse();
         }
       }
