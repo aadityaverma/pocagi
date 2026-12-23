@@ -455,8 +455,25 @@ function trysteroBackend(mesh, name, loader, urls) {
       mesh.deliverModel(link, data);
     });
 
+    // Release sharing (specs/R0-release-v1.md 9.1): channel 2 on the same connection, handed to `pocagiBundle` as the
+    // legacy signalling path does in the egui mesh. Not tied to the hello: what crosses it is signed and hashed, and a
+    // native companion seeder, which is no swarm peer, sends none.
+    const attachBundle = (peerId) => {
+      const hook = mesh.opts.bundle ?? globalThis.pocagiBundle;
+      const conn = hook?.addPeer && room.getPeers?.()[peerId]?.connection;
+      if (!conn?.createDataChannel) return;
+      try {
+        const ch = conn.createDataChannel("bundle", { negotiated: true, id: 2 });
+        ch.binaryType = "arraybuffer";
+        hook.addPeer(`${name}:${peerId}`, ch);
+      } catch (e) {
+        mesh.log(`${name}: bundle channel failed`, e);
+      }
+    };
+
     room.onPeerJoin(({ peerId }) => {
       if (links.has(peerId)) return;
+      attachBundle(peerId);
       const link = makeLink(peerId);
       links.set(peerId, link);
       sendHello(link);

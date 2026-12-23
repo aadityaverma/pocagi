@@ -539,3 +539,36 @@ test("relay in the default room is unchanged: no room field, old-format frames a
   await until(() => out.some((m) => m.t === "answer"));
   assert.equal(FakePC.all.length, 1);
 });
+
+test("channel 2 \"bundle\": negotiated on the Trystero connection and handed to pocagiBundle", async () => {
+  const made = [], added = [];
+  const hub = new Hub("mqtt");
+  const loader = (selfId) => async () => ({
+    joinRoom: () => {
+      const room = hub.joinRoom(selfId);
+      const getPeers = room.getPeers;
+      room.getPeers = () => {
+        const out = getPeers();
+        for (const [id, p] of Object.entries(out)) {
+          p.connection.createDataChannel = (label, opts) => {
+            const ch = { label, opts, selfId, id };
+            made.push(ch);
+            return ch;
+          };
+        }
+        return out;
+      };
+      return room;
+    },
+  });
+  const start = (me) => startSignal({
+    me, backends: ["mqtt"], loaders: { mqtt: loader(`id-${me}`) }, ...crypto(me),
+    bundle: { addPeer: (peerId, ch) => added.push([me, peerId, ch]) },
+  });
+  const a = start("a"), b = start("b");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(added.map(([me, peerId]) => [me, peerId]).sort(), [["a", "mqtt:id-b"], ["b", "mqtt:id-a"]]);
+  for (const ch of made) assert.deepEqual([ch.label, ch.opts, ch.binaryType], ["bundle", { negotiated: true, id: 2 }, "arraybuffer"]);
+  a.close();
+  b.close();
+});
