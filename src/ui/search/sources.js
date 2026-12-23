@@ -6,6 +6,7 @@
 //   to the list), flatten (key holding nested lists), lead (extra top result from fixed paths),
 //   map { title, url | urlTemplate, id, snippet, date }, auth { type: "none"|"header"|"query"|"bearer", name },
 //   pagination { type: "none"|"page"|"offset"|"cursor", param, size, cursorPath, max_pages },
+//   maxQuery (query length cap), statusErrors { status: {code, message} }, limit (per page),
 //   timeoutMs, retries, headers, policy { allow, deny },
 //   cors / terms: documentation for the maintainers. "verify on the Mac" = not confirmed offline.
 //
@@ -24,10 +25,17 @@ export const SOURCES = {
     label: "SearXNG (self-hosted)",
     baseUrl: "/",
     endpoint: "/search",
-    params: { q: "{q}", format: "json", pageno: "{page}", safesearch: "1" },
+    // Live contract (pocagi.com/search): q 1-256 chars; pageno 1-5; language xx|xx-YY;
+    // time_range day|week|month|year; categories general|news|science|it|images|videos.
+    // Optional params are filled from settings ({language} ...) and omitted when empty.
+    params: { q: "{q}", format: "json", pageno: "{page}", language: "{language}", time_range: "{time_range}", categories: "{categories}" },
+    maxQuery: 256,
     resultsPath: "results",
-    map: { title: "title", url: "url", snippet: "content", date: "publishedDate" },
+    map: { title: "title", url: "url", snippet: "content", date: "publishedDate", engine: "engine" },
     pagination: { type: "page", param: "pageno", max_pages: 2 },
+    // The server returns at most 20 results per page; the runner keeps `limit` of them.
+    // 403 from this server means the caller's IP is blocklisted, not a bad credential.
+    statusErrors: { 403: { code: "blocked", message: "Search is blocked for this network." } },
     cors: "same origin by default (no CORS needed); a different host must send Access-Control-Allow-Origin for the pocagi origin",
     terms: "your own server; it queries upstream engines on your behalf",
   },

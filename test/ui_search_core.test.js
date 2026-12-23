@@ -104,6 +104,13 @@ test("global deny list produces blocked errors alongside the results", async () 
   assert.ok(out.errors.some((e) => e.code === "blocked" && e.domain === "pets.org"));
 });
 
+test("searxFilters drops values the server would reject", async () => {
+  const { searxFilters } = await import("../src/ui/search/index.js");
+  assert.deepEqual(searxFilters({ language: "en", time_range: "day", categories: "it" }), { language: "en", time_range: "day", categories: "it" });
+  assert.deepEqual(searxFilters({ language: "english", time_range: "decade", categories: "files" }), {});
+  assert.deepEqual(searxFilters({ language: "en-gb" }), {});
+});
+
 test("an empty query makes no request", async () => {
   const n = f.seen.length;
   const out = await createSearch({ fetchImpl: f.fetchImpl }).search("   ");

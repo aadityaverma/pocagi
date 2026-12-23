@@ -48,6 +48,5 @@ export function errorForStatus(status, { source, host, hasAuth, retryAfter } = {
   if (status === 408 || status >= 500) {
     return new SearchError("transient", `${source}${where} had a temporary problem (HTTP ${status}).`, { source, status });
   }
-  const hint = status === 403 ? " If this is SearXNG, check that the json format is enabled in settings.yml." : "";
-  return new SearchError("permanent", `${source}${where} refused the request (HTTP ${status}).${hint}`, { source, status });
+  return new SearchError("permanent", `${source}${where} refused the request (HTTP ${status}).`, { source, status });
 }

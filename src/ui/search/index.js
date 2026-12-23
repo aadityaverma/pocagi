@@ -22,6 +22,18 @@ export { maskText, maskMessages } from "./mask.js";
 export { checkDomain } from "./policy.js";
 export { mergeResults, normalizeUrl } from "./rank.js";
 
+const LANG = /^[a-z]{2}(-[A-Z]{2})?$/;
+const RANGES = ["day", "week", "month", "year"];
+const CATS = ["general", "news", "science", "it", "images", "videos"];
+/** Optional SearXNG filters; anything outside the server's accepted values is dropped, not sent. */
+export function searxFilters(s = {}) {
+  return {
+    ...(LANG.test(s.language ?? "") ? { language: s.language } : {}),
+    ...(RANGES.includes(s.time_range) ? { time_range: s.time_range } : {}),
+    ...(CATS.includes(s.categories) ? { categories: s.categories } : {}),
+  };
+}
+
 /**
  * settings: { enabled, sources: ids, baseUrls: {id: url}, policy: {allow,deny} (global),
  *             sourcePolicy: {id: {allow,deny}}, maskMode, maskSalt, limit, mask (default true) }
@@ -40,7 +52,7 @@ export function createSearch({ settings = {}, registry = SOURCES, fetchImpl, onB
         if (!src) {
           return { source: id, ok: false, results: [], blocked: [], error: new SearchError("permanent", `${registry[id]?.label ?? id} is not set up: enter its address in the search settings.`, { source: id }) };
         }
-        return runSource(src, m.text, { fetchImpl, onBytes, key: keys[id], policy: s.policy, limit: s.limit ?? 5, now, sleep });
+        return runSource(src, m.text, { fetchImpl, onBytes, key: keys[id], policy: s.policy, limit: s.limit ?? src.limit ?? 5, vars: searxFilters(s), now, sleep });
       });
       const runs = await Promise.all(jobs);
       for (const r of runs) {

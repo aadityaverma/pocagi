@@ -196,14 +196,52 @@ test("404 and 400 are permanent and not retried", async () => {
   }
 });
 
-test("403 on a keyless source is permanent (with a SearXNG hint), on a keyed one auth_failed", async () => {
-  hits("k.example/search", [403]);
+test("403 from SearXNG means this network is blocklisted: blocked, not retried", async () => {
+  const st = hits("k.example/search", [403]);
   const r = await run("searxng", "q", {}, { baseUrls: { searxng: "https://k.example" } });
-  assert.equal(r.error.code, "permanent");
-  assert.match(r.error.message, /json format/);
-  const keyed = { ...resolveSource("searxng", { baseUrls: { searxng: "https://k.example" } }), auth: { type: "bearer" } };
+  assert.equal(r.error.code, "blocked");
+  assert.equal(r.error.message, "Search is blocked for this network.");
+  assert.equal(st.n, 1);
+});
+
+test("403 on another keyless source is permanent, on a keyed one auth_failed", async () => {
+  hits("www.wikidata.org/w/api.php", [403]);
+  assert.equal((await run("wikidata", "q")).error.code, "permanent");
+  hits("k.example/search", [403]);
+  const keyed = { ...resolveSource("searxng", { baseUrls: { searxng: "https://k.example" } }), auth: { type: "bearer" }, statusErrors: undefined };
   const r2 = await runSource(keyed, "q", { fetchImpl: f.fetchImpl, key: "tok-1234567", ...noSleep });
   assert.equal(r2.error.code, "auth_failed");
+});
+
+test("live /search contract: 400 and 405 permanent; 502, 503, 504 transient (retried once); 429 rate_limited with Retry-After", async () => {
+  const cfg = { baseUrls: { searxng: "https://c.example" } };
+  for (const [status, code, tries] of [[400, "permanent", 1], [405, "permanent", 1], [503, "transient", 2], [502, "transient", 2], [504, "transient", 2], [429, "rate_limited", 2]]) {
+    const st = hits("c.example/search", [status], status === 429 ? { "retry-after": "3" } : {});
+    const r = await run("searxng", "q", {}, cfg);
+    assert.equal(r.error.code, code, `HTTP ${status}`);
+    assert.equal(st.n, tries, `HTTP ${status} tries`);
+    if (status === 429) assert.equal(r.error.retryAfterMs, 3000);
+  }
+});
+
+test("searxng: query is capped at 256 chars; optional filters are sent only when valid; pages are capped at 5; never cached", async () => {
+  f.json("c.example/search", { results: [{ title: "x", url: "https://x.org/1", content: "", engine: "wikipedia" }] });
+  const cfg = { baseUrls: { searxng: "https://c.example" } };
+  let init;
+  const spy = (u, i) => { init = i; return f.fetchImpl(u, i); };
+  const r = await run("searxng", "é".repeat(400), { fetchImpl: spy, vars: { language: "en-GB", time_range: "week", categories: "news" } }, cfg);
+  assert.equal(f.seen.at(-1).search.get("q").length, 256);
+  assert.equal(f.seen.at(-1).search.get("language"), "en-GB");
+  assert.equal(f.seen.at(-1).search.get("time_range"), "week");
+  assert.equal(f.seen.at(-1).search.get("categories"), "news");
+  assert.equal(init.cache, "no-store");
+  assert.equal(r.results[0].engine, "wikipedia");
+  await run("searxng", "q", {}, cfg);
+  assert.equal(f.seen.at(-1).search.has("language"), false); // empty = omitted
+  const many = { ...resolveSource("searxng", cfg), pagination: { type: "page", param: "pageno", max_pages: 50 } };
+  f.on("c.example/search", (_q, res, u) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ results: [{ title: "p", url: `https://x.org/${u.searchParams.get("pageno")}` }] })); });
+  const big = await runSource(many, "q", { fetchImpl: f.fetchImpl, limit: 1 });
+  assert.equal(big.pages, 5);
 });
 
 test("429 is rate_limited with retryAfterMs, retried once then surfaced", async () => {

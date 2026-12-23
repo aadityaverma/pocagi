@@ -72,6 +72,7 @@ function mapItem(raw, map) {
     url,
     snippet: typeof snippet === "string" ? clip(stripHtml(snippet), 400) : "",
     date: toDate(pick(map.date)),
+    ...(typeof pick(map.engine) === "string" ? { engine: pick(map.engine) } : {}),
   };
 }
 
@@ -86,8 +87,9 @@ export async function runSource(src, query, opts = {}) {
   const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const secrets = [opts.key].filter(Boolean);
   const limit = opts.limit ?? src.limit ?? 5;
+  if (src.maxQuery && query.length > src.maxQuery) query = query.slice(0, src.maxQuery);
   const pg = { type: "none", max_pages: 1, ...(src.pagination ?? {}) };
-  const maxPages = pg.type === "none" ? 1 : Math.max(1, Math.min(Number(pg.max_pages) || 1, 10));
+  const maxPages = pg.type === "none" ? 1 : Math.max(1, Math.min(Number(pg.max_pages) || 1, 5));
   const retries = Math.max(0, Math.min(src.retries ?? 1, 3));
   const timeoutMs = src.timeoutMs ?? 8000;
   const maxWait = opts.maxRetryWaitMs ?? 5000;
@@ -118,7 +120,7 @@ export async function runSource(src, query, opts = {}) {
       opts.onBytes?.({ sent: byteLen(`GET ${url}`) });
       let res;
       try {
-        res = await doFetch(url, { method: "GET", headers, signal: ctl.signal, credentials: "omit" });
+        res = await doFetch(url, { method: "GET", headers, signal: ctl.signal, credentials: "omit", cache: "no-store" });
       } catch (e) {
         if (timedOut || e?.name === "AbortError") throw new SearchError("timeout", `${src.id} (${host}) did not answer within ${Math.round(timeoutMs / 1000)} s.`);
         throw new SearchError("transient", `Could not reach ${host}. Check your connection; if it is up, the site may not allow requests from this page (CORS).`);
@@ -133,6 +135,8 @@ export async function runSource(src, query, opts = {}) {
         throw new SearchError("transient", `The connection to ${host} dropped mid-answer.`);
       }
       opts.onBytes?.({ received: byteLen(raw) });
+      const mapped = src.statusErrors?.[res.status];
+      if (!res.ok && mapped) throw new SearchError(mapped.code, mapped.message, { status: res.status });
       if (!res.ok) throw errorForStatus(res.status, { source: src.id, host, hasAuth: !!opts.key, retryAfter: res.headers?.get?.("retry-after") });
       return raw;
     } finally {
@@ -165,7 +169,7 @@ export async function runSource(src, query, opts = {}) {
     let cursor;
     for (let page = 0; page < maxPages; page++) {
       const size = pg.size ?? limit;
-      const vars = { q: query, limit, page: page + 1, offset: page * size, size, cursor: cursor ?? "" };
+      const vars = { ...(opts.vars ?? {}), q: query, limit, page: page + 1, offset: page * size, size, cursor: cursor ?? "" };
       const path = base.pathname.replace(/\/$/, "") + (src.endpoint ?? "");
       const u = new URL(path || "/", base.origin);
       for (const [k, v] of Object.entries({ ...(src.params ?? {}), ...authQuery })) {
