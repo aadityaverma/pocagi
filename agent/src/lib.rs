@@ -1,6 +1,6 @@
 //! pocagi companion agent core.
 //!
-//! An MCP server (stdio and a loopback-only WebSocket) that gives an
+//! An MCP server (stdio, a loopback-only WebSocket and the swarm, see [`net`]) that gives an
 //! authorised peer PTY shells, one-shot commands and file tools, with limits,
 //! a kill switch and an audit log.
 //!
@@ -17,6 +17,7 @@ pub mod authorizer;
 pub mod exec;
 pub mod jail;
 pub mod mcp;
+pub mod net;
 pub mod pairing;
 pub mod policy;
 pub mod policy_authorizer;
