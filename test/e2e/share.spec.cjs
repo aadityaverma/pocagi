@@ -86,6 +86,10 @@ test("publish an encrypted copy, open it in a fresh context, tamper with it", as
   expect(p.id).toBe(id);
   const env = await openBlob(new Uint8Array(rec.bytes), p.key);
   const text = JSON.stringify(env);
+  // The leak scans read only what the share says: the signature, key, timestamp and build stamp are random or
+  // build-dependent digits that would match a sheet number by chance (~4% of runs for pk+sig alone).
+  const { pk: _pk, sig: _sig, createdAt: _at, app: _app, ...said } = env;
+  const content = JSON.stringify(said);
   const { parseWorkbook } = await import("../../src/docs/ingest/xlsx.js");
   const parsed = await parseWorkbook(new Uint8Array(fs.readFileSync(SAMPLE)), "gst_invoice_register.xlsx");
   const cells = parsed.workbook.sheets.flatMap((s) => s.cells);
@@ -94,13 +98,15 @@ test("publish an encrypted copy, open it in a fresh context, tamper with it", as
   // group labels the share may carry (State column of >= 3 rows) are allowed; everything else string-valued is not
   const groups = env.nodes.filter((n) => n.type === "table").flatMap((n) => n.rows.map((r) => r[0]));
   expect(groups.length, "the share has group rows").toBeGreaterThan(0);
-  const leaked = [...rawStrings].filter((s) => text.includes(s) && !groups.includes(s) && !["Group", "Value"].includes(s));
+  const leaked = [...rawStrings].filter((s) => content.includes(s) && !groups.includes(s) && !["Group", "Value"].includes(s));
   expect(leaked, "raw cell strings found in the shared blob").toEqual([]);
   expect(text).not.toContain("gst_invoice_register");
   expect(text).not.toContain("Invoices!");
   const rawNums = cells.filter((c) => c.t === "number" && Math.abs(c.v) >= 1000).map((c) => c.v);
-  const numLeaks = rawNums.filter((n) => text.replace(/,/g, "").includes(String(n)));
-  const aggregates = new Set((text.match(/[\d,]{5,}/g) || []).map((x) => x.replace(/,/g, "")));
+  // whole numbers only: 1620 inside 21620 or a.1620 is not that cell
+  const plain = content.replace(/(\d),(?=\d{3}\b)/g, "$1");
+  const numLeaks = rawNums.filter((n) => new RegExp(`(?<![\\d.])${String(n).replace(".", "\\.")}(?![\\d])`).test(plain));
+  const aggregates = new Set((content.match(/[\d,]{5,}/g) || []).map((x) => x.replace(/,/g, "")));
   expect(numLeaks.filter((n) => !aggregates.has(String(n))), "raw numbers in the blob").toEqual([]);
 
   // ---- a fresh browser context opens the link: verified, shows the answer, and the key is gone from the address bar
