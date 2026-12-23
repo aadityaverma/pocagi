@@ -23,3 +23,6 @@ relay/target-linux/
 scripts/scrub.local.json
 test-results/
 relay/dist/
+
+# Release manifests written by scripts/release_hook.sh
+release-out/
