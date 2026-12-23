@@ -29,3 +29,6 @@ release-out/
 
 # Per-lane cargo target dirs
 /.target-*/
+
+# Public release keys live in the board repo (~/coord/release/keys.json); copy before a release build. Aditya: keep out of git.
+release/keys.json
