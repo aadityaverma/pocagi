@@ -18,7 +18,8 @@ E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release.spec.cjs
 - No swarm room is used (`room=e2e-…` is for the egui swarm specs); the suite never touches signalling backends.
 - `POCAGI_ROOT=/path/to/web_demo` swaps the generated pages for the real build: it is copied, `sw.js` and `release/` are
   dropped, `index.html` is re-stamped, one extra file makes N+1 differ, and the manifest and `sw.js` are rebuilt and pinned
-  with the throw-away keys. **That mode was not exercised** (see below); the generated variants are the supported path.
+  with the throw-away keys. In that mode `release.spec.cjs` tells releases apart by the page's `pwa.js?v=`
+  stamp and by `e2e-variant.json` (the extra file), and leaves out the `window.__E2E_BUILD` check.
 
 ## Setup the suite builds (all in a temp dir, removed afterwards)
 
