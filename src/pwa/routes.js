@@ -7,6 +7,7 @@
 //        build        the 14-digit stamp this sw.js was built with
 //        scope        absolute scope URL (default: origin + "/")
 //        activeBuild  a peer-delivered build that is active, or null (spec 10.5)
+//        verifying    D5 is on (stamped, pinned worker)
 //        manifestHas  (relPath) -> bool: is the path in the active manifest (the peer build's when activeBuild is
 //                     set, else the worker's own build's)
 //
@@ -20,6 +21,8 @@
 //   4. Own build active: navigations and index.html -> network-first (caller applies the 3 s timeout, the cached
 //      shell fallback and the D5 check); model weights -> bypass; shell assets carrying ?v=<this build> -> cache-first
 //      (D5 check on a miss).
+//      With D5 on, a shell asset carrying ?v=<another build> -> network-first, checked against that build's signed
+//      manifest.
 //   5. Unstamped same-origin assets listed in the own manifest -> network-first with the hash check (spec 10.6, 13.5).
 //   6. Everything else -> bypass.
 
@@ -58,18 +61,21 @@ export function decide(req, ctx) {
 
   const isNav = req.mode === "navigate" || path === "/" || path.endsWith("/") || path.endsWith("/index.html");
   const rel = relPath(url, ctx);
+  // With D5 on, a shell asset stamped by ANOTHER build (the first load after a deploy) is checked against that build.
+  const v = url.searchParams.get("v");
+  const otherStamp = !!ctx.verifying && v !== ctx.build && /^\d{14}$/.test(v ?? "") && SHELL_RE.test(path) && !MODEL_RE.test(path);
 
   if (ctx.activeBuild && ctx.activeBuild !== ctx.build) {
     if (isNav) return "staged";
     if (rel && !MODEL_RE.test(path) && ctx.manifestHas && ctx.manifestHas(rel)) return "staged";
-    return "bypass";
+    return otherStamp && method === "GET" ? "network-first" : "bypass";
   }
 
   if (method !== "GET") return "bypass";
   if (isNav) return "network-first";
   if (MODEL_RE.test(path)) return "bypass";
   if (SHELL_RE.test(path) && url.searchParams.get("v") === ctx.build) return "cache-first";
-  if (rel && ctx.manifestHas && ctx.manifestHas(rel)) return "network-first";
+  if (otherStamp || (rel && ctx.manifestHas && ctx.manifestHas(rel))) return "network-first";
   return "bypass";
 }
 

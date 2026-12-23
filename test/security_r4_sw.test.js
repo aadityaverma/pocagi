@@ -61,7 +61,7 @@ test("R4-01 a listed script that the network redirects cross-origin (opaque resp
   assert.equal(res.status, 502);
 });
 
-test("R4-02 after an honest deploy, the still-active old worker lets the new build's assets load", TODO, async () => {
+test("R4-02 after an honest deploy, the still-active old worker lets the new build's assets load", async () => {
   const own = await makeRelease(OWN), next = await makeRelease(NEW1);
   const sw = await bootSw(own);
   sw.env.net = async (req) => {
@@ -99,6 +99,51 @@ test("R4-01 with no cached shell a bad navigation gets the fixed error; a naviga
   const redirect = net(null, { type: "opaqueredirect" });
   sw.env.net = async () => redirect;
   assert.equal(await sw.dispatch("fetch", { request: nav }), redirect);
+});
+
+test("R4-02 the new build's new and unstamped files are checked against its manifest, with no gap", async () => {
+  const enc = new TextEncoder();
+  const own = await makeRelease(OWN);
+  const next = await makeRelease(NEW1, { files: [
+    { path: "index.html", type: "text/html; charset=utf-8", data: enc.encode(`<script src="added.js?v=${NEW1}"></script>`) },
+    { path: "added.js", type: "application/javascript", data: enc.encode("added()") },
+    { path: "ort.mjs", type: "application/javascript", data: enc.encode("ort()") },
+  ] });
+  const sw = await bootSw(own);
+  let body = null, manifests = true;
+  sw.env.net = async (req) => {
+    const url = String(req.url ?? req);
+    if (url.includes("release/manifest-")) return manifests ? new Response(JSON.stringify(next.manifest)) : new Response("", { status: 404 });
+    const path = new URL(url).pathname.slice(1);
+    return net(body ?? next.files.get(path), path === "index.html" ? { headers: { "content-type": "text/html" } } : {});
+  };
+  const get = (path) => sw.dispatch("fetch", { request: { url: `${SCOPE}${path}`, method: "GET", mode: "no-cors" } });
+  assert.equal((await sw.dispatch("fetch", { request: nav })).status, 200);
+  assert.equal((await get(`added.js?v=${NEW1}`)).status, 200);
+  assert.equal((await get("ort.mjs")).status, 200);
+  body = "evil()";
+  for (const path of [`added.js?v=${NEW1}`, "ort.mjs", `other.js?v=${NEW1}`]) assert.equal((await get(path)).status, 502, path);
+  body = null; manifests = false;
+  assert.equal((await get(`added.js?v=${NEW2}`)).status, 502, "no signed manifest for the stamp");
+});
+
+test("R4-02 a newly installed build does not cost the old worker its own manifest, and keeps its own after activate", async () => {
+  const own = await makeRelease(OWN), next = await makeRelease(NEW1);
+  const e = await setup({ own, originManifests: { [NEW1]: next } });
+  const worker = (ownBuild) => createStaging({
+    caches: e.caches, store: e.store, trust: e.trust, pins: PINS, minBuild: MIN, ownBuild, scope: SCOPE, now: () => NOW,
+    fetch: async (u) => new Response(JSON.stringify((String(u).includes(NEW1) ? next : own).manifest)),
+  });
+  const fresh = worker(NEW1);
+  await fresh.installOwn();
+  const restarted = worker(OWN);
+  assert.deepEqual(await restarted.verifyAsset("app.js", own.files.get("app.js"), OWN), { ok: true, listed: true });
+  // the old worker writes the shared store after the new one installed
+  await restarted.handleMessage({ v: 1, t: "trust-record", record: await revoke(1, ["20261201000000"]) }, { type: "window", url: SCOPE });
+  await fresh.onActivate();
+  assert.deepEqual(await fresh.verifyAsset("app.js", next.files.get("app.js"), NEW1), { ok: true, listed: true });
+  assert.equal(fresh._state().S.installedBuild, NEW1);
+  assert.equal(fresh._state().S.maxRotSeq, 1, "the record the old worker accepted is kept");
 });
 
 // ---------------------------------------------------------------- staging / trust

@@ -54,6 +54,7 @@ export function createStaging(deps) {
   let enabled = false;
   let route = { activeBuild: null, paths: new Set(), ownPaths: new Set() };
   const manifestMem = new Map(); // hash -> verified manifest
+  let next = null; // verified manifest of a newer build, see loadNext()
   let ready = null;
   let loaded = false;
 
@@ -133,9 +134,35 @@ export function createStaging(deps) {
   const refused = (m) => S.revoked.builds.includes(m.build)
     || S.revoked.keys.some((k) => k.keyId === m.keyId && (!k.validUntilBuild || gt(m.build, k.validUntilBuild)));
 
+  // The worker of the previous build shares the trust store and may write its own `own` over ours, so the hash of
+  // each build's manifest is also kept under its own name.
+  async function ownHash() {
+    if (X.own?.build === ownBuild) return X.own.hash;
+    const t = await mfGet(`own/${ownBuild}`);
+    return t !== null && HEX64.test(t) ? t : null;
+  }
+  async function loadOwn() {
+    const h = await ownHash();
+    return h ? loadManifest(h) : null;
+  }
+
+  // The newest build later than this worker's that a navigation has verified (a deploy this worker has not been
+  // replaced for yet). Its unstamped files (workers, ORT) are accepted beside our own.
+  async function loadNext() {
+    const t = await mfGet("next");
+    if (t === null) return null;
+    const p = parseManifest(t);
+    return p.ok && gt(p.manifest.build, ownBuild) && (await usable(p.manifest)) ? p.manifest : null;
+  }
+
   async function refreshRoute() {
     let ownPaths = new Set(), paths = new Set(), activeBuild = null;
-    if (enabled && X.own) { const m = await loadManifest(X.own.hash); if (m) ownPaths = new Set(m.files.map((f) => f.path)); }
+    next = null;
+    if (enabled) {
+      const m = await loadOwn();
+      next = await loadNext();
+      for (const x of [m, next]) for (const f of x?.files ?? []) ownPaths.add(f.path);
+    }
     if (enabled && X.activeBuild && X.activeBuild !== ownBuild) {
       const c = await loadCommitted(X.activeBuild);
       if (c && !refused(c.manifest)) { activeBuild = X.activeBuild; paths = new Set(c.manifest.files.map((f) => f.path)); }
@@ -194,6 +221,7 @@ export function createStaging(deps) {
       manifestMem.set(v.hash, p.manifest);
       await mfPut(`manifest/${v.hash}`, JSON.stringify(p.manifest));
       X.own = { build: ownBuild, hash: v.hash };
+      await mfPut(`own/${ownBuild}`, v.hash);
       if (!S.installedBuild || gt(ownBuild, S.installedBuild)) S = markInstalled(S, p.manifest, v.hash);
       await persist();
       await refreshRoute();
@@ -204,8 +232,17 @@ export function createStaging(deps) {
   /** Activate step (10.5): drop a peer build older than this worker; GC. */
   function onActivate() {
     return serial(async () => {
-      if (!S) await loadState();
-      if (X.activeBuild && gt(ownBuild, X.activeBuild)) { X.activeBuild = null; await persist(); }
+      // Read the store again: the previous worker may have written it (records, its own `own`) since we installed.
+      await loadState();
+      const h = await ownHash();
+      const m = h ? await loadManifest(h) : null;
+      if (m) {
+        X.own = { build: ownBuild, hash: h };
+        if (!refused(m) && (!S.installedBuild || gt(ownBuild, S.installedBuild))) S = markInstalled(S, m, h);
+      }
+      for (const n of await mfKeys("own/")) if (n !== ownBuild) await mfDel(`own/${n}`);
+      if (X.activeBuild && gt(ownBuild, X.activeBuild)) X.activeBuild = null;
+      await persist();
       await refreshRoute();
       try { await store.gc(); } catch { /* best effort */ }
       await reconcile();
@@ -238,9 +275,9 @@ export function createStaging(deps) {
         try { await store.setActive(cand.manifest.build); } catch { /* index may lag */ }
         fallback = { build: cand.manifest.build };
       } else {
-        const ownM = X.own && (await loadManifest(X.own.hash));
+        const ownM = await loadOwn();
         const ownOk = !!ownM && !refused(ownM);
-        if (ownOk) S = { ...S, installedBuild: ownM.build, installedHash: X.own.hash, installedKeyId: ownM.keyId };
+        if (ownOk) S = { ...S, installedBuild: ownM.build, installedHash: await ownHash(), installedKeyId: ownM.keyId };
         fallback = { build: ownOk ? ownM.build : null, reload: true }; // back to the origin
       }
     }
@@ -487,22 +524,33 @@ export function createStaging(deps) {
   // ---- D5: origin-served files against the signed manifest (10.6.1) ----------------------------------------------
   async function ownManifest() {
     await init();
-    return enabled && X.own ? loadManifest(X.own.hash) : null;
+    return enabled ? loadOwn() : null;
   }
-  const otherManifests = new Map();
+  const otherManifests = new Map(); // stamp -> signed manifest as fetched
+  async function usable(m) {
+    return (await verifyManifest(m, vctx({ installed: installedRef() }))).ok;
+  }
+  /** The manifest of build `stamp`, verified against the trust state as it is now, or null. */
   async function manifestForStamp(stamp) {
     if (stamp === ownBuild) return ownManifest();
-    if (otherManifests.has(stamp)) return otherManifests.get(stamp);
     try {
-      const res = await doFetch(`${scope}release/manifest-${stamp}.json`, { cache: "no-store", credentials: "same-origin" });
-      if (!res.ok) return null;
-      const p = parseManifest(await res.text());
-      if (!p.ok || p.manifest.build !== stamp) return null;
-      const v = await verifyManifest(p.manifest, vctx({ installed: installedRef() }));
-      if (!v.ok) return null;
-      otherManifests.set(stamp, p.manifest);
-      return p.manifest;
+      let m = otherManifests.get(stamp) ?? (next?.build === stamp ? next : null);
+      if (!m) {
+        const res = await doFetch(`${scope}release/manifest-${stamp}.json`, { cache: "no-store", credentials: "same-origin" });
+        if (!res.ok) return null;
+        const p = parseManifest(await res.text());
+        if (!p.ok || p.manifest.build !== stamp) return null;
+        m = p.manifest;
+      }
+      if (!(await usable(m))) return null;
+      otherManifests.set(stamp, m);
+      return m;
     } catch { return null; }
+  }
+  async function rememberNext(m) {
+    if (next && !gt(m.build, next.build)) return;
+    await mfPut("next", JSON.stringify(m));
+    await refreshRoute();
   }
 
   /** Is `bytes` the index.html some verified manifest signs? `bodyText` supplies the stamp. */
@@ -515,20 +563,42 @@ export function createStaging(deps) {
     if (!m) return no("no-manifest");
     const f = m.files.find((x) => x.path === "index.html");
     if (!f || f.size !== bytes.length || (await sha256Hex(bytes)) !== f.sha256) return no("hash-mismatch");
+    // Before the page sees it: the assets it is about to ask for are judged against this manifest.
+    if (gt(stamp, ownBuild)) await rememberNext(m);
     return ok({ stamp });
   }
 
-  /** Is `bytes` the body the worker's own manifest lists for `rel`? Unlisted paths are `listed:false`; `bytes` null = uncheckable response. */
-  async function verifyAsset(rel, bytes) {
+  /**
+   * Is `bytes` the body a signed manifest lists for `rel`? `stamp` is the request's ?v=. A stamp newer than this
+   * worker's build is judged by that build's manifest only, and fails when there is none. Otherwise our own manifest
+   * decides, or for an unstamped request also the newer build a navigation has shown. `bytes` null = a response that
+   * cannot be checked. Unlisted paths are `listed:false`; `newer:true` = matched a build other than ours.
+   */
+  async function verifyAsset(rel, bytes, stamp = null) {
     await init();
     if (!enabled) return ok({ skipped: true });
-    const m = await ownManifest();
-    if (!m) return no("no-manifest");
-    const f = m.files.find((x) => x.path === rel);
-    if (!f) return ok({ listed: false });
-    if (!bytes) return no("bad-response"); // listed, but not a response that can be checked
-    if (f.size !== bytes.length || (await sha256Hex(bytes)) !== f.sha256) return no("hash-mismatch");
-    return ok({ listed: true });
+    const sources = [];
+    if (STAMP.test(stamp ?? "") && gt(stamp, ownBuild)) {
+      const m = await manifestForStamp(stamp);
+      if (!m) return no("no-manifest");
+      sources.push(m);
+    } else {
+      const m = await ownManifest();
+      if (!m) return no("no-manifest");
+      sources.push(m);
+      if (stamp === null && next && (await usable(next))) sources.push(next);
+    }
+    let listed = false;
+    for (const m of sources) {
+      const f = m.files.find((x) => x.path === rel);
+      if (!f) continue;
+      listed = true;
+      if (bytes && f.size === bytes.length && (await sha256Hex(bytes)) === f.sha256) {
+        return ok(m.build === ownBuild ? { listed: true } : { listed: true, newer: true });
+      }
+    }
+    if (listed) return no(bytes ? "hash-mismatch" : "bad-response");
+    return ok({ listed: false });
   }
 
   return {
@@ -537,6 +607,7 @@ export function createStaging(deps) {
     /** ctx fields for decide(): synchronous snapshot, refreshed on every state change. */
     routeCtx: () => ({
       activeBuild: route.activeBuild,
+      verifying: enabled,
       manifestHas: (p) => (route.activeBuild ? route.paths : route.ownPaths).has(p),
     }),
     isReady: () => loaded,

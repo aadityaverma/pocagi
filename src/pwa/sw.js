@@ -130,13 +130,15 @@ const isPlain200 = (res) => res.status === 200 && res.type === "basic" && !res.r
 async function assetVerdict(req, res) {
   if (!(await verifying())) return { cache: res.ok && res.type === "basic" };
   const rel = staging.relOf(req.url);
+  const stamp = new URL(req.url).searchParams.get("v");
   const bytes = isPlain200(res) ? new Uint8Array(await res.clone().arrayBuffer()) : null;
-  const v = await staging.verifyAsset(rel, bytes);
+  const v = await staging.verifyAsset(rel, bytes, stamp);
   if (!v.ok || (v.listed === false && CODE_RE.test(rel))) {
     broadcast({ t: "verify-failed", path: rel }).catch(() => {});
     return { fail: true };
   }
-  return { cache: v.listed === true };
+  // Only what this worker's own manifest lists goes into its cache; a newer build's files would replace the offline copy.
+  return { cache: v.listed === true && !v.newer };
 }
 
 async function cacheFirst(req) {
