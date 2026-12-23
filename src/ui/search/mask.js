@@ -86,14 +86,56 @@ export function maskText(text, { mode = "redact", salt = "", types } = {}) {
   return { text: out, found };
 }
 
-/** Mask the `content` of chat messages (string content only); returns new objects. */
+/**
+ * Mask chat messages; returns new objects (unchanged messages are returned as is). Covers:
+ *  - string `content` (any role, including `tool` results),
+ *  - `{type:"text", text}` parts of array content (other parts, e.g. images, are left alone),
+ *  - `tool_calls[].function.arguments` (a JSON string, or an object from some servers).
+ * The replacement tokens contain no quote or backslash, so JSON arguments stay valid JSON.
+ */
 export function maskMessages(messages, opts) {
   const found = {};
-  const out = messages.map((m) => {
-    if (typeof m?.content !== "string") return m;
-    const r = maskText(m.content, opts);
+  const mask = (s) => {
+    const r = maskText(s, opts);
     for (const [k, v] of Object.entries(r.found)) found[k] = (found[k] ?? 0) + v;
-    return r.text === m.content ? m : { ...m, content: r.text };
+    return r.text;
+  };
+  const maskDeep = (v) => {
+    if (typeof v === "string") return mask(v);
+    if (Array.isArray(v)) return v.map(maskDeep);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskDeep(x)]));
+    return v;
+  };
+  const out = messages.map((m) => {
+    if (!m || typeof m !== "object") return m;
+    let next = m;
+    if (typeof m.content === "string") {
+      const t = mask(m.content);
+      if (t !== m.content) next = { ...next, content: t };
+    } else if (Array.isArray(m.content)) {
+      let changed = false;
+      const parts = m.content.map((p) => {
+        if (p?.type !== "text" || typeof p.text !== "string") return p;
+        const t = mask(p.text);
+        if (t === p.text) return p;
+        changed = true;
+        return { ...p, text: t };
+      });
+      if (changed) next = { ...next, content: parts };
+    }
+    if (Array.isArray(m.tool_calls)) {
+      let changed = false;
+      const calls = m.tool_calls.map((c) => {
+        const a = c?.function?.arguments;
+        if (a == null) return c;
+        const masked = typeof a === "string" ? mask(a) : maskDeep(a);
+        if (typeof a === "string" ? masked === a : JSON.stringify(masked) === JSON.stringify(a)) return c;
+        changed = true;
+        return { ...c, function: { ...c.function, arguments: masked } };
+      });
+      if (changed) next = { ...next, tool_calls: calls };
+    }
+    return next;
   });
   return { messages: out, found };
 }
