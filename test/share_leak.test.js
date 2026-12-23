@@ -224,3 +224,71 @@ test("what-if: only the chosen inputs and the result survive; the before side an
   for (const gone of ["was ", "goes from", "53,290,021,900,002", "7,300,001", "58,400,016", INPUTS]) assert.ok(!text.includes(gone), gone);
   assert.deepEqual(b.envelope.whatif.inputs.map((i) => [i.label, i.value]), [["B2", 7300009]]);
 });
+
+// ---- M1: sheet names with spaces/quotes/accents, and "before" values in any format, never survive a what-if share
+
+let payrollN = 0; // the query index is cached per file id
+function payroll(sheetName, z, base) {
+  return parsedFrom(`wbp${++payrollN}`, "Payroll Q3.xlsx", [
+    sheetFrom(sheetName, [["Label", "Value"], ["Rate", 0.09], ["Base", base], ["Total", "=B3*(1+B2)"]], { zByCol: { 1: z } }),
+  ]);
+}
+const NAMES = ["Acme Payroll 2026", "Plan-2024", "Résumé", "O'Brien Co", "日本 給与"];
+const q = (name, id, rate = 0.12) => ({ kind: "whatif", file: id, set: { [`${/[ '\-]|[^\x00-\x7f]/.test(name) ? "'" + name.replace(/'/g, "''") + "'" : name}!B2`]: rate }, watch: [`${/[ '\-]|[^\x00-\x7f]/.test(name) ? "'" + name.replace(/'/g, "''") + "'" : name}!B4`] });
+
+test("M1: a what-if from a sheet named with spaces, hyphens, accents or quotes leaks neither the name nor the before values", async () => {
+  const formats = [undefined, '"USD "#,##0.00', "#,##0.00;(#,##0.00)", "0.0%", "yyyy-mm-dd"];
+  for (const name of NAMES) for (const z of formats) {
+    for (const base of [51234.5, -51234.5, 8765432]) {
+      const parsed = payroll(name, z, base);
+      const f = { id: parsed.id, name: "Payroll Q3.xlsx", parsed, flags: { ...FLAGS, allowWhatIf: true } };
+      const b = await buildShare({ question: "what if?", items: [{ query: q(name, parsed.id), file: f }], ctx: ctx(), createdAt: "2026-12-22T10:00:00Z" });
+      assert.ok(b.ok, `${name} ${z}: ${b.errors?.join("; ")}`);
+      const text = JSON.stringify(b.envelope);
+      const before = (base * 1.09);
+      for (const w of [name, name.split(" ")[0], "Payroll Q3", "was ", "goes from", "(change", String(before), (before).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), "51,234.50"]) {
+        assert.ok(!text.includes(w), `${name} ${z} base ${base}: leaked "${w}" in ${text}`);
+      }
+      assert.match(text, /B2/);
+    }
+  }
+});
+
+test("M1: the leak scan forbids sheet names and file names outright, even when the stripped text still has them", async () => {
+  const { leakScan } = await import("../src/share/redact.js");
+  const f = { id: "wbp", name: "Payroll Q3.xlsx", parsed: payroll("Acme Payroll 2026", undefined, 51234.5), flags: FLAGS };
+  const env = { question: "q", summary: "", nodes: [{ type: "text", md: "Acme Payroll 2026 B2 = 9%" }], citations: [], notes: [] };
+  // the old rule skipped a name that was "allowed" because the (already stripped) text contained it
+  assert.ok(leakScan(env, [f], "Acme Payroll 2026 B2 = 9%").length > 0);
+  assert.equal(leakScan(env, [f], "Acme Payroll 2026 B2 = 9%", [], true).length, 0, "shareName on: allowed");
+  // a before value that was removed from the text must not come back through another field
+  const env2 = { question: "q", summary: "", nodes: [{ type: "text", md: "x USD 51,234.50 y" }], citations: [], notes: [] };
+  assert.ok(leakScan(env2, [f], "x", [], false, ["USD 51,234.50"]).length > 0);
+});
+
+test("M1: a quoted sheet name in a plain answer is stripped by the sheet-aware pattern", async () => {
+  const { stripSheets } = await import("../src/share/redact.js");
+  assert.equal(stripSheets("If Rate (Acme Payroll 2026!B2) = 9% then (Résumé!C3:D4) and ('O''Brien Co'!$B$4) and Plan-2024!D4 and Q3 Sales!E5", ["Acme Payroll 2026", "Résumé", "O'Brien Co", "Plan-2024", "Q3 Sales"]), "If Rate (B2) = 9% then (C3:D4) and ($B$4) and D4 and E5");
+  // without the names, the fallback still removes a quoted or single-word prefix
+  assert.equal(stripSheets("(\'My Sheet\'!B2) and Résumé!C3"), "(B2) and C3");
+});
+
+// ---- L1: two filtered totals in one share that differ by a single row cannot both be shared
+test("L1: a multi-query share threads the overlap history, so one share cannot difference out a row", async () => {
+  const between = (hi) => T({ filter: [{ col: "Qty", op: "between", value: [7100000, hi] }], agg: [{ fn: "sum", col: "Revenue" }] });
+  const f = file();
+  const alone = await share([{ query: between(7100019), file: f }]);
+  assert.ok(alone.ok, alone.errors?.join());
+  const both = await share([{ query: between(7100019), file: f }, { query: between(7100020), file: f }]);
+  assert.ok(both.ok, both.errors?.join());
+  assert.equal(both.removed.length, 1, "the second query overlaps the first by one row");
+  assert.match(both.removed[0].outcome, /overlaps an earlier answer/);
+  assert.equal(both.commits.length, 1);
+  // the caller's history is not written by building (only on Publish)
+  const h = {};
+  await share([{ query: between(7100019), file: f }], undefined, h);
+  assert.deepEqual(h, {});
+  // far-apart filters still pass together
+  const apart = await share([{ query: between(7100019), file: f }, { query: T({ filter: [{ col: "Qty", op: "between", value: [7100021, 7100023] }], agg: [{ fn: "sum", col: "Revenue" }] }), file: f }]);
+  assert.ok(apart.ok);
+});

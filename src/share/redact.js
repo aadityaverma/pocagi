@@ -1,7 +1,7 @@
 // Redaction: turn gated answers into a `pocagi.share/v1` envelope (spec section 2). Every query goes through
 // shareGate (peer.js), which applies the peer rules unchanged; nodes are built from the gated OUTPUT only, by a
 // fixed mapper; then strip, leak scan, size caps. Signing is separate (signShare).
-import { shareGate, K_MIN, ROW_CAP } from "../docs/peer.js";
+import { shareGate, shareHistoryAdd, K_MIN, ROW_CAP } from "../docs/peer.js";
 import { canon } from "./canon.js";
 import { SCHEMA, LIMITS, validateShare } from "./schema.js";
 import { deflateRaw } from "./seal.js";
@@ -20,8 +20,17 @@ export const defaultOptions = () => ({ allowRows: false, allowWhatIf: true, shar
 // side; for them the sheet prefix is removed with a pattern that knows quoted names and names with spaces, hyphens
 // and non-ASCII letters. `forbid` lists what must not survive anywhere (sheet names, before values).
 const CELL = "\\$?[A-Z]{1,3}\\$?\\d+(?::\\$?[A-Z]{1,3}\\$?\\d+)?";
-const REF = new RegExp(`(?:'(?:[^']|'')+'|[^!\\s()=;:,'"]+(?: [^!\\s()=;:,'"]+)*)!(${CELL})`, "gu");
-export const stripSheets = (t) => String(t).replace(REF, "$1");
+const TOK = "[^!\\s()=;:,'\"]+", CAP = "[\\p{Lu}\\p{N}\\p{Lo}][^!\\s()=;:,'\"]*"; // a multi-word unquoted name: capitalised words only (known names are removed exactly above)
+const REF = new RegExp(`(?:'(?:[^']|'')+'|${CAP}(?: ${CAP})+|${TOK})!(${CELL})`, "gu");
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Known sheet names (longest first, quoted or not) are removed exactly; the pattern is the fallback for the rest. */
+export function stripSheets(t, names = []) {
+  let a = String(t);
+  for (const n of [...names].filter((x) => x).sort((x, y) => y.length - x.length)) {
+    a = a.replace(new RegExp(`(?:'${esc(n.replace(/'/g, "''"))}'|${esc(n)})!(?=\\$?[A-Z]{1,3}\\$?\\d)`, "giu"), "");
+  }
+  return a.replace(REF, "$1");
+}
 function whatifText(st, shareName) {
   const nm = (ref) => (shareName ? ref : stripSheet(ref));
   const name = (x) => (x.label ? `${x.label} (${nm(x.ref)})` : nm(x.ref));
@@ -29,13 +38,13 @@ function whatifText(st, shareName) {
   const outs = st.outputs.map((x) => (x.error ? `${name(x)} becomes the error ${x.error}` : `${name(x)} = ${x.after}`));
   return `If ${sets}: ${outs.length ? outs.join("; ") : `${st.changedCount} cells change`}.`;
 }
-export function stripGated(out, shareName) {
+export function stripGated(out, shareName, names = []) {
   if (out.kind === "whatif") {
     if (!out.structured) return "A what-if was run.";
     return whatifText(out.structured, shareName);
   }
   let a = String(out.answer);
-  if (!shareName) a = stripSheets(a);
+  if (!shareName) a = stripSheets(a, names);
   return a;
 }
 /** What a what-if's text must never contain: the "before" side of every input and output. */
@@ -145,16 +154,21 @@ export async function buildShare({ question, items, ctx, options = {}, app = { b
   const opt = { ...defaultOptions(), ...options };
   const nodes = [], citations = [], removed = [], commits = [], files = [], allowed = [], allowedNumbers = [], forbid = [];
   let whatifInputs = null, hiddenGroups = false;
+  // queries of one share see each other: what an earlier item gave away is added (on a copy, nothing is published yet)
+  // to the overlap history before the next is gated, so two filters that differ by one row cannot both pass (L1)
+  const t0 = ctx.t ?? Date.now();
+  const hist = structuredClone(ctx.hist || {});
+  const gctx = { ...ctx, hist, t: t0 };
   for (const { query, file } of items) {
     const flags = { allowRows: opt.allowRows, allowWhatIf: opt.allowWhatIf, shareName: opt.shareName, columns: file.flags?.columns || [] };
-    const out = await shareGate(query, file, flags, ctx);
+    const out = await shareGate(query, file, flags, gctx);
     if (out.refused) { removed.push({ kind: query.kind, reason: out.reason, outcome: out.outcome }); continue; }
     if (!files.includes(file)) files.push(file);
     const before = beforeValues(out);
-    out.answer = stripGated(out, opt.shareName);
+    out.answer = stripGated(out, opt.shareName, (file.parsed?.workbook?.sheets || []).map((x) => x.name));
     forbid.push(...before.filter((v) => !out.answer.includes(v))); // a value that is also a released one (or part of it) cannot be told apart
     allowed.push(out.answer);
-    if (out.commit) commits.push(out.commit);
+    if (out.commit) { commits.push(out.commit); shareHistoryAdd(hist, out.commit, t0); }
     if (/left out because they are too small/.test(out.answer)) hiddenGroups = true;
     nodes.push(...mapAnswer(out, query));
     for (const c of out.citations || []) {

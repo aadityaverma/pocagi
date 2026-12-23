@@ -426,9 +426,9 @@ test("bridge: suggest, a dry run lists every constant to confirm, approval build
 
 test("bridge: a Snapshot build computes the grid with the engine; an oversize grid is refused with the reason", async () => {
   const { id, b } = await bridge();
-  const snap = REQ(id, { mode: "snapshot", approved: ["Inputs!B1"], axes: [{ cell: "Inputs!B2", from: 0.06, to: 0.12, step: 0.005 }], inputs: [{ cell: "Inputs!B2", label: "Rate", min: 0.06, max: 0.12, step: 0.005 }] });
+  const snap = REQ(id, { mode: "snapshot", approved: ["Inputs!B1", "Inputs!B3"], axes: [{ cell: "Inputs!B2", from: 0.06, to: 0.12, step: 0.005 }], inputs: [{ cell: "Inputs!B2", label: "Rate", min: 0.06, max: 0.12, step: 0.005 }] });
   const unapproved = JSON.parse(await b.appBuild({ ...snap, approved: [], dryRun: true }));
-  assert.deepEqual(unapproved.needsApproval, ["Inputs!B1"], "Snapshot lists the typed-in cells it needs approved");
+  assert.deepEqual(unapproved.needsApproval.sort(), ["Inputs!B1", "Inputs!B3"], "Snapshot lists the typed-in cells it needs approved");
   assert.equal(JSON.parse(await b.appBuild({ ...snap, approved: [] })).ok, false);
   const dry = JSON.parse(await b.appBuild({ ...snap, dryRun: true }));
   assert.equal(dry.estimate.snapshot.combos, 13);
