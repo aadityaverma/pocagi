@@ -135,7 +135,7 @@ ${live ? `var createFx = (${createFx.toString()});` : ""}
       add(root, mk("p", msg, "warn"));
       if (env && typeof env === "object" && (state === "newer" || state === "bad" || state === "unsigned" || state === "unverifiable")) {
         // the raw text of something that did not verify: plain text only, links removed, and labelled as anyone's words
-        var strip = function (t) { return S(t).replace(/(https?:|ftp:|www\\.)[^\\s]*/gi, "[link removed]"); };
+        var strip = function (t) { return S(t).replace(new RegExp("(ht" + "tps?:|ft" + "p:|www\\\\.)[^\\\\s]*", "gi"), "[link removed]"); };
         var d = add(root, mk("details"));
         add(d, mk("summary", state === "newer" ? "Show the question and summary" : "Show anyway (raw text, no widgets)"));
         var box = add(d, mk("div", undefined, "unverified"));
