@@ -1,0 +1,105 @@
+// R4 security review: channel-2 and update-flow findings (docs/W4-security-review.md). todo = not fixed yet.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { BundlePeers, channelTransport, installBundlePeers } from "../src/release/peer.js";
+import { sha256Hex, signRecord } from "../src/release/manifest.js";
+import { Updater } from "../src/release/update.js";
+import { encodeChunk } from "../src/model_share.js";
+import { PINS, NOW, B_OLD, B_NEW, K, makeRelease, fakeStore, fakeSw, settle } from "./release_update_helpers.mjs";
+
+const TODO = { todo: true };
+
+/** A transport the test drives by hand (the adapter shape peer.js accepts). */
+function wire(over = {}) {
+  const t = {
+    out: [], closed: false, recv: () => {}, gone: () => {},
+    send(d) { t.out.push(d); }, close() { t.closed = true; t.gone(); }, isOpen: () => !t.closed, drain: async () => {},
+    onMessage(fn) { t.recv = fn; }, onOpen() {}, onClose(fn) { t.gone = fn; }, ...over,
+  };
+  return t;
+}
+const json = (o) => JSON.stringify(o);
+const hubWith = async (chunkBytes, over = {}) => {
+  const h = await sha256Hex(chunkBytes);
+  const hub = new BundlePeers({
+    store: { get: async () => chunkBytes }, committed: () => [{ build: B_NEW, manifestHash: "a".repeat(64), chunks: [h], manifest: "{}" }],
+    caps: { enabled: true }, slots: { n: 0 }, ...over,
+  });
+  return { hub, h };
+};
+
+function updater(extra = {}) {
+  const store = fakeStore();
+  const sw = fakeSw({ store });
+  sw.installedBuild = B_OLD;
+  return new Updater({ pinned: PINS, store, sw, now: () => NOW, origin: "https://pocagi.test/", ...extra });
+}
+
+test("R4-07 an unsigned peer `have` cannot block the real signed announcement for that build", TODO, async () => {
+  const rel = await makeRelease(B_NEW);
+  const u = updater({ fetch: async () => new Response("", { status: 404 }) });
+  await u.consider({ build: B_NEW, manifestHash: "f".repeat(64), from: "evil", carrier: "have" });
+  const ann = await signRecord("latest", { schema: "pocagi.latest/v1", build: B_NEW, manifestHash: rel.hash, keyId: K.release_A.keyId, ts: NOW / 1000 }, K.release_A.seed);
+  const r = await u.onAnnouncement(ann, { carrier: "origin" });
+  assert.notEqual(r.reason, "equivocation");
+});
+
+test("R4-08 a flood of unsigned `have` claims does not become a flood of origin requests", TODO, async () => {
+  let requests = 0;
+  const u = updater({ fetch: async () => { requests++; return new Response("", { status: 404 }); } });
+  await Promise.all(Array.from({ length: 200 }, (_, i) => u.consider({ build: String(20261222100000 + i), manifestHash: "e".repeat(64), carrier: "have" })));
+  assert.ok(requests <= 10, `${requests} origin requests`);
+});
+
+test("R4-09 announcements from one peer are rate limited (R0 12.1: 1 per 10 s)", TODO, async () => {
+  let seen = 0;
+  const hub = new BundlePeers({ store: {}, committed: () => [], onAnnounce: () => seen++ });
+  const t = wire();
+  hub.addPeer("evil", t);
+  for (let i = 0; i < 500; i++) t.recv(json({ t: "announce", msg: { i } }));
+  assert.ok(seen <= 2, `${seen} announcements reached the verifier`);
+});
+
+test("R4-10 a peer trickling empty frames cannot hold a chunk request open for ever", TODO, async () => {
+  const hub = new BundlePeers({ store: {}, committed: () => [], stallMs: 40, chunkSize: 1000 });
+  let seq = 0, timer;
+  const t = wire({ send(d) {
+    const m = JSON.parse(d);
+    if (m.t !== "want") return;
+    t.recv(json({ t: "meta", id: m.id, size: 1000 }));
+    timer = setInterval(() => t.recv(encodeChunk(m.id, seq++, new Uint8Array(0))), 10);
+  } });
+  hub.addPeer("evil", t);
+  const out = await Promise.race([hub.getChunk("a".repeat(64), { size: 1000 }), settle(600).then(() => "still pending")]);
+  clearInterval(timer);
+  t.close();
+  assert.equal(out, null);
+});
+
+test("R4-11 a peer that closes while the send buffer is full gives its upload slot back", TODO, async () => {
+  const { hub, h } = await hubWith(new Uint8Array(1000));
+  const ch = { readyState: "open", bufferedAmount: 1 << 30, send() {}, close() { this.readyState = "closed"; this.onclose?.(); } };
+  hub.addPeer("evil", channelTransport(ch));
+  ch.onmessage({ data: json({ t: "want", id: 1, k: "c", h }) });
+  await settle(30);
+  assert.equal(hub.slots.n, 1, "upload in progress");
+  ch.close();
+  await settle(30);
+  assert.equal(hub.slots.n, 0, "slot leaked: two such peers stop all seeding until reload");
+});
+
+test("R4-15 the daily upload budget survives a reload", TODO, () => {
+  const ls = new Map();
+  const g = () => ({ localStorage: { getItem: (k) => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v) }, navigator: {} });
+  const deps = { store: {}, committed: () => [] }; // exactly what bootRelease passes
+  installBundlePeers(deps, g()).charge("p", 150_000_000);
+  assert.equal(installBundlePeers(deps, g()).budgetLeft("p"), 0);
+});
+
+test("R4-18 an honest peer asking for chunks back to back is not disconnected", TODO, async () => {
+  const { hub, h } = await hubWith(new Uint8Array(10), { now: () => NOW });
+  const t = wire();
+  hub.addPeer("honest", t);
+  for (let id = 1; id <= 20; id++) { t.recv(json({ t: "want", id, k: "c", h })); await settle(2); }
+  assert.equal(t.closed, false, "closed for request rate after 13 wants");
+});
