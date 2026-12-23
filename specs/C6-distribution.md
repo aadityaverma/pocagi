@@ -1,6 +1,6 @@
 # C6: distribution of the pocagi companion (native agent, browser extension, mobile)
 
-Status: **draft spec, 2026-12-23. Spec only; nothing is built.** Lane C6-dist-spec (Wave 2b).
+Status: **draft spec, 2026-12-23.** Lane C6-dist-spec (Wave 2b). Built since (lane R5-sign, 2026-12-24): the artefact record of 2.1, its tooling and the download data. It rests on **D10, which is provisional until the owner confirms it**. Nothing else here is built.
 Sources: `PLAN-companion-agent.md` (the agent, its safety rules, lanes S0–S11), `PLAN-p2p-hosting-2026-12-23.md` section 9.1 and "Wave 2b", and `specs/R0-release-v1.md` (the release key, manifest, rotation and revoke rules this spec reuses).
 
 ## 0. Contents
@@ -32,13 +32,13 @@ Status of the plan's decisions, copied as the plan marks them. This spec decides
 | D7 | Companion starts now, in parallel with Wave 2 | **Decided 2026-12-23** | This lane exists because of it |
 | D8 | Native companion first, extension follows | **Proposed** (a recommendation; Aditya has not confirmed it) | Section 8 is written so the extension can follow; section 11 orders lanes native-first. If D8 flips, only the lane order changes |
 | D9 | Android: companion (seeding plus sandboxed shell). iOS: controller and approver only | **Proposed** | Section 9 follows it and gives the platform limits behind it. Android desktop-use (Accessibility Service) is **not** in D9 and is left open (13.12) |
-| D10 | One trust root: the release key signs companion and extension builds too, replacing the separate minisign key | **Proposed** | Section 2 is written on D10. Section 2.6 says what changes if it is rejected |
+| D10 | One trust root: the release key signs companion and extension builds too, replacing the separate minisign key | **Proposed; provisional until the owner confirms** | Section 2 and the R5-sign tooling are written on D10. Section 2.6 says what changes if it is rejected |
 
 Also noted, not decided here: the plan's section 9.1 says S6, Wave 5 and Wave 6 "start only with Aditya's go". This spec can be reviewed now; building from it needs that go. The companion plan's last "Needs you" line (whether public visitors are offered the download at all, or only after sign-in) is still open (13.1) and changes section 5.
 
 ## 2. One trust root: how every artefact is signed
 
-The release key of R0 (Ed25519, offline, Mac only: R0 D1 and 6.5) signs the artefacts. The rotation key signs rotation and revoke records, never artefacts. There is no second signing key (D10, proposed).
+**D10 is provisional: the owner has not confirmed it. Do not publish a signed artefact before that.** The release key of R0 (Ed25519, offline, Mac only: R0 D1 and 6.5) signs the artefacts. The rotation key signs rotation and revoke records, never artefacts. There is no second signing key (D10, proposed).
 
 ### 2.1 The artefact manifest `pocagi.artifacts/v1`
 
@@ -58,11 +58,10 @@ R0's `pocagi.release/v1` lists the web shell files. Native and store artefacts n
   "artifacts": [
     {
       "name": "pocagi-agent-aarch64-apple-darwin.tar.xz",
-      "target": "aarch64-apple-darwin",
-      "os": "macos", "arch": "arm64",
+      "platform": "macos-arm64",
+      "version": "0.1.0",
       "size": 4200000,
       "sha256": "<64 hex>",
-      "minisig": "pocagi-agent-aarch64-apple-darwin.tar.xz.minisig",
       "os_sig": { "kind": "apple-notarized", "teamId": "<10 chars>" }
     }
   ],
@@ -82,14 +81,16 @@ Rules (same style as R0 4.1: the verifier rejects the whole manifest on any viol
 | `webBuild` | Optional. The R0 web build this product was tested against. Informational |
 | `minProto` | Optional integer. The lowest web-app protocol the artefact speaks; lets the page say "update your agent" |
 | `keyId` | 16 hex, must be in the active key set with role `release` (R0 6.3) |
-| `artifacts[]` | At most 64 entries; unique `name`; sorted by `name`. `name` has no path separators. `sha256` is the hash of the exact file served, **after** OS-level signing (section 4.1) |
-| `artifacts[].minisig` | Name of the minisign-format signature file for this artefact (2.3). Optional for `ios` (the App Store ships iOS builds) |
-| `artifacts[].os_sig` | Describes the OS-level signature the installer must also check (section 4). `kind` is one of `apple-notarized`, `authenticode`, `apk-cert`, `store`, `none`. Always one value per artefact, never omitted: `none` is written out for Linux |
+| `artifacts[]` | 1 to 64 entries; unique `name`; sorted by `name` |
+| `artifacts[].name` | The file name: `[A-Za-z0-9._+-]`, no path separators, no leading dot |
+| `artifacts[].platform` | `macos-arm64`, `macos-x64`, `windows-x64`, `linux-x64`, `linux-arm64`, `android`, `chrome`, `edge`, `firefox`, `safari` or another `[a-z0-9-]` word. Taken from the target triple or extension name, or given in `--meta` |
+| `artifacts[].version`, `size`, `sha256` | Semver; size in bytes (above 0); hash of the exact file served, **after** OS-level signing (section 4.1) |
+| `artifacts[].os_sig` | The OS-level signature the installer must also check (section 4). `kind` is one of `apple-notarized`, `authenticode`, `apk-cert`, `store`, `none`. The build step writes `none` unless `--meta` says otherwise, so the key holder must set it for signed macOS and Windows files. The record verifier does not interpret it |
 | unknown fields | Allowed and covered by the signature; verifiers ignore them (same rule as R0) |
 
 Signed bytes: `"pocagi.artifacts.v1\0" || canon(m without "sig")`. `canon` is `src/share/canon.js`, as in R0 4.2, and the Rust verifier in the agent must be byte-identical to it (R0 open question 12). Another domain prefix keeps it from ever validating as a release, announcement, rotation or revoke record. Ed25519 uses strict verification, as in R0.
 
-The manifest is served at `https://pocagi.com/dl/artifacts-<product>-<build>.json`, with `latest` aliases `/dl/artifacts-<product>.json`. It is also mirrored with the artefacts (section 3.5).
+The page reads `download/artifacts.json` (`{"schema":"pocagi.download/v1","manifests":[...]}`, the signed records unchanged, one per product) with `download/SHA256SUMS` beside it (docs/release-publish.md). Only the records inside are signed: the wrapper is not, so a hostile host can leave a product out or serve an older signed record, which `installed` and `min-build` checks catch in an updater but a first-time download cannot. The record is also mirrored with the artefacts (section 3.5).
 
 ### 2.2 What reuses R0, unchanged
 
@@ -99,6 +100,8 @@ The manifest is served at `https://pocagi.com/dl/artifacts-<product>-<build>.jso
 - **No rollback**, the equivocation rule (same `build`, different manifest hash: refuse, keep the first, report), the floor (`MIN_BUILD`, baked into each product and raised at each release) and the clock bound: R0 7.1 and 7.3, applied per product.
 
 ### 2.3 minisign signatures and published checksums
+
+**Not built yet:** no `.minisig` or `SHA256SUMS.minisig` is written; `SHA256SUMS` is unsigned. The one-liners of section 6 depend on this.
 
 Companion plan rule 7 asks for minisign signatures and published checksums. Under D10 (proposed) there is no separate minisign key: the **release key is the minisign key**.
 
@@ -161,13 +164,13 @@ This follows R0 6.5 exactly (D1, decided): the release private key exists **only
 1. build      (CI or any machine)   cargo-dist produces unsigned archives + dist-manifest.json
 2. OS-sign    (owner certs, 4)      codesign + notarize (macOS); Authenticode (Windows)
 3. package    (key holder's Mac)    re-archive the OS-signed files; compute sha256 of the final bytes
-4. sign       (key holder's Mac)    scripts/artifact_manifest.mjs sign  -> pocagi.artifacts/v1 + .minisig + SHA256SUMS(+.minisig)
-5. verify     (anywhere, no key)    scripts/artifact_manifest.mjs verify <dir>   re-checks everything against the pinned public key
+4. sign       (key holder's Mac)    release_manifest.mjs artifacts build, sign, page -> pocagi.artifacts/v1 + artifacts.json + SHA256SUMS
+5. verify     (anywhere, no key)    release_manifest.mjs artifacts verify <record> --dir <dir>   re-checks everything against the pinned public key
 6. publish    (key holder, manual)  upload to the origin /dl/ and to the mirror (3.5); then flip /dl/latest
 ```
 
 - Steps 1 and 5 run without the key. Step 5 is also what the download page's CI check and any third party can run.
-- `sign` verifies its own output against the pinned public key before writing it (R0 6.5.2), and refuses to sign a manifest whose `build` is not above the last one it wrote (a local monotonic file on the Mac).
+- `sign` re-checks the directory against the record and verifies its own output against the pinned public key before writing it (R0 6.5.2). Still to build: refusing a `build` not above the last one signed (a local monotonic file on the Mac).
 - Seed handling is R0 6.5.3: macOS Keychain, then stdin, then an env var named by `--seed-env`; never a file in the repo, never a command-line argument.
 - Notarization needs a Mac anyway (section 4.1), so steps 2 to 4 for macOS naturally sit with the key holder. Windows Authenticode may be done by a signing service (4.2); the signed file then comes back to the Mac for step 3.
 - **Nothing publishes without Aditya.** A tag push, an upload and the `latest` flip are separate manual steps (the standing no-push, no-deploy rule extends to releases).
@@ -500,7 +503,7 @@ Lane names are the plan's where it has one (S6, R5-ext, R5-seed, R5-sign, R6-*).
 | **C1-agent-core (running)** | Embed `version` and `build` (a build-time constant), a `--version` that prints both and the pinned `keyId`s. No other change | — | `pocagi-agent --version` prints them |
 | **C2-policy (running)** | Nothing for C6. Update approval must be a role-gated, window-only action: the approval queue must carry an "update" request type that cannot be raised or approved by a remote caller | — | A test that no MCP tool or remote peer can approve an update |
 | **S6-dist-config** (companion plan S6, part 1) | `agent/Cargo.toml` and `dist-workspace.toml` of 3.2; GitHub Actions workflow to a draft release; the `README`, `VERSION` and `LICENSE` in archives | C1 builds | CI builds all five targets and uploads unsigned archives plus `dist-manifest.json`; no release is published |
-| **R5-sign** (plan) | `scripts/artifact_manifest.mjs` with `build`, `sign`, `verify`, `announce` as R0 6.5.2 for the release manifest; the `.minisig` and `SHA256SUMS` writers; fixture keys only; guard against fixture `keyId` in production pins; the signer's monotonic-build file; the Mac-side wrapper that checks CI provenance (3.4) | C6 spec, R1 tools | Fixture-key signed artefacts verify with `minisign -V`, with `artifact_manifest.mjs verify`, and with the Rust verifier; tamper, older build, wrong key and unknown schema are refused |
+| **R5-sign** (plan; `build`, `sign`, `verify`, `page` and `SHA256SUMS` built, the rest open) | `scripts/artifact_manifest.mjs` with `build`, `sign`, `verify`, `announce` as R0 6.5.2 for the release manifest; the `.minisig` and `SHA256SUMS` writers; fixture keys only; guard against fixture `keyId` in production pins; the signer's monotonic-build file; the Mac-side wrapper that checks CI provenance (3.4) | C6 spec, R1 tools | Fixture-key signed artefacts verify with `minisign -V`, with `artifact_manifest.mjs verify`, and with the Rust verifier; tamper, older build, wrong key and unknown schema are refused |
 | **C9-update** (new; Rust, in `agent/src/update.rs`) | The Rust verifier of 2.2 (canon-identical to JS, pinned keys from `release/keys.json`, active set, rotation, revoke, floor, clock bound, equivocation); the check, the approval request, the apply and swap of 7.3, `pocagi-agent.prev`, the revoke fallback and "paused" state, the OS-signature checks of section 4 | C1, C2, R5-sign vectors | Unit tests on the shared vectors; an apply test with a fixture key over a temp directory; rollback and revoke fallback tests; a test that an older manifest and an older archive are refused |
 | **S6-download** (new; the download page) | `download.html` and script (detection of 5.2, tables, one-liners with the key filled from the committed `keys.json`), `install.sh`, `install.ps1` and their tests: the detection matrix (user agents), the one-liner contains no pipe-to-shell, install script refuses a bad signature, refuses a downgrade, never writes autostart entries | R5-sign | Detection tests per platform; script tests in a temp HOME with fixture-signed archives; a static check that fails if any page text contains `\| sh`, `\| bash`, `iex` or `Invoke-Expression` |
 | **R5-ext** (plan) | The extension of section 8, including the verified shell copy, the `sw.js` check, offscreen seeding, permissions list, per-browser builds, and store listing text | R0, the `sw` field (R1 follow-up), R5-sign | The extension boots a test shell with a blocked origin, refuses a wrong-key or tampered `sw.js` fixture, and the permission list equals 8.3 |

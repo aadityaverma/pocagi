@@ -19,11 +19,17 @@
 //   check-publish <dir> --build STAMP
 //       The deploy gate: when <dir>/sw.js carries release pins, <dir>/release/ must hold a matching signed manifest,
 //       announcement and chunks. An unpinned sw.js needs nothing.
-//   pins [--file web_demo/sw.js] [--keys release/keys.json]
-//       Replaces __PINNED_KEYS__ (JSON array literal) and __MIN_BUILD__ (14 digits, put it inside quotes) in a bundle.
-//       No placeholder present: no-op. Placeholder present and keys missing or invalid: error.
+//   pins [--file web_demo/sw.js] [--keys release/keys.json] [--records release]
+//       Replaces __PINNED_KEYS__ (JSON array literal), __MIN_BUILD__ (14 digits, put it inside quotes) and __REVOKED__
+//       ({builds, keys} from every verified revoke-<seq>.json in --records, $POCAGI_RELEASE_RECORDS or the keys file's
+//       directory, and its past/ subdirectory) in a bundle. No placeholder present: no-op. Placeholder present and keys
+//       missing or invalid, or a revoke record that does not verify: error.
+//   artifacts build|sign|verify|page ...
+//       Companion and extension files (pocagi.artifacts/v1): see scripts/artifact_manifest.mjs.
 //
-// keys.json is PUBLIC: {"keys":[{"keyId","pk","role":"release"|"rotation"}], "minBuild":"<14 digits>"}.
+// keys.json is PUBLIC: {"keys":[{"keyId","pk","role":"release"|"rotation"}], "minBuild":"<14 digits>",
+// "pastRotationKeys":[{"keyId","pk"}]}. pastRotationKeys are replaced rotation keys: they are never pinned, they only
+// let `pins` keep verifying the revoke records they signed.
 // A private key never lives in this repo. Fixture (TEST ONLY) key ids are refused by build, sign, announce and pins.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -32,7 +38,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { canon } from "../src/share/canon.js";
 import { publicKeyHex, peerId, signBytes, verifyBytes, fromHex, toHex } from "../src/share/sign.js";
-import { applyTrust, newTrustState } from "../src/release/manifest.js";
+import { applyTrust, newTrustState, verifyRevoke } from "../src/release/manifest.js";
 
 export const SCHEMA = "pocagi.release/v1";
 export const CHUNK_SIZE = 262144;
@@ -158,7 +164,19 @@ export async function loadKeys(file, { allowFixture = false, needRotation = true
   if (!j.keys.some((k) => k.role === "release")) fail(`${file}: no release key`);
   if (needRotation && !j.keys.some((k) => k.role === "rotation")) fail(`${file}: no rotation key`);
   if (j.minBuild !== undefined && !/^\d{14}$/.test(j.minBuild)) fail(`${file}: minBuild must be 14 digits`);
-  return { keys: j.keys.map(({ keyId, pk, role }) => ({ keyId, pk, role })), minBuild: j.minBuild };
+  const past = j.pastRotationKeys ?? [];
+  if (!Array.isArray(past)) fail(`${file}: pastRotationKeys must be an array`);
+  for (const k of past) {
+    if (!k || !/^[0-9a-f]{16}$/.test(k.keyId) || !/^[0-9a-f]{64}$/.test(k.pk) || k.keyId !== await peerId(k.pk)) fail(`${file}: malformed pastRotationKeys entry`);
+    if (seen.has(k.keyId)) fail(`${file}: past rotation key ${k.keyId} is still pinned or listed twice`);
+    seen.add(k.keyId);
+    if (!allowFixture && (fx.has(k.keyId) || k.fixture === true)) fail(`${file}: key ${k.keyId} is a TEST ONLY fixture key and must never be used for a release`);
+  }
+  return {
+    keys: j.keys.map(({ keyId, pk, role }) => ({ keyId, pk, role })),
+    minBuild: j.minBuild,
+    pastRotationKeys: past.map(({ keyId, pk }) => ({ keyId, pk, role: "rotation" })),
+  };
 }
 
 function pickReleaseKey(keys, keyId) {
@@ -300,7 +318,7 @@ export function readSeed({ seedStdin = false, seedEnv, keychain = true, service 
 }
 
 // ---- sign ----------------------------------------------------------------------------------------------------
-async function pinnedFor(seed, keys, expectKeyId, what) {
+export async function pinnedFor(seed, keys, expectKeyId, what) {
   const pk = await publicKeyHex(seed);
   const keyId = await peerId(pk);
   const pinned = keys.keys.find((k) => k.keyId === keyId && k.pk === pk && k.role === "release");
@@ -408,6 +426,47 @@ async function checkRecords(dir, keys) {
   return names;
 }
 
+/**
+ * {builds, keys} of every revoke record in `dir` and `dir`/past, each verified against a pinned or past rotation key.
+ * A record that does not verify is an error: a revoke is never dropped silently. No replay check: this is a union, and
+ * seq starts again after a rotation-key change.
+ */
+export async function loadRevoked(dir, keys) {
+  const builds = new Set(), revokedKeys = new Map();
+  const state = newTrustState({ pinned: [...keys.keys, ...(keys.pastRotationKeys ?? [])] });
+  for (const d of dir ? [dir, path.join(dir, "past")] : []) {
+    if (!fs.existsSync(d)) continue;
+    for (const name of fs.readdirSync(d).sort()) {
+      const m = RECORD_RE.exec(name);
+      if (!m || m[1] !== "revoke") continue;
+      const file = path.join(d, name);
+      const rec = readJson(file, "record");
+      if (rec.seq !== Number(m[2])) fail(`${file}: seq does not match the file name`);
+      const v = await verifyRevoke(rec, state);
+      if (!v.ok) fail(`${file}: ${v.reason}${v.detail ? ` (${v.detail})` : ""}${v.reason === "unknown-key" ? ": if the rotation key was replaced, list the old one in pastRotationKeys" : ""}`);
+      for (const b of rec.builds) builds.add(b);
+      for (const k of rec.keys) {
+        const e = k.validUntilBuild ? { keyId: k.keyId, validUntilBuild: k.validUntilBuild } : { keyId: k.keyId };
+        revokedKeys.set(`${e.keyId}/${e.validUntilBuild ?? ""}`, e);
+      }
+    }
+  }
+  return { builds: [...builds].sort(), keys: [...revokedKeys.keys()].sort().map((k) => revokedKeys.get(k)) };
+}
+
+// The literal the pin step writes for __REVOKED__ (no entry contains "]").
+const REVOKED_RE = /\{"builds":\[[^\]]*\],"keys":\[[^\]]*\]\}/;
+
+/** A published revoke record that sw.js was not stamped with means sw.js was pinned before the record existed. */
+async function checkStamp(swText, rel, keys) {
+  const found = REVOKED_RE.exec(swText);
+  if (!found) return;
+  const stamped = JSON.parse(found[0]);
+  const have = new Set([...stamped.builds, ...stamped.keys.map((k) => canon(k))]);
+  const want = await loadRevoked(rel, keys);
+  if ([...want.builds, ...want.keys.map((k) => canon(k))].some((x) => !have.has(x))) fail("sw.js REVOKED does not cover the published revoke records: run the pin step again on a fresh sw.js");
+}
+
 /** Writes <dir>/release/ from a signed manifest that matches <dir>. Nothing is written unless everything verifies. */
 export async function publishRelease(dir, { manifestFile, latestFile, keys, recordsDir }) {
   const m = readJson(manifestFile, "manifest");
@@ -465,26 +524,31 @@ export async function checkPublished(dir, build) {
     if (!fs.existsSync(c) || sha256hex(fs.readFileSync(c)) !== h) fail(`chunk ${h} is missing or wrong under ${rel}/chunk`);
   }
   await checkRecords(rel, keys);
+  await checkStamp(fs.readFileSync(sw, "utf8"), rel, keys);
   return { pinned: true };
 }
 
 // ---- pin substitution ----------------------------------------------------------------------------------------
 export const PIN_PLACEHOLDER = "__PINNED_KEYS__";
 export const MIN_PLACEHOLDER = "__MIN_BUILD__";
+export const REVOKED_PLACEHOLDER = "__REVOKED__";
+const PLACEHOLDERS = [PIN_PLACEHOLDER, MIN_PLACEHOLDER, REVOKED_PLACEHOLDER];
+const hasPlaceholder = (text) => PLACEHOLDERS.some((p) => text.includes(p));
 
 /** Returns the text with placeholders replaced; text with no placeholder is returned unchanged. */
-export function substitutePins(text, keys, minBuild) {
-  if (!text.includes(PIN_PLACEHOLDER) && !text.includes(MIN_PLACEHOLDER)) return text;
+export function substitutePins(text, keys, minBuild, revoked = { builds: [], keys: [] }) {
+  if (!hasPlaceholder(text)) return text;
   if (!keys) fail("placeholders present but no pinned keys");
   if (text.includes(MIN_PLACEHOLDER) && !/^\d{14}$/.test(minBuild ?? "")) fail("__MIN_BUILD__ present but no minBuild (keys.json or --min-build)");
   const lit = JSON.stringify(keys.keys.map(({ keyId, pk, role }) => ({ keyId, pk, role })));
-  const out = text.split(PIN_PLACEHOLDER).join(lit).split(MIN_PLACEHOLDER).join(minBuild ?? "");
-  if (out.includes(PIN_PLACEHOLDER) || out.includes(MIN_PLACEHOLDER)) fail("placeholder left after substitution");
+  const out = text.split(PIN_PLACEHOLDER).join(lit).split(MIN_PLACEHOLDER).join(minBuild ?? "")
+    .split(REVOKED_PLACEHOLDER).join(JSON.stringify({ builds: revoked.builds, keys: revoked.keys }));
+  if (hasPlaceholder(out)) fail("placeholder left after substitution");
   return out;
 }
 
 // ---- CLI -----------------------------------------------------------------------------------------------------
-function parseArgs(argv, spec) {
+export function parseArgs(argv, spec) {
   const pos = [], opt = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -496,8 +560,8 @@ function parseArgs(argv, spec) {
   }
   return { pos, opt };
 }
-const SEED_OPTS = { "seed-stdin": "bool", "seed-env": "str", "no-keychain": "bool", "keychain-service": "str" };
-const seedOptsOf = (o) => ({ seedStdin: !!o["seed-stdin"], seedEnv: o["seed-env"], keychain: !o["no-keychain"], service: o["keychain-service"] ?? KEYCHAIN_SERVICE });
+export const SEED_OPTS = { "seed-stdin": "bool", "seed-env": "str", "no-keychain": "bool", "keychain-service": "str" };
+export const seedOptsOf = (o) => ({ seedStdin: !!o["seed-stdin"], seedEnv: o["seed-env"], keychain: !o["no-keychain"], service: o["keychain-service"] ?? KEYCHAIN_SERVICE });
 const KEYS_DEFAULT = "release/keys.json";
 const write = (file, text) => { fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true }); fs.writeFileSync(file, text); };
 
@@ -574,19 +638,24 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
       return 0;
     }
     case "pins": {
-      const { opt } = parseArgs(rest, { file: "str", keys: "str", "min-build": "str" });
+      const { opt } = parseArgs(rest, { file: "str", keys: "str", "min-build": "str", records: "str" });
       const file = opt.file ?? "web_demo/sw.js";
       const text = fs.readFileSync(file, "utf8");
-      if (!text.includes(PIN_PLACEHOLDER) && !text.includes(MIN_PLACEHOLDER)) { io.out(`no pin placeholders in ${file}\n`); return 0; }
-      const keys = await loadKeys(opt.keys ?? KEYS_DEFAULT);
-      const out = substitutePins(text, keys, opt["min-build"] ?? keys.minBuild);
+      if (!hasPlaceholder(text)) { io.out(`no pin placeholders in ${file}\n`); return 0; }
+      const keysFile = opt.keys ?? KEYS_DEFAULT;
+      const keys = await loadKeys(keysFile);
+      const recordsDir = opt.records ?? (process.env.POCAGI_RELEASE_RECORDS || path.dirname(keysFile));
+      const revoked = text.includes(REVOKED_PLACEHOLDER) ? await loadRevoked(recordsDir, keys) : undefined;
+      const out = substitutePins(text, keys, opt["min-build"] ?? keys.minBuild, revoked);
       fs.writeFileSync(file + ".tmp", out);
       fs.renameSync(file + ".tmp", file);
       io.out(`pinned ${keys.keys.length} keys into ${file}\n`);
+      if (revoked) io.out(`stamped ${revoked.builds.length} revoked builds and ${revoked.keys.length} revoked keys\n`);
       return 0;
     }
+    case "artifacts": return (await import("./artifact_manifest.mjs")).main(rest, io);
     default:
-      throw new UsageError("usage: release_manifest.mjs build|sign|verify|announce|publish|check-publish|pins ...");
+      throw new UsageError("usage: release_manifest.mjs build|sign|verify|announce|publish|check-publish|pins|artifacts ...");
   }
 }
 
