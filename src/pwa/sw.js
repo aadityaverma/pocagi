@@ -13,8 +13,8 @@
 // check, unregisters itself, clears pocagi-shell-* caches and reloads.
 //
 // Release pins (spec R0 section 6.2): the pin step of build.sh (scripts/release_manifest.mjs pins) replaces the
-// two placeholders below with the pinned public keys (a JSON array literal) and the MIN_BUILD floor. An unstamped
-// dev sw.js has neither: staging and verification are then off and the worker behaves as it did before.
+// placeholders below with the pinned public keys (a JSON array literal), the MIN_BUILD floor and the revoke list. An
+// unstamped dev sw.js has none: staging and verification are then off and the worker behaves as it did before.
 //
 // Staging (R0 section 10): pages stage verified chunks and talk to this worker by postMessage; the worker
 // re-verifies at stage-commit and serves only committed builds (src/pwa/staging.js). sw.js itself always comes
@@ -35,7 +35,9 @@ const CACHE = PREFIX + BUILD;
 const PINNED_KEYS = typeof __PINNED_KEYS__ === "undefined" ? [] : __PINNED_KEYS__;
 const MIN_BUILD_RAW = "__MIN_BUILD__";
 const MIN_BUILD = /^\d{14}$/.test(MIN_BUILD_RAW) ? MIN_BUILD_RAW : null;
-const REVOKED = { builds: [], keys: [] }; // filled by an origin deploy that revokes something (7.2)
+// Stamped by the pin step with every verified revoke record (7.2). Unlike trust kept from records, it survives a change
+// of the rotation pin.
+const REVOKED = typeof __REVOKED__ === "undefined" ? { builds: [], keys: [] } : __REVOKED__;
 const STAGING_POSSIBLE = PINNED_KEYS.length > 0 && /^\d{14}$/.test(BUILD);
 
 async function broadcast(msg) {
