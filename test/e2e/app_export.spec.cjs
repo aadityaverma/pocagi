@@ -164,7 +164,12 @@ test("Snapshot: the size is shown before building, the file is tiny, and values 
   const prev = await until(d.page, (x) => settled(x) && x.mode === "snapshot" && x.estimateBytes, "no size estimate");
   expect(prev.snapshot).toBe(13 * 1 * 8); // 13 points x 1 output x 8 bytes, shown before building
   expect(prev.estimateBytes).toBeLessThan(25_000);
-  expect(prev.canBuild, "a Snapshot embeds no typed-in cells, so nothing needs approving").toBe(true);
+  // M2: a Snapshot grid is computed from the typed-in cells and can reveal one, so they need the same approval as Live
+  expect(prev.canBuild, "typed-in cells behind the grid are not approved yet").toBe(false);
+  expect(prev.needsApproval.sort()).toEqual(["Inputs!B1", "Inputs!B3"]);
+  await cmd(d.page, "approve:all");
+  await cmd(d.page, "confirm");
+  await until(d.page, (x) => settled(x) && x.needsApproval.length === 0 && x.canBuild, "approving the typed-in cells did not enable Build");
   await d.page.screenshot({ path: `${SHOTS}/app_export_snapshot_dialog.png` });
   // an oversize grid is refused with the reason, before anything is built
   await cmd(d.page, "input:Inputs!B2|Interest rate|0.0001|0.5|0.00001");
