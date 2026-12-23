@@ -28,9 +28,12 @@ class MainActivity : Activity() {
         column.addView(optIn)
         column.button("STOP everything") {
             attempt {
-                Agent.call("stop")
-                stopService(Intent(this, CompanionService::class.java))
-                refresh()
+                try {
+                    Agent.call("stop")
+                } finally {
+                    stopService(Intent(this, CompanionService::class.java))
+                    refresh()
+                }
             }
         }
         column.button("Resume") {

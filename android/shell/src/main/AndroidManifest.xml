@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      No permissions at all. Above all no INTERNET: a command cannot open a
+      socket. No activity, no receiver, so nothing starts it on boot.
+      The companion declares the same signature permission, so that either
+      install order grants it.
+    -->
+    <permission
+        android:name="com.pocagi.companion.shell.permission.RUN"
+        android:protectionLevel="signature" />
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="@string/app_name">
+
+        <!-- Exported so another app can bind; the permission and a signature
+             check on every message leave only the companion. -->
+        <service
+            android:name=".ShellService"
+            android:exported="true"
+            android:permission="com.pocagi.companion.shell.permission.RUN" />
+    </application>
+</manifest>

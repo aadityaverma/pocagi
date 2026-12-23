@@ -1,12 +1,15 @@
 //! JNI for `com.pocagi.companion.NativeBridge`. All logic is in
 //! [`pocagi_agent::mobile`]; this converts strings and calls the Kotlin
-//! `KeyGuard`, which holds the Android Keystore keys.
+//! `KeyGuard`, which holds the Android Keystore keys, and `CommandShell`, the
+//! binding to the shell app.
 
 use jni::objects::{GlobalRef, JByteArray, JObject, JString, JValue};
+use jni::sys::jlong;
 use jni::sys::jstring;
 use jni::{JNIEnv, JavaVM};
 use pocagi_agent::keyguard::KeyGuard;
-use pocagi_agent::mobile::Mobile;
+use pocagi_agent::mobile::{parse_result, CommandShell, Mobile};
+use pocagi_agent::proto::CommandOutput;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
@@ -49,6 +52,59 @@ fn java_guard(env: &mut JNIEnv, guard: &JObject) -> Result<Arc<dyn KeyGuard>, jn
     Ok(Arc::new(JavaGuard { vm: env.get_java_vm()?, guard: env.new_global_ref(guard)? }))
 }
 
+struct JavaShell {
+    vm: JavaVM,
+    shell: GlobalRef,
+}
+
+impl JavaShell {
+    /// Call into Kotlin with a local frame; a thrown exception is an error.
+    fn with<T>(&self, f: impl FnOnce(&mut JNIEnv) -> Result<T, jni::errors::Error>) -> Result<T, String> {
+        let mut env = self.vm.attach_current_thread().map_err(|e| e.to_string())?;
+        let result = env.with_local_frame(8, f);
+        result.map_err(|e: jni::errors::Error| {
+            let _ = env.exception_clear();
+            format!("shell: {e}")
+        })
+    }
+
+    fn flag(&self, name: &str) -> Result<bool, String> {
+        self.with(|env| env.call_method(&self.shell, name, "()Z", &[])?.z())
+    }
+}
+
+impl CommandShell for JavaShell {
+    fn connected(&self) -> bool {
+        self.flag("connected").unwrap_or(false)
+    }
+
+    fn run(&self, command: &str, timeout_ms: u64, max_output: usize) -> Result<CommandOutput, String> {
+        let reply = self.with(|env| {
+            let command = env.new_string(command)?;
+            let out = env
+                .call_method(
+                    &self.shell,
+                    "run",
+                    "(Ljava/lang/String;JI)Ljava/lang/String;",
+                    &[JValue::Object(&command), JValue::Long(timeout_ms as jlong), JValue::Int(max_output as i32)],
+                )?
+                .l()?;
+            let text: String = env.get_string(&JString::from(out))?.into();
+            Ok(text)
+        })?;
+        parse_result(&reply)
+    }
+
+    fn kill_all(&self) -> bool {
+        // No answer is not a confirmation.
+        self.flag("killAll").unwrap_or(false)
+    }
+}
+
+fn java_shell(env: &mut JNIEnv, shell: &JObject) -> Result<Arc<dyn CommandShell>, jni::errors::Error> {
+    Ok(Arc::new(JavaShell { vm: env.get_java_vm()?, shell: env.new_global_ref(shell)? }))
+}
+
 static APP: OnceLock<Mobile> = OnceLock::new();
 
 fn string(env: &mut JNIEnv, s: &JString) -> Option<String> {
@@ -68,6 +124,7 @@ pub extern "system" fn Java_com_pocagi_companion_NativeBridge_nativeOpen<'l>(
     files_dir: JString<'l>,
     release_key: JString<'l>,
     guard: JObject<'l>,
+    shell: JObject<'l>,
 ) -> jstring {
     let (Some(dir), Some(key)) = (string(&mut env, &files_dir), string(&mut env, &release_key)) else {
         return reply(&mut env, "bad arguments");
@@ -77,9 +134,13 @@ pub extern "system" fn Java_com_pocagi_companion_NativeBridge_nativeOpen<'l>(
             Ok(g) => g,
             Err(e) => return reply(&mut env, &e.to_string()),
         };
+        let shell = match java_shell(&mut env, &shell) {
+            Ok(s) => s,
+            Err(e) => return reply(&mut env, &e.to_string()),
+        };
         match Mobile::open(Path::new(&dir), &key, guard) {
             Ok(m) => {
-                let _ = APP.set(m);
+                let _ = APP.set(m.with_shell(shell));
             }
             Err(e) => return reply(&mut env, &e),
         }

@@ -22,14 +22,18 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The foreground service: it fetches release files only while its notification
- * is up and the network is unmetered Wi-Fi. No peer connection exists on
- * Android yet, so nothing is uploaded.
+ * is up and the network is unmetered Wi-Fi, and holds the binding to the shell
+ * app for as long as the owner asked for the shell. No peer connection exists
+ * on Android yet, so nothing is uploaded.
  */
 class CompanionService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var worker: ScheduledExecutorService? = null
     private var watching = false
     private var onWifi = false
+
+    /** Set from the shell screen; never saved, so a restart starts without it. */
+    private var shell = false
 
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
@@ -52,13 +56,23 @@ class CompanionService : Service() {
         showForeground()
         try {
             Agent.open(this)
-            if (intent?.action == ACTION_STOP) Agent.call("stop")
+            when (intent?.action) {
+                ACTION_STOP -> Agent.call("stop")
+                ACTION_SHELL_ON -> shell = true
+                ACTION_SHELL_OFF -> {
+                    shell = false
+                    ShellLink.unbind(this)
+                }
+            }
             val status = Agent.status()
-            if (!SeedGate.mayRunService(status.getBoolean("opted_in"), status.getBoolean("stopped"), notificationsShown())) {
+            val optedIn = status.getBoolean("opted_in")
+            if (!SeedGate.mayRunService(optedIn, status.getBoolean("stopped"), notificationsShown(), shell)) {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            if (shell) ShellLink.bind(this)
             watch()
+            notifications().notify(NOTIFICATION_ID, notification())
         } catch (e: Exception) {
             Log.e(TAG, "cannot run", e)
             stopSelf()
@@ -119,7 +133,13 @@ class CompanionService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(if (onWifi) "Keeping release files (Wi-Fi)" else "Waiting for unmetered Wi-Fi")
+            .setContentText(
+                when {
+                    shell -> "Shell on. Each command needs your approval."
+                    onWifi -> "Keeping release files (Wi-Fi)"
+                    else -> "Waiting for unmetered Wi-Fi"
+                },
+            )
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())
@@ -137,6 +157,7 @@ class CompanionService : Service() {
             watching = false
         }
         worker?.shutdownNow()
+        ShellLink.unbind(this)
         // No notification, no seeding. Ends a running fetch at its next request.
         try {
             Agent.call("network", "unmetered_wifi" to false)
@@ -152,6 +173,8 @@ class CompanionService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.pocagi.companion.STOP"
+        const val ACTION_SHELL_ON = "com.pocagi.companion.SHELL_ON"
+        const val ACTION_SHELL_OFF = "com.pocagi.companion.SHELL_OFF"
         private const val CHANNEL = "companion"
         private const val NOTIFICATION_ID = 1
         private const val SYNC_HOURS = 6L

@@ -23,6 +23,13 @@ class JailTest {
 
     private val guard = KeyGuard(SecretKeySpec(ByteArray(32) { 1 }, "HmacSHA256"), SecretKeySpec(ByteArray(32) { 2 }, "AES"))
 
+    /** The shell app is not installed: the built-ins answer. */
+    private object NoShell : CommandShell {
+        override fun connected() = false
+        override fun run(command: String, timeoutMs: Long, maxOutput: Int) = "!no shell"
+        override fun killAll() = true
+    }
+
     private fun call(json: String) = NativeBridge.nativeCall(json)
 
     /** Queue and approve one command; the reply of the approval. */
@@ -46,7 +53,7 @@ class JailTest {
     fun commandsStayInTheSandboxAndATamperedStateRefusesAll() {
         assumeTrue("needs the host library", System.getProperty("pocagi.hostLib") != null)
         val files = folder.newFolder("files")
-        assertEquals("", NativeBridge.nativeOpen(files.absolutePath, "", guard))
+        assertEquals("", NativeBridge.nativeOpen(files.absolutePath, "", guard, NoShell))
         val agent = File(files, "agent").canonicalFile
         val link = File(files, "sandbox/link").toPath()
         java.nio.file.Files.createSymbolicLink(link, agent.toPath())

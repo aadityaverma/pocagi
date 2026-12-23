@@ -9,9 +9,12 @@ object SeedGate {
     fun unmeteredWifi(net: NetState?): Boolean =
         net != null && net.wifi && net.notMetered && !net.cellular
 
-    /** The service runs only when asked for, not stopped, and able to show itself. */
-    fun mayRunService(optedIn: Boolean, stopped: Boolean, notificationsShown: Boolean): Boolean =
-        optedIn && !stopped && notificationsShown
+    /**
+     * The service runs only when asked for (to seed, or to hold the shell), not
+     * stopped, and able to show itself.
+     */
+    fun mayRunService(optedIn: Boolean, stopped: Boolean, notificationsShown: Boolean, shell: Boolean = false): Boolean =
+        (optedIn || shell) && !stopped && notificationsShown
 
     fun maySeed(optedIn: Boolean, stopped: Boolean, notificationsShown: Boolean, net: NetState?): Boolean =
         mayRunService(optedIn, stopped, notificationsShown) && unmeteredWifi(net)

@@ -8,19 +8,21 @@
 //! call it, never anything that arrives over a network. Every command waits for
 //! an approval of its exact text.
 //!
-//! **No program is ever run.** A command is one of the built-ins in [`ops`], so
-//! the folder jail is what bounds it: nothing can reach `files/agent` (grants,
-//! audit log, device key). There is no shell, because no process that runs
-//! arbitrary code as this app could be kept out of that folder.
+//! **This app runs no program.** A real shell is a second app with its own
+//! Android user ([`CommandShell`]), so nothing it runs can reach `files/agent`
+//! (grants, audit log, device key). Without that app a command is one of the
+//! built-ins in [`ops`], and the folder jail is what bounds it.
 //!
 //! **Tamper evidence.** The state file (opt-in, kill switch, grants) carries a
 //! MAC and the audit log is a hash chain with a MACed head, both under a
 //! [`KeyGuard`] key, and the device key is sealed with it. On any mismatch everything is refused
 //! until the app's storage is cleared; the files are left as evidence.
 
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Instant;
 
 use ed25519_dalek::SigningKey;
 use rand::RngCore;
@@ -35,16 +37,21 @@ use crate::policy::{
     hex_decode, hex_encode, peer_from_hex, peer_to_hex, Approver, Decision as PolicyDecision, Grant, GrantSpec,
     OwnerConsole, PeerKey, Policy, PolicyConfig, PolicyEngine, Role, SystemClock, Tool, ToolArgs,
 };
-use crate::proto::{AuditEntry, Decision, Peer};
+use crate::proto::{AuditEntry, CommandOutput, Decision, Peer};
 use crate::seed::manifest::ReleaseKey;
 use crate::seed::origin::OriginClient;
 use crate::seed::store::ChunkStore;
 use crate::seed::{SeedConfig, Seeder, UploadSlots};
 
 mod ops;
+mod shell;
+
+pub use shell::{parse_result, CommandShell};
 
 const MAX_COMMAND: usize = 4096;
 const MAX_SUMMARY: usize = 500;
+const SHELL_TIMEOUT_MS: u64 = 30_000;
+const MAX_OUTPUT: usize = 64 * 1024;
 
 /// Seeding is wanted only with the owner's opt-in, on unmetered Wi-Fi, and
 /// while the kill switch is off.
@@ -115,6 +122,11 @@ pub struct Mobile {
     flags: Mutex<Flags>,
     pairing: Mutex<Option<PairingSession>>,
     syncing: Mutex<()>,
+    shell: Option<Arc<dyn CommandShell>>,
+    /// Where each pending request will run, as its asker was told: shell or not.
+    in_shell: Mutex<HashMap<String, bool>>,
+    /// Held while a shell command runs: one at a time.
+    running: Mutex<()>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -237,11 +249,24 @@ impl Mobile {
             flags: Mutex::new(Flags { saved, written, unmetered_wifi: false }),
             pairing: Mutex::new(None),
             syncing: Mutex::new(()),
+            shell: None,
+            in_shell: Mutex::new(HashMap::new()),
+            running: Mutex::new(()),
         };
         if app.audit.is_some() {
             app.log("agent.start", "opened", None, Decision::Allow, None, 0)?;
         }
         Ok(app)
+    }
+
+    /// Commands run in `shell` while it is connected.
+    pub fn with_shell(mut self, shell: Arc<dyn CommandShell>) -> Mobile {
+        self.shell = Some(shell);
+        self
+    }
+
+    fn connected_shell(&self) -> Option<&Arc<dyn CommandShell>> {
+        self.shell.as_ref().filter(|s| s.connected())
     }
 
     /// Why everything is refused, if the stored files stopped checking out.
@@ -254,6 +279,9 @@ impl Mobile {
         self.console.pause_all();
         self.console.set_seeding(false, "tamper check");
         *lock(&self.pairing) = None;
+        if let Some(shell) = &self.shell {
+            shell.kill_all();
+        }
         format!("refusing everything: {why}")
     }
 
@@ -335,11 +363,16 @@ impl Mobile {
     }
 
     fn log(&self, tool: &str, summary: &str, cwd: Option<&Path>, decision: Decision, exit_code: Option<i32>, ms: u64) -> Result<(), String> {
+        self.log_for(self.device, tool, summary, cwd, decision, exit_code, ms)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn log_for(&self, who: PeerKey, tool: &str, summary: &str, cwd: Option<&Path>, decision: Decision, exit_code: Option<i32>, ms: u64) -> Result<(), String> {
         let audit = self.audit.as_ref().ok_or("audit log: did not check out")?;
         audit
             .append(&AuditEntry {
                 ts_ms: now_ms(),
-                peer: Peer::new(peer_to_hex(&self.device), "this phone"),
+                peer: Peer::new(peer_to_hex(&who), if who == self.device { "this phone" } else { "paired device" }),
                 tool: tool.into(),
                 summary: summary.chars().take(MAX_SUMMARY).collect(),
                 cwd: cwd.map(|p| p.display().to_string()),
@@ -438,6 +471,7 @@ impl Mobile {
             "builds": self.held_builds(),
             "device": peer_to_hex(&self.device),
             "sandbox": self.sandbox.display().to_string(),
+            "shell": self.connected_shell().is_some(),
         })
     }
 
@@ -446,14 +480,23 @@ impl Mobile {
     /// End a running command, refuse new ones, stop seeding and drop any
     /// pairing. Stays so across restarts until [`resume`](Self::resume).
     pub fn stop(&self) -> Result<(), String> {
-        let mut f = lock(&self.flags);
-        f.saved.stopped = true;
-        self.console.pause_all();
-        self.apply_seeding(&f);
-        *lock(&self.pairing) = None;
-        let logged = self.log("agent.stop", "kill switch", None, Decision::Allow, None, 0);
-        let saved = f.saved.clone();
-        self.save(&mut f, saved).and(logged)
+        let saved = {
+            let mut f = lock(&self.flags);
+            f.saved.stopped = true;
+            self.console.pause_all();
+            self.apply_seeding(&f);
+            *lock(&self.pairing) = None;
+            let logged = self.log("agent.stop", "kill switch", None, Decision::Allow, None, 0);
+            let saved = f.saved.clone();
+            self.save(&mut f, saved).and(logged)
+        };
+        // Outside the lock: this waits for the other app.
+        if self.shell.as_ref().is_some_and(|s| !s.kill_all()) {
+            let why = "the shell did not confirm it stopped. Force stop \"pocagi Shell\" in Settings";
+            self.log("shell.kill_unconfirmed", why, None, Decision::Allow, None, 0)?;
+            return Err(why.into());
+        }
+        saved
     }
 
     pub fn resume(&self) -> Result<(), String> {
@@ -469,18 +512,35 @@ impl Mobile {
 
     // ---- commands ----
 
-    /// Queue a command for approval. Nothing runs here.
+    /// Queue a command from this phone. Nothing runs here.
     pub fn request_command(&self, command: &str, cwd: Option<&str>) -> Result<Value, String> {
+        self.request_from(self.device, command, cwd)
+    }
+
+    /// Queue a command from `peer`, whom a transport must have authenticated.
+    /// Refused without a grant that may run commands. The answer says whether
+    /// it will run in the shell or as a built-in file command.
+    pub fn request_from(&self, peer: PeerKey, command: &str, cwd: Option<&str>) -> Result<Value, String> {
         self.check_intact()?;
         if command.trim().is_empty() || command.len() > MAX_COMMAND || command.contains('\0') {
             return Err(format!("a command is 1 to {MAX_COMMAND} bytes of text"));
         }
-        let cwd = self.jail.resolve_dir(cwd).map_err(text)?;
+        let shell = self.connected_shell().is_some();
+        // The shell app has its own folder; the policy is asked about ours.
+        let cwd = self.jail.resolve_dir(if shell { None } else { cwd }).map_err(text)?;
         let args = ToolArgs::command(cwd.clone(), command);
-        match self.engine.check(&self.device, Tool::RunCommand, &args) {
-            PolicyDecision::NeedsApproval(id) => Ok(json!({ "id": id, "command": command, "cwd": cwd })),
+        match self.engine.check(&peer, Tool::RunCommand, &args) {
+            PolicyDecision::NeedsApproval(id) => {
+                // The same request asked twice shares one approval, which must
+                // not come to mean something else than the first asker was told.
+                if *lock(&self.in_shell).entry(id.clone()).or_insert(shell) != shell {
+                    return Err("this command already waits for approval to run elsewhere: deny that first".into());
+                }
+                let shown = if shell { "the Shell app's folder".to_string() } else { cwd.display().to_string() };
+                Ok(json!({ "id": id, "command": command, "cwd": shown, "shell": shell }))
+            }
             PolicyDecision::Deny(reason) => {
-                self.log("run_command", command, Some(&cwd), Decision::deny(reason.clone()), None, 0)?;
+                self.log_for(peer, "run_command", command, Some(&cwd), Decision::deny(reason.clone()), None, 0)?;
                 Err(reason)
             }
             // Trusted sessions are never enabled here.
@@ -497,6 +557,7 @@ impl Mobile {
                     "id": p.id,
                     "peer": peer_to_hex(&p.peer),
                     "local": p.peer == self.device,
+                    "shell": lock(&self.in_shell).get(&p.id).copied().unwrap_or(false),
                     "tool": p.tool.name(),
                     "command": p.args.command,
                     "cwd": p.args.cwd,
@@ -506,14 +567,20 @@ impl Mobile {
             .collect()
     }
 
-    /// The owner pressed "Run". A command this phone asked for runs now and its
-    /// output is returned; another peer's is only marked approved.
+    /// The owner pressed "Run": the request runs, if its grant still allows it.
     pub fn approve(&self, id: &str) -> Result<Value, String> {
         self.check_intact()?;
         let p = self.console.pending().into_iter().find(|p| p.id == id).ok_or("no such pending request")?;
+        let in_shell = lock(&self.in_shell).get(id).copied().unwrap_or(false);
+        // Refused before the approval is used up, so it can be tried again.
+        let _one = match in_shell {
+            true => Some(self.running.try_lock().map_err(|_| "a command is already running")?),
+            false => None,
+        };
         self.console.approve(id, Approver::LocalWindow).map_err(text)?;
-        if p.peer != self.device || p.tool != Tool::RunCommand {
-            self.log(p.tool.name(), "approved for a paired device", None, Decision::Allow, None, 0)?;
+        lock(&self.in_shell).remove(id);
+        if p.tool != Tool::RunCommand {
+            self.log_for(p.peer, p.tool.name(), "approved", None, Decision::Allow, None, 0)?;
             return Ok(Value::Null);
         }
         if let PolicyDecision::Deny(reason) | PolicyDecision::NeedsApproval(reason) =
@@ -522,18 +589,59 @@ impl Mobile {
             return Err(reason);
         }
         let command = p.args.command.as_deref().unwrap_or_default();
-        // Resolve again: the folder may have changed while the request waited.
-        let cwd = self.jail.resolve_dir(p.args.cwd.as_ref().and_then(|c| c.to_str())).map_err(text)?;
-        // An action that cannot be logged does not happen.
-        self.log("run_command", command, Some(&cwd), Decision::Allow, None, 0)?;
-        let out = ops::run(&self.jail, &cwd, command, &|| self.engine.is_paused());
-        self.log("run_command.done", command, Some(&cwd), Decision::Allow, out.exit_code, out.duration_ms)?;
+        let out = if in_shell {
+            self.run_in_shell(p.peer, command)?
+        } else {
+            // Resolve again: the folder may have changed while the request waited.
+            let cwd = self.jail.resolve_dir(p.args.cwd.as_ref().and_then(|c| c.to_str())).map_err(text)?;
+            // An action that cannot be logged does not happen.
+            self.log_for(p.peer, "run_command", command, Some(&cwd), Decision::Allow, None, 0)?;
+            let out = ops::run(&self.jail, &cwd, command, &|| self.engine.is_paused());
+            let done = format!("{} bytes out: {command}", out.output.len());
+            self.log_for(p.peer, "run_command.done", &done, Some(&cwd), Decision::Allow, out.exit_code, out.duration_ms)?;
+            out
+        };
         serde_json::to_value(out).map_err(text)
+    }
+
+    fn run_in_shell(&self, peer: PeerKey, command: &str) -> Result<CommandOutput, String> {
+        let shell = self.connected_shell().ok_or("the shell is not connected")?;
+        self.log_for(peer, "shell.run", command, None, Decision::Allow, None, 0)?;
+        // A stop between the approval and the record must not be overtaken.
+        if self.engine.is_paused() {
+            return Err("stopped".into());
+        }
+        let start = Instant::now();
+        let result = shell.run(command, SHELL_TIMEOUT_MS, MAX_OUTPUT);
+        let ms = start.elapsed().as_millis() as u64;
+        let mut out = match result {
+            Ok(out) => out,
+            Err(_) if self.engine.is_paused() => {
+                CommandOutput { exit_code: None, timed_out: false, truncated: false, output: "stopped".into(), duration_ms: 0 }
+            }
+            Err(e) => {
+                self.log_for(peer, "shell.failed", &format!("{e}: {command}"), None, Decision::Allow, None, ms)?;
+                return Err(e);
+            }
+        };
+        if out.output.len() > MAX_OUTPUT {
+            let mut n = MAX_OUTPUT;
+            while !out.output.is_char_boundary(n) {
+                n -= 1;
+            }
+            out.output.truncate(n);
+            out.truncated = true;
+        }
+        out.duration_ms = ms;
+        let done = format!("{} bytes out: {command}", out.output.len());
+        self.log_for(peer, "shell.done", &done, None, Decision::Allow, out.exit_code, ms)?;
+        Ok(out)
     }
 
     pub fn deny(&self, id: &str) -> Result<Value, String> {
         let p = self.console.pending().into_iter().find(|p| p.id == id).ok_or("no such pending request")?;
         self.console.deny(id, Approver::LocalWindow, "denied on the phone").map_err(text)?;
+        lock(&self.in_shell).remove(id);
         let command = p.args.command.as_deref().unwrap_or_default();
         self.log(p.tool.name(), command, p.args.cwd.as_deref(), Decision::deny("denied on the phone"), None, 0)?;
         Ok(Value::Null)
@@ -607,11 +715,19 @@ impl Mobile {
             return Err("this phone's own grant stays".into());
         }
         let had = self.console.revoke(&key);
+        // What it asked for may be running now.
+        if had && self.running.try_lock().is_err() {
+            if let Some(shell) = &self.shell {
+                shell.kill_all();
+            }
+        }
         self.save_grants()?;
         self.log("pair.revoke", peer, None, Decision::Allow, None, 0)?;
         Ok(json!(had))
     }
 }
 
+#[cfg(test)]
+mod shell_tests;
 #[cfg(test)]
 mod tests;
