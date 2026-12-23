@@ -50,6 +50,9 @@ export const DEFAULT_CAPS = Object.freeze({
 /** A request must average at least this, on top of the stall time, or it is abandoned (12.1 slow-loris). */
 export const MIN_BYTES_PER_SECOND = 16 * 1024;
 export const MAX_TIMEOUTS = 3; // consecutive stalled or too-slow requests before a peer is skipped
+export const GOSSIP_INTERVAL_MS = 10_000; // 12.1: `announce` and `sync` are each 1 per 10 s per peer ...
+export const GOSSIP_BURST = 2; // ... with room for the one sent on open
+export const MAX_GOSSIP_DROPPED = 100; // ignored frames (less one per interval) before the link is closed
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIVE_MIN = 5 * 60_000;
 
@@ -85,6 +88,8 @@ class BundleLink {
     this.wantTimes = [];
     this.strikes = 0;
     this.timeouts = 0;
+    this.buckets = {}; // frame type -> {tokens, at}
+    this.dropped = { n: 0, at: owner.now() };
     this.closeWaiters = new Set(); // reject pending drains when the link goes away
     transport.onMessage((data) => this.onMessage(data));
     const open = () => this.owner.advertiseTo(this);
@@ -95,6 +100,26 @@ class BundleLink {
       this.abortSends();
       this.owner.removePeer(peerId, this);
     });
+  }
+
+  /** Token bucket per frame type. A frame over the rate is ignored; a peer that keeps sending is closed. */
+  allow(type) {
+    const now = this.owner.now();
+    const b = (this.buckets[type] ??= { tokens: GOSSIP_BURST, at: now });
+    b.tokens = Math.min(GOSSIP_BURST, b.tokens + Math.max(0, now - b.at) / GOSSIP_INTERVAL_MS);
+    b.at = now;
+    if (b.tokens >= 1) {
+      b.tokens -= 1;
+      return true;
+    }
+    const d = this.dropped;
+    const forgiven = Math.floor((now - d.at) / GOSSIP_INTERVAL_MS);
+    if (forgiven > 0) {
+      d.n = Math.max(0, d.n - forgiven);
+      d.at = now;
+    }
+    if (++d.n > MAX_GOSSIP_DROPPED) this.violation(`${type} flood`);
+    return false;
   }
 
   send(obj) {
@@ -172,13 +197,13 @@ class BundleLink {
     if (!m || typeof m !== "object") return;
     switch (m.t) {
       case "sync":
-        this.owner.advertiseTo(this);
+        if (this.allow("sync")) this.owner.advertiseTo(this);
         break;
       case "have":
         this.onHave(m);
         break;
       case "announce":
-        this.owner.onAnnounceFrom(this, m.msg, data);
+        if (this.allow("announce")) this.owner.onAnnounceFrom(this, m.msg, data);
         break;
       case "want":
         this.serve(m);

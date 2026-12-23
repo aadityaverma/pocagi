@@ -51,13 +51,33 @@ test("R4-08 a flood of unsigned `have` claims does not become a flood of origin 
   assert.ok(requests <= 10, `${requests} origin requests`);
 });
 
-test("R4-09 announcements from one peer are rate limited (R0 12.1: 1 per 10 s)", TODO, async () => {
+test("R4-09 announcements from one peer are rate limited (R0 12.1: 1 per 10 s)", async () => {
   let seen = 0;
   const hub = new BundlePeers({ store: {}, committed: () => [], onAnnounce: () => seen++ });
   const t = wire();
   hub.addPeer("evil", t);
   for (let i = 0; i < 500; i++) t.recv(json({ t: "announce", msg: { i } }));
   assert.ok(seen <= 2, `${seen} announcements reached the verifier`);
+});
+
+test("R4-09 `sync` and `announce` refill at 1 per 10 s; a sustained flood closes the link", async () => {
+  let now = NOW, seen = 0, haves = 0;
+  const hub = new BundlePeers({ store: {}, committed: () => [], onAnnounce: () => seen++, env: { now: () => now } });
+  const t = wire({ send(d) { if (JSON.parse(d).t === "have") haves++; } });
+  hub.addPeer("p", t);
+  await settle();
+  haves = 0;
+  for (let i = 0; i < 20; i++) { t.recv(json({ t: "sync" })); t.recv(json({ t: "announce", msg: {} })); }
+  await settle();
+  assert.deepEqual([seen, haves], [2, 2]);
+  now += 10_000;
+  t.recv(json({ t: "sync" }));
+  t.recv(json({ t: "announce", msg: {} }));
+  await settle();
+  assert.deepEqual([seen, haves], [3, 3]);
+  assert.equal(t.closed, false);
+  for (let i = 0; i < 200; i++) t.recv(json({ t: "sync" }));
+  assert.equal(t.closed, true);
 });
 
 test("R4-10 a peer trickling empty frames cannot hold a chunk request open for ever", async () => {
