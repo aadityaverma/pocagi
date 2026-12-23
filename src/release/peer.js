@@ -47,6 +47,9 @@ export const DEFAULT_CAPS = Object.freeze({
   wantsPerSecond: 8,
   maxViolations: 5, // rate-limit strikes before the link is closed
 });
+/** A request must average at least this, on top of the stall time, or it is abandoned (12.1 slow-loris). */
+export const MIN_BYTES_PER_SECOND = 16 * 1024;
+export const MAX_TIMEOUTS = 3; // consecutive stalled or too-slow requests before a peer is skipped
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIVE_MIN = 5 * 60_000;
 
@@ -81,6 +84,7 @@ class BundleLink {
     this.pending = new Map(); // id -> download state
     this.wantTimes = [];
     this.strikes = 0;
+    this.timeouts = 0;
     this.closeWaiters = new Set(); // reject pending drains when the link goes away
     transport.onMessage((data) => this.onMessage(data));
     const open = () => this.owner.advertiseTo(this);
@@ -144,6 +148,9 @@ class BundleLink {
       const d = c && this.pending.get(c.id);
       if (!d) return; // unsolicited binary: dropped
       if (c.payload.length > CHUNK) return this.violation("frame over 16 KiB");
+      if (c.payload.length === 0) return this.violation("empty frame");
+      if (c.seq >= Math.ceil(d.limit / 1024) + 1) return this.violation("frame sequence out of range");
+      const before = d.reasm ? d.reasm.got : d.early.length;
       if (d.reasm) {
         d.reasm.add(c.seq, c.payload);
         if (d.reasm.got > d.reasm.size) return this.violation("more bytes than meta.size");
@@ -151,7 +158,7 @@ class BundleLink {
         d.early.push(c);
         if (d.early.length > Math.ceil(d.limit / CHUNK) + 1) return this.violation("too many frames before meta");
       }
-      d.touch();
+      if ((d.reasm ? d.reasm.got : d.early.length) > before) d.touch(); // only progress restarts the stall timer
       d.check();
       return;
     }
@@ -319,7 +326,12 @@ class BundleLink {
   download1(k, h, { limit, size, stallMs }) {
     const id = this.owner.nextId++;
     return new Promise((resolve, reject) => {
-      let timer;
+      let timer, deadline;
+      const stop = () => {
+        clearTimeout(timer);
+        clearTimeout(deadline);
+        this.pending.delete(id);
+      };
       const state = {
         limit,
         size, // expected exact size when the manifest told us
@@ -336,19 +348,21 @@ class BundleLink {
           timer = setTimeout(() => state.fail("stall"), stallMs);
         },
         fail: (why) => {
-          clearTimeout(timer);
-          this.pending.delete(id);
+          stop();
+          if (why === "stall" || why === "too-slow") this.timeouts++;
           reject(new Error(why));
         },
         done: (n) => {
-          clearTimeout(timer);
-          this.pending.delete(id);
+          stop();
+          this.timeouts = 0;
           const out = state.reasm?.finish(n);
           if (out) resolve(out);
           else reject(new Error("incomplete"));
         },
       };
       this.pending.set(id, state);
+      // the overall deadline of this request: no sequence of frames moves it
+      deadline = setTimeout(() => state.fail("too-slow"), stallMs + ((size ?? limit) / this.owner.minBytesPerSecond) * 1000);
       state.touch();
       try {
         this.send({ t: "want", id, k, h });
@@ -374,7 +388,7 @@ export class BundlePeers {
    * @param {(msg:object, peerId:string)=>void} [deps.onAnnounce] a parsed announcement from a peer (hint only)
    * @param {{load:()=>object|null, save:(o:object)=>void}} [deps.persist] daily budget persistence
    */
-  constructor({ store, committed, storageLow, caps, meter, env, onAnnounce, persist, slots, stallMs = STALL_MS, busyRetryMs = 500, chunkSize = LIMITS.chunkSize, drainMs = DRAIN_TIMEOUT_MS } = {}) {
+  constructor({ store, committed, storageLow, caps, meter, env, onAnnounce, persist, slots, stallMs = STALL_MS, busyRetryMs = 500, chunkSize = LIMITS.chunkSize, drainMs = DRAIN_TIMEOUT_MS, minBytesPerSecond = MIN_BYTES_PER_SECOND } = {}) {
     this.store = store;
     this.committed = committed;
     this.storageLow = storageLow;
@@ -386,6 +400,7 @@ export class BundlePeers {
     this.slots = slots || { n: 0 };
     this.stallMs = stallMs;
     this.drainMs = drainMs;
+    this.minBytesPerSecond = minBytesPerSecond;
     this.busyRetryMs = busyRetryMs;
     this.chunkSize = chunkSize;
     this.peers = new Map();
@@ -506,7 +521,7 @@ export class BundlePeers {
 
   /** Peers (not bad) that advertise `build`, or any build when `build` is omitted. */
   peersFor(build) {
-    return [...this.peers.values()].filter((p) => !p.bad && (build === undefined || p.builds.has(String(build))));
+    return [...this.peers.values()].filter((p) => !p.bad && p.timeouts < MAX_TIMEOUTS && (build === undefined || p.builds.has(String(build))));
   }
 
   // ---- announcements (8.1, 8.3): a hint, relayed verbatim ----

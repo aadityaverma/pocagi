@@ -60,7 +60,7 @@ test("R4-09 announcements from one peer are rate limited (R0 12.1: 1 per 10 s)",
   assert.ok(seen <= 2, `${seen} announcements reached the verifier`);
 });
 
-test("R4-10 a peer trickling empty frames cannot hold a chunk request open for ever", TODO, async () => {
+test("R4-10 a peer trickling empty frames cannot hold a chunk request open for ever", async () => {
   const hub = new BundlePeers({ store: {}, committed: () => [], stallMs: 40, chunkSize: 1000 });
   let seq = 0, timer;
   const t = wire({ send(d) {
@@ -74,6 +74,29 @@ test("R4-10 a peer trickling empty frames cannot hold a chunk request open for e
   clearInterval(timer);
   t.close();
   assert.equal(out, null);
+});
+
+test("R4-10 repeated or tiny frames cannot outlast the overall deadline, and a peer that keeps doing it is skipped", async () => {
+  for (const frame of [(id) => encodeChunk(id, 0, new Uint8Array(1)), (id, seq) => encodeChunk(id, seq, new Uint8Array(1))]) {
+    const hub = new BundlePeers({ store: {}, committed: () => [], stallMs: 40, chunkSize: 100_000, minBytesPerSecond: 1_000_000 });
+    let timer, seq = 0;
+    const t = wire({ send(d) {
+      const m = JSON.parse(d);
+      if (m.t !== "want") return;
+      clearInterval(timer);
+      t.recv(json({ t: "meta", id: m.id, size: 100_000 }));
+      timer = setInterval(() => t.recv(frame(m.id, seq++)), 10);
+    } });
+    hub.addPeer("evil", t);
+    t.recv(json({ t: "have", builds: [{ build: B_NEW, manifestHash: "a".repeat(64) }] }));
+    for (let i = 0; i < 3; i++) {
+      const out = await Promise.race([hub.getChunk("a".repeat(64), { size: 100_000 }), settle(1000).then(() => "still pending")]);
+      assert.equal(out, null);
+    }
+    clearInterval(timer);
+    assert.equal(hub.peersFor(B_NEW).length, 0, "skipped after three timeouts");
+    t.close();
+  }
 });
 
 test("R4-11 a peer that closes while the send buffer is full gives its upload slot back", async () => {
