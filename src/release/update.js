@@ -77,7 +77,8 @@ export class Updater {
     this.cache = []; // committed builds, for the sync callback peer.js wants
     this.sw_ = { installedBuild: null, committed: [] };
     this.hints = new Map(); // `${build}:${hash}` -> {state:"seen"|"busy"|"done"|"refused", at}
-    this.firstHash = new Map(); // build -> manifestHash of the first hint (equivocation: first wins)
+    this.firstHash = new Map(); // build -> first SIGNED manifestHash seen (announcement or manifest): first wins
+    this.pendingHave = new Set(); // unsigned `${build}:${hash}` claims being tried; forgotten when the try ends
     this.queue = Promise.resolve();
     this.staged = null; // {build, manifestHash, source}
     this.stats = { hints: 0, dropped: 0, refused: 0, equivocations: 0, staged: 0, fromPeers: 0, fromHelia: 0, fromOrigin: 0, badChunks: 0 };
@@ -201,8 +202,9 @@ export class Updater {
   }
 
   /**
-   * A (build, manifestHash) claim. Signed announcements arrive here after verification; a peer's `have` is unsigned, but
-   * it only starts a fetch whose result is verified in full, so the worst a liar costs is one manifest download.
+   * A (build, manifestHash) claim. Signed announcements arrive here after verification. A peer's `have` (carrier "have")
+   * is unsigned: it may start a fetch whose result is verified in full, but it never establishes the hash of a build
+   * and leaves nothing behind when it fails, so it cannot block the signed announcement.
    * Serialised: one update at a time; duplicates are dropped; a refused pair is not retried, a failed one after RETRY_MS.
    */
   consider(h) {
@@ -210,7 +212,9 @@ export class Updater {
     if (!STAMP.test(build ?? "") || !HEX64.test(mh ?? "")) return Promise.resolve({ ok: false, reason: "bad-shape" });
     this.stats.hints++;
     const first = this.firstHash.get(build);
+    const unsigned = h.carrier === "have";
     if (first !== undefined && first !== mh) {
+      if (unsigned) return Promise.resolve({ ok: false, reason: "conflicts-signed" });
       this.stats.equivocations++; // keep the first (8.2 step 3), count the second
       this.onEvent({ t: "equivocation-hint", build, from: h.from });
       return Promise.resolve({ ok: false, reason: "equivocation" });
@@ -218,42 +222,61 @@ export class Updater {
     const key = `${build}:${mh}`;
     const prev = this.hints.get(key);
     if (prev && (prev.state !== "seen" || this.now() - prev.at < RETRY_MS)) return Promise.resolve({ ok: false, reason: "duplicate" });
-    if (this.firstHash.size >= MAX_HINTS) this.firstHash.delete(this.firstHash.keys().next().value);
-    if (this.hints.size >= MAX_HINTS) this.hints.delete(this.hints.keys().next().value);
-    this.firstHash.set(build, mh);
-    this.hints.set(key, { state: "seen", at: this.now() });
-    const run = this.queue.then(() => this.update(h, key));
+    if (unsigned) {
+      if (this.pendingHave.has(key)) return Promise.resolve({ ok: false, reason: "duplicate" });
+      this.pendingHave.add(key);
+    } else {
+      this.setFirstHash(build, mh);
+      this.mark(h, key, "seen");
+    }
+    let run = this.queue.then(() => this.update(h, key));
+    if (unsigned) run = run.finally(() => this.pendingHave.delete(key));
     this.queue = run.catch(() => {});
     return run;
   }
 
   // ---- the flow ----------------------------------------------------------------------------------------------------
 
-  refuse(key, reason, detail, extra = {}) {
+  setFirstHash(build, mh) {
+    if (this.firstHash.has(build)) return;
+    if (this.firstHash.size >= MAX_HINTS) this.firstHash.delete(this.firstHash.keys().next().value);
+    this.firstHash.set(build, mh);
+  }
+  /** Remember the state of a signed hint. Unsigned ones are never remembered. */
+  mark(h, key, state) {
+    if (h.carrier === "have") return;
+    if (!this.hints.has(key) && this.hints.size >= MAX_HINTS) this.hints.delete(this.hints.keys().next().value);
+    this.hints.set(key, { state, at: this.now() });
+  }
+
+  refuse(h, key, reason, detail, extra = {}) {
     this.stats.refused++;
     this.lastRefusal = { reason, detail };
-    this.hints.set(key, { state: extra.retry ? "seen" : "refused", at: this.now() });
+    this.mark(h, key, extra.retry ? "seen" : "refused");
     this.onEvent({ t: "refused", reason, detail, ...extra });
     return { ok: false, reason, detail };
   }
 
-  async update({ build, manifestHash: mh, from }, key) {
+  async update(h, key) {
+    const { build, manifestHash: mh, from } = h;
     await this.refresh();
     const best = this.best();
     if (!newer(build, best)) {
-      this.hints.set(key, { state: "done", at: this.now() });
+      this.mark(h, key, "done");
       return { ok: false, reason: "not-newer" };
     }
     const have = this.sw_.committed.find((c) => c.build === build);
     if (have) {
-      this.hints.set(key, { state: "done", at: this.now() });
-      return have.manifestHash === mh ? { ok: true, build, manifestHash: mh, already: true } : this.refuse(key, "equivocation", build);
+      this.mark(h, key, "done");
+      return have.manifestHash === mh ? { ok: true, build, manifestHash: mh, already: true } : this.refuse(h, key, "equivocation", build);
     }
 
     // 2. manifest: peers first, then origin. Each candidate is fully verified; a bad one falls through to the next source.
     const got = await this.fetchManifest(build, mh);
-    if (!got.ok) return this.refuse(key, got.reason, got.detail, { retry: got.retry });
+    if (!got.ok) return this.refuse(h, key, got.reason, got.detail, { retry: got.retry });
     const manifest = got.manifest;
+    this.setFirstHash(build, mh); // the manifest is signed: this is now the hash of this build
+    if (this.firstHash.get(build) !== mh) return this.refuse(h, key, "equivocation", build);
     const sources = new Set([got.source]);
     const needBytes = manifestChunks(manifest).reduce((s, c) => s + c.size, 0);
 
@@ -263,17 +286,17 @@ export class Updater {
         const e = await this.estimate();
         if (e && Number.isFinite(e.quota) && Number.isFinite(e.usage) && e.quota - e.usage < needBytes * 1.2) {
           // the store evicts older builds on beginStage (D6); only stop if even that cannot fit in the quota itself
-          if (e.quota < needBytes * 1.2) return this.refuse(key, "quota", "storage too small", { retry: true });
+          if (e.quota < needBytes * 1.2) return this.refuse(h, key, "quota", "storage too small", { retry: true });
         }
       } catch { /* unknown: let the sw decide */ }
     }
 
     // 3. stage-begin
     let begin;
-    try { begin = await this.sw.request({ t: "stage-begin", manifest }); } catch (e) { return this.refuse(key, "no-sw", String(e?.message ?? e), { retry: true }); }
-    if (!begin?.ok) return this.refuse(key, begin?.reason ?? "stage-refused", begin?.detail);
+    try { begin = await this.sw.request({ t: "stage-begin", manifest }); } catch (e) { return this.refuse(h, key, "no-sw", String(e?.message ?? e), { retry: true }); }
+    if (!begin?.ok) return this.refuse(h, key, begin?.reason ?? "stage-refused", begin?.detail);
     const hash = begin.manifestHash ?? mh;
-    if (hash !== mh) return this.refuse(key, "hash-mismatch", "sw hashed a different manifest");
+    if (hash !== mh) return this.refuse(h, key, "hash-mismatch", "sw hashed a different manifest");
 
     // 4. chunks, then commit; on `bad`/`missing` re-fetch just those (3 rounds)
     const sizes = new Map(manifestChunks(manifest).map((c) => [c.sha256, c.size]));
@@ -283,25 +306,25 @@ export class Updater {
     let commit = null;
     for (let round = 1; round <= COMMIT_ROUNDS; round++) {
       const r = await this.fetchChunks(need, { build, sizes, used: sources, fetched, avoidPeers, manifestHash: mh });
-      if (!r.ok) return this.refuse(key, r.reason, r.detail, { retry: true });
-      try { commit = await this.sw.request({ t: "stage-commit", build, manifestHash: mh, source: sourceLabel(sources) }); } catch (e) { return this.refuse(key, "no-sw", String(e?.message ?? e), { retry: true }); }
+      if (!r.ok) return this.refuse(h, key, r.reason, r.detail, { retry: true });
+      try { commit = await this.sw.request({ t: "stage-commit", build, manifestHash: mh, source: sourceLabel(sources) }); } catch (e) { return this.refuse(h, key, "no-sw", String(e?.message ?? e), { retry: true }); }
       if (commit?.ok) break;
       if (commit?.reason === "no-stage") { // a restarted sw lost its stage: begin again once, the store still has the chunks
         const b = await this.sw.request({ t: "stage-begin", manifest }).catch(() => null);
-        if (!b?.ok) return this.refuse(key, b?.reason ?? "no-stage", b?.detail);
+        if (!b?.ok) return this.refuse(h, key, b?.reason ?? "no-stage", b?.detail);
         need = [...(b.need ?? [])];
         continue;
       }
       const bad = commit?.bad ?? [], missing = commit?.missing ?? [];
-      if (!bad.length && !missing.length) return this.refuse(key, commit?.reason ?? "commit-refused", commit?.detail);
+      if (!bad.length && !missing.length) return this.refuse(h, key, commit?.reason ?? "commit-refused", commit?.detail);
       for (const h of bad) { avoidPeers.add(h); this.stats.badChunks++; }
       need = [...new Set([...bad, ...missing])];
       commit = null;
     }
-    if (!commit?.ok) return this.refuse(key, "commit-failed", `gave up after ${COMMIT_ROUNDS} rounds`, { retry: true });
+    if (!commit?.ok) return this.refuse(h, key, "commit-failed", `gave up after ${COMMIT_ROUNDS} rounds`, { retry: true });
 
     // 5. committed
-    this.hints.set(key, { state: "done", at: this.now() });
+    this.mark({}, key, "done");
     this.stats.staged++;
     await this.refresh();
     const source = sourceLabel(sources);

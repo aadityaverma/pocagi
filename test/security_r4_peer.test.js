@@ -35,7 +35,7 @@ function updater(extra = {}) {
   return new Updater({ pinned: PINS, store, sw, now: () => NOW, origin: "https://pocagi.test/", ...extra });
 }
 
-test("R4-07 an unsigned peer `have` cannot block the real signed announcement for that build", TODO, async () => {
+test("R4-07 an unsigned peer `have` cannot block the real signed announcement for that build", async () => {
   const rel = await makeRelease(B_NEW);
   const u = updater({ fetch: async () => new Response("", { status: 404 }) });
   await u.consider({ build: B_NEW, manifestHash: "f".repeat(64), from: "evil", carrier: "have" });
@@ -194,4 +194,13 @@ test("R4-18 a peer that backs off is never disconnected, strikes decay, and a fl
   assert.equal(t.closed, false);
   await want(100);
   assert.equal(t.closed, true);
+});
+
+test("R4-07 a `have` for the real (build, hash) that fails to fetch does not make the signed announcement a duplicate", async () => {
+  const rel = await makeRelease(B_NEW);
+  const u = updater({ fetch: async () => new Response("", { status: 404 }), peerFetch: () => true });
+  assert.equal((await u.consider({ build: B_NEW, manifestHash: rel.hash, from: "p", carrier: "have" })).ok, false);
+  const ann = await signRecord("latest", { schema: "pocagi.latest/v1", build: B_NEW, manifestHash: rel.hash, keyId: K.release_A.keyId, ts: NOW / 1000 }, K.release_A.seed);
+  const r = await u.onAnnouncement(ann, { carrier: "origin" });
+  assert.equal(r.reason, "http-404", "the signed announcement was tried");
 });
