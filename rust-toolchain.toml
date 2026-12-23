@@ -1,0 +1,3 @@
+# agent/ depends on ../egui/crates/pocagi-swarm-core, which needs rustc 1.92 (same pin as the egui repo).
+[toolchain]
+channel = "1.92.0"
