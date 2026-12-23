@@ -131,8 +131,10 @@ test("sw.js bundle: after stage, commit and switch, requests are answered from c
   assert.equal(await nav.text(), new TextDecoder().decode(next.files.get("index.html")));
   // sw.js is still not answered while a staged build is active
   assert.equal((await env.dispatch("fetch", { request: req("sw.js") })).responded, undefined);
-  // build_check still goes to the origin
-  assert.equal((await env.dispatch("fetch", { request: req("?build_check=1", { mode: "navigate" }) })).responded, undefined);
+  // the build_check probe (a fetch) still goes to the origin; a navigation carrying it does not skip verification
+  assert.equal((await env.dispatch("fetch", { request: req("?build_check=1", { mode: "cors" }) })).responded, undefined);
+  const probe = await (await env.dispatch("fetch", { request: req("?build_check=1", { mode: "navigate" }) })).responded;
+  assert.equal(probe.headers.get("x-pocagi-source"), "staged");
 });
 
 test("sw.js bundle: D5 - an origin-served stamped asset that does not match the signed manifest gets a 502", async () => {

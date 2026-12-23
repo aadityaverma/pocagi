@@ -199,6 +199,8 @@ A manifest or announcement is accepted only if its `keyId` is in `active` with r
 - Rotation records travel with manifests (R3-update carries the newest record in the same gossip message family, section 8.4), and are also fetched from `/release/keyrot-<seq>.json` on the origin.
 - At the next origin deploy the new key goes into `PINNED_KEYS`, and the record is no longer needed (pins subsume records with lower `seq`).
 
+**Persisted trust and the pins.** What records changed (added and retired keys, revoked keys and builds, `seq`) is stored with the pinned `rotation` key ids in force. A worker that no longer pins one of those ids discards all of it, and also the installed-build floor and active build if the key that signed them is not pinned. So an origin deploy with a new rotation key undoes a stolen one (12.3). Revokes that must survive such a deploy go in that `sw.js`'s `REVOKED` list. Adding a pin keeps the records.
+
 ### 6.5 Custody (D1, decided)
 
 The plan assumes the release key lives in the Mac's keychain. Work on this spec runs on the Linux PC `main`, which has no keychain. Consequences, spelled out so nobody works around them:
@@ -426,7 +428,7 @@ Cost: about 70 MB through SHA-256 is well under a few seconds on a phone and run
 
 0. `<scope>__pocagi/*` : `bypass` (10.1).
 1. Non-GET, cross-origin : `bypass`. (Unchanged.)
-2. `build_check=` : `bypass`. (Unchanged.) The "is there a newer build" probe still asks the origin; with the origin down the notice instead comes from the `staged` message.
+2. `build_check=` : `bypass`, except that a verifying worker routes a navigation carrying it like any other (a redirect to `?build_check=` must not skip D5). The "is there a newer build" probe still asks the origin; with the origin down the notice instead comes from the `staged` message.
 3. If an `activeBuild` other than this worker's own `BUILD` is set (a peer-delivered build is active): navigations and any path that is **in the active manifest** : `staged`. The worker answers from chunks, never from the network.
 4. Otherwise (the worker's own build is active): navigations and `index.html` : `network-first` as today, **plus the D5 check** (10.6.1). Stamped shell assets : `cache-first`, plus the D5 check on a cache miss before the response is cached.
 5. **Unstamped assets.** Today they `bypass` (rule 6). A build whose files are listed in the manifest but fetched without `?v=` (workers, ORT files) is only offline-capable if the worker serves them. Proposal (R2-sw decides, 13.5): a same-origin GET whose path is in the manifest of the active build is served `staged` when a peer-delivered build is active, and is `network-first` with hash check when the worker's own build is active. Staged data is immutable per build, so there is no staleness risk; the `?v=` only mattered for CDN caching.
@@ -438,6 +440,16 @@ For the worker's own build the manifest is fetched from the origin at `install`,
 - On a cache miss for a `?v=` asset the worker reads the body, hashes it in chunks against the manifest entry, and only then calls `cache.put` and returns the response. A mismatch returns a 502 with `x-pocagi-verify: failed`, caches nothing, and posts `{t:"verify-failed", path}` to clients.
 - **Navigations.** A deploy of build N+1 reaches a browser still running `sw.js` of N before that worker updates, so the live `index.html` can legitimately be N+1's. The worker therefore does not compare against its own manifest only: it reads the stamp from the body as `canCacheIndex` already does (`v=<14 digits>`), fetches `/release/manifest-<stamp>.json` from the origin, verifies it as in 7.1, and checks `sha256(body)` against the `index.html` entry. If verification fails, it serves the cached shell for its own build and posts `verify-failed`. The page gets a signed-and-verified `index.html` or the old shell, never a bare network response. (This closes the hole that today's `canCacheIndex` only checks the response "looks like" this build.)
 - With the origin unreachable the worker serves the committed shell (the existing 3 s `NAV_TIMEOUT_MS` fallback). Offline start is not slowed down by verification.
+
+#### 10.6.2 What D5 covers, and what it does not
+
+Covered, by a verifying worker (stamped, pinned): navigations; every path a manifest lists; `?v=<stamp>` shell assets; in-scope `.js`, `.mjs` and `.wasm` that no manifest lists (refused with 502); and its own cache entries, re-hashed on each use.
+
+- Only a plain same-origin `200` (`type basic`, not redirected) is checked and passed on. Any other answer for a listed or code file is a 502 or the verified cached copy; for a navigation, the cached shell or the fixed 502 page. A navigation's `opaqueredirect` passes: it has no body.
+- A `?v=` stamp newer than the worker's own build is judged by that build's signed manifest, fetched and verified first; no manifest, no asset. Once a navigation has verified a newer build, unstamped files may match either that manifest or the worker's own. Files of a newer build are not cached by the older worker.
+- A staged request the store cannot answer goes to the origin through the same check.
+
+**Outside D5:** `sw.js` and `sw_kill.js`; the first visit, and any worker without pins; cross-origin and non-GET requests, HEAD, `build_check=` fetches, `__pocagi/*`; model and weight paths (D3); same-origin files outside the scope; unlisted non-code files (images, fonts, data, unstamped css). The worker's own build is not refused on the origin path when its key is retired or it is revoked: the way out is the next origin deploy.
 
 ### 10.7 Quota and eviction (D6, decided)
 

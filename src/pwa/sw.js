@@ -93,7 +93,7 @@ self.addEventListener("fetch", (event) => {
   if (STAGING_POSSIBLE && !staging.isReady()) {
     // Cold start: the routing snapshot is not loaded yet. Requests that bypass in every routing state (sw.js, the
     // __pocagi stores, cross-origin, non-GET, build_check, model files) never wait. The rest wait for the snapshot.
-    const always = decide({ ...info, method: info.method === "HEAD" ? "GET" : info.method }, { ...routeCtx(), activeBuild: null, manifestHas: () => true });
+    const always = decide({ ...info, method: info.method === "HEAD" ? "GET" : info.method }, { ...routeCtx(), verifying: true, activeBuild: null, manifestHas: () => true });
     if (always === "bypass") return;
     event.respondWith(staging.init().then(() => {
       const kind = decide(info, routeCtx());
@@ -107,27 +107,54 @@ self.addEventListener("fetch", (event) => {
 });
 
 function respond(kind, req) {
-  if (kind === "staged") return staging.serve(req).then((r) => r || fetch(req));
+  // A staged request the store cannot answer (damaged or refused build) goes to the origin through the D5 check,
+  // never as a bare fetch. HEAD has no body to check.
+  if (kind === "staged") return staging.serve(req).then((r) => r || ((req.method || "GET").toUpperCase() === "HEAD" ? fetch(req) : networkFirst(req)));
   return kind === "cache-first" ? cacheFirst(req) : networkFirst(req);
 }
 
+// Is D5 on? Stamped, pinned and the pins consistent. Off (dev builds, broken pins): the worker behaves as before.
+async function verifying() {
+  if (!STAGING_POSSIBLE) return false;
+  await staging.init();
+  return staging.isEnabled();
+}
+
+// Unlisted files of these kinds are never handed to a page by a verifying worker: they would run unchecked.
+const CODE_RE = /\.(js|mjs|wasm|css|html)$/i;
+// Only a plain same-origin 200 can be checked against a manifest: not 203/206/4xx/5xx, opaque, cors or redirected.
+const isPlain200 = (res) => res.status === 200 && res.type === "basic" && !res.redirected;
+
 // D5 (spec 10.6.1): a same-origin asset body must be the one the signed manifest lists, before it is cached or returned.
-// Returns null when fine (or unverifiable because unlisted / verification is off), else the 502 to send.
+// Returns { cache } when the response may go to the page, or { fail: true }.
 async function assetVerdict(req, res) {
-  if (!STAGING_POSSIBLE || !(res.ok && res.type === "basic")) return { cache: res.ok && res.type === "basic" };
+  if (!(await verifying())) return { cache: res.ok && res.type === "basic" };
   const rel = staging.relOf(req.url);
-  const bytes = new Uint8Array(await res.clone().arrayBuffer());
-  const v = await staging.verifyAsset(rel, bytes);
-  if (!v.ok) {
+  const stamp = new URL(req.url).searchParams.get("v");
+  const bytes = isPlain200(res) ? new Uint8Array(await res.clone().arrayBuffer()) : null;
+  const v = await staging.verifyAsset(rel, bytes, stamp);
+  if (!v.ok || (v.listed === false && CODE_RE.test(rel))) {
     broadcast({ t: "verify-failed", path: rel }).catch(() => {});
     return { fail: true };
   }
-  return { cache: v.listed !== false };
+  // Only what this worker's own manifest lists goes into its cache; a newer build's files would replace the offline copy.
+  return { cache: v.listed === true && !v.newer };
+}
+
+// Cache Storage is writable by any same-origin script (on a path gateway: by every site on it), so a verifying worker
+// re-hashes a cached body against its own manifest before each use. An entry that fails is skipped, not served; the
+// next verified network response overwrites it.
+async function cachedHit(cache, key) {
+  const hit = await cache.match(key);
+  if (!hit || !(await verifying())) return hit;
+  const rel = staging.relOf(typeof key === "string" ? key : key.url);
+  const v = await staging.verifyAsset(rel, new Uint8Array(await hit.clone().arrayBuffer()));
+  return v.ok && v.listed && !v.newer ? hit : undefined;
 }
 
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
+  const hit = await cachedHit(cache, req);
   if (hit) return hit;
   const res = await fetch(req);
   const v = await assetVerdict(req, res);
@@ -143,20 +170,25 @@ async function networkFirst(req) {
   const key = isNav ? new URL("./index.html", self.registration.scope).href : req;
   const net = fetch(req).then(async (res) => {
     if (isNav) {
-      if (STAGING_POSSIBLE && res.status === 200 && res.type === "basic" && !res.redirected) {
-        // D5: the page gets a signed-and-verified index.html or the old shell, never a bare network response.
-        const bytes = new Uint8Array(await res.clone().arrayBuffer());
-        const v = await staging.verifyNavigation(bytes, new TextDecoder().decode(bytes));
-        if (!v.ok) {
-          broadcast({ t: "verify-failed", path: "index.html", reason: v.reason }).catch(() => {});
-          return (await cache.match(key)) || verifyFailedResponse();
+      // D5: the page gets a signed-and-verified index.html or the old shell, never a bare network response. A
+      // navigation's redirect (opaqueredirect) carries no body: the browser follows it and asks again.
+      if (res.type !== "opaqueredirect" && (await verifying())) {
+        let reason = "bad-response";
+        if (isPlain200(res)) {
+          const bytes = new Uint8Array(await res.clone().arrayBuffer());
+          const v = await staging.verifyNavigation(bytes, new TextDecoder().decode(bytes));
+          reason = v.ok ? null : v.reason;
+        }
+        if (reason) {
+          broadcast({ t: "verify-failed", path: "index.html", reason }).catch(() => {});
+          return (await cachedHit(cache, key)) || verifyFailedResponse();
         }
       }
       // Only this build's own index.html may replace the offline shell (see canCacheIndex).
       if (await shellCacheable(res)) cache.put(key, res.clone());
     } else {
       const v = await assetVerdict(req, res);
-      if (v.fail) return (await cache.match(key)) || verifyFailedResponse();
+      if (v.fail) return (await cachedHit(cache, key)) || verifyFailedResponse();
       if (v.cache) cache.put(key, res.clone());
     }
     return res;
@@ -167,7 +199,7 @@ async function networkFirst(req) {
     try {
       return await net;
     } catch (err) {
-      const hit = await cache.match(key);
+      const hit = await cachedHit(cache, key);
       if (hit) return hit;
       throw err;
     }
@@ -185,7 +217,7 @@ async function networkFirst(req) {
   } finally {
     clearTimeout(timer);
   }
-  const hit = await cache.match(key);
+  const hit = await cachedHit(cache, key);
   if (hit) return hit;
   return net; // nothing cached and the network is slow: wait for it
 }

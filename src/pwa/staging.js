@@ -54,6 +54,7 @@ export function createStaging(deps) {
   let enabled = false;
   let route = { activeBuild: null, paths: new Set(), ownPaths: new Set() };
   const manifestMem = new Map(); // hash -> verified manifest
+  let next = null; // verified manifest of a newer build, see loadNext()
   let ready = null;
   let loaded = false;
 
@@ -70,25 +71,37 @@ export function createStaging(deps) {
     return out;
   }
 
+  const rotPins = pins.filter((k) => k.role === "rotation").map((k) => k.keyId);
   const baseState = () => newTrustState({ pinned: pins, revoked: bakedRevoked });
   async function loadState() {
     const p = await trust.load();
     const st = baseState();
     X = { activeBuild: null, own: null, staging: null };
     if (p && p.v === 1) {
-      st.added = p.added ?? []; st.retired = p.retired ?? [];
-      const seen = new Set(st.revoked.keys.map((k) => `${k.keyId}/${k.validUntilBuild ?? ""}`));
-      for (const k of p.revoked?.keys ?? []) if (!seen.has(`${k.keyId}/${k.validUntilBuild ?? ""}`)) st.revoked.keys.push(k);
-      st.revoked.builds = [...new Set([...st.revoked.builds, ...(p.revoked?.builds ?? [])])];
-      st.maxRotSeq = p.maxRotSeq ?? 0;
-      st.installedBuild = p.installedBuild ?? null; st.installedHash = p.installedHash ?? null; st.installedKeyId = p.installedKeyId ?? null;
+      // Persisted trust is bound to the pinned rotation keys it was accepted under (12.3). When an origin deploy drops
+      // one of them, everything its records did (added, retired, revoked keys and builds, seq) is forgotten: the pins
+      // and the REVOKED list of this sw.js are all that is left. Adding a pin changes nothing.
+      const bound = Array.isArray(p.rotPins) && p.rotPins.every((id) => rotPins.includes(id));
+      if (bound) {
+        st.added = p.added ?? []; st.retired = p.retired ?? [];
+        const seen = new Set(st.revoked.keys.map((k) => `${k.keyId}/${k.validUntilBuild ?? ""}`));
+        for (const k of p.revoked?.keys ?? []) if (!seen.has(`${k.keyId}/${k.validUntilBuild ?? ""}`)) st.revoked.keys.push(k);
+        st.revoked.builds = [...new Set([...st.revoked.builds, ...(p.revoked?.builds ?? [])])];
+        st.maxRotSeq = p.maxRotSeq ?? 0;
+      }
       X = { activeBuild: p.activeBuild ?? null, own: p.own ?? null, staging: p.staging ?? null };
+      // An installed build signed by a key the dropped records added must not stay as the rollback floor.
+      if (bound || pins.some((k) => k.keyId === p.installedKeyId)) {
+        st.installedBuild = p.installedBuild ?? null; st.installedHash = p.installedHash ?? null; st.installedKeyId = p.installedKeyId ?? null;
+      } else {
+        X.activeBuild = null; X.staging = null;
+      }
     }
     S = st;
   }
   async function persist() {
     await trust.save({
-      v: 1, added: S.added, retired: S.retired, revoked: S.revoked, maxRotSeq: S.maxRotSeq,
+      v: 1, rotPins, added: S.added, retired: S.retired, revoked: S.revoked, maxRotSeq: S.maxRotSeq,
       installedBuild: S.installedBuild, installedHash: S.installedHash, installedKeyId: S.installedKeyId,
       activeBuild: X.activeBuild, own: X.own, staging: X.staging,
     });
@@ -130,12 +143,42 @@ export function createStaging(deps) {
     for (const b of await mfKeys("commit/")) { if (STAMP.test(b)) { const c = await loadCommitted(b); if (c) out.push(c); } }
     return out.sort((a, b) => (gt(a.manifest.build, b.manifest.build) ? -1 : 1));
   }
-  const refused = (m) => S.revoked.builds.includes(m.build)
-    || S.revoked.keys.some((k) => k.keyId === m.keyId && (!k.validUntilBuild || gt(m.build, k.validUntilBuild)));
+  /** Is the key that signed `build` no longer good for it: revoked or retired (6.4: with no validUntilBuild, for all). */
+  const keyRefused = (keyId, build) => {
+    const k = activeKeys(S).find((x) => x.keyId === keyId && x.role === "release");
+    return !k || (!!k.validUntilBuild && gt(build, k.validUntilBuild));
+  };
+  const refused = (m) => S.revoked.builds.includes(m.build) || keyRefused(m.keyId, m.build);
+
+  // The worker of the previous build shares the trust store and may write its own `own` over ours, so the hash of
+  // each build's manifest is also kept under its own name.
+  async function ownHash() {
+    if (X.own?.build === ownBuild) return X.own.hash;
+    const t = await mfGet(`own/${ownBuild}`);
+    return t !== null && HEX64.test(t) ? t : null;
+  }
+  async function loadOwn() {
+    const h = await ownHash();
+    return h ? loadManifest(h) : null;
+  }
+
+  // The newest build later than this worker's that a navigation has verified (a deploy this worker has not been
+  // replaced for yet). Its unstamped files (workers, ORT) are accepted beside our own.
+  async function loadNext() {
+    const t = await mfGet("next");
+    if (t === null) return null;
+    const p = parseManifest(t);
+    return p.ok && gt(p.manifest.build, ownBuild) && (await usable(p.manifest)) ? p.manifest : null;
+  }
 
   async function refreshRoute() {
     let ownPaths = new Set(), paths = new Set(), activeBuild = null;
-    if (enabled && X.own) { const m = await loadManifest(X.own.hash); if (m) ownPaths = new Set(m.files.map((f) => f.path)); }
+    next = null;
+    if (enabled) {
+      const m = await loadOwn();
+      next = await loadNext();
+      for (const x of [m, next]) for (const f of x?.files ?? []) ownPaths.add(f.path);
+    }
     if (enabled && X.activeBuild && X.activeBuild !== ownBuild) {
       const c = await loadCommitted(X.activeBuild);
       if (c && !refused(c.manifest)) { activeBuild = X.activeBuild; paths = new Set(c.manifest.files.map((f) => f.path)); }
@@ -194,6 +237,7 @@ export function createStaging(deps) {
       manifestMem.set(v.hash, p.manifest);
       await mfPut(`manifest/${v.hash}`, JSON.stringify(p.manifest));
       X.own = { build: ownBuild, hash: v.hash };
+      await mfPut(`own/${ownBuild}`, v.hash);
       if (!S.installedBuild || gt(ownBuild, S.installedBuild)) S = markInstalled(S, p.manifest, v.hash);
       await persist();
       await refreshRoute();
@@ -204,8 +248,17 @@ export function createStaging(deps) {
   /** Activate step (10.5): drop a peer build older than this worker; GC. */
   function onActivate() {
     return serial(async () => {
-      if (!S) await loadState();
-      if (X.activeBuild && gt(ownBuild, X.activeBuild)) { X.activeBuild = null; await persist(); }
+      // Read the store again: the previous worker may have written it (records, its own `own`) since we installed.
+      await loadState();
+      const h = await ownHash();
+      const m = h ? await loadManifest(h) : null;
+      if (m) {
+        X.own = { build: ownBuild, hash: h };
+        if (!refused(m) && (!S.installedBuild || gt(ownBuild, S.installedBuild))) S = markInstalled(S, m, h);
+      }
+      for (const n of await mfKeys("own/")) if (n !== ownBuild) await mfDel(`own/${n}`);
+      if (X.activeBuild && gt(ownBuild, X.activeBuild)) X.activeBuild = null;
+      await persist();
       await refreshRoute();
       try { await store.gc(); } catch { /* best effort */ }
       await reconcile();
@@ -213,11 +266,11 @@ export function createStaging(deps) {
   }
 
   // ---- revoke sweep (7.2) ---------------------------------------------------------------------------------------
-  async function sweepRevoked(rec) {
+  async function sweepRevoked() {
     const evicted = [];
     let fallback = null;
     const all = await committedBuilds();
-    // committedBuilds() verified them against the current revoked list only for keys; builds named by a record are refused here
+    // committedBuilds() checks signatures only; revoked and retired keys and revoked builds are refused here
     for (const c of all) {
       if (!refused(c.manifest)) continue;
       if (c.manifest.build === X.activeBuild) continue;
@@ -227,7 +280,7 @@ export function createStaging(deps) {
     const act = X.activeBuild;
     const activeRefused = !!act && (() => { const c = all.find((x) => x.manifest.build === act); return !c || refused(c.manifest); })();
     const installedRefused = !!S.installedBuild && (S.revoked.builds.includes(S.installedBuild)
-      || (!!S.installedKeyId && S.revoked.keys.some((k) => k.keyId === S.installedKeyId && (!k.validUntilBuild || gt(S.installedBuild, k.validUntilBuild)))));
+      || (!!S.installedKeyId && keyRefused(S.installedKeyId, S.installedBuild)));
     if (activeRefused) { X.activeBuild = null; await dropCommitted(act); evicted.push(act); }
     if (activeRefused || (installedRefused && !X.activeBuild)) {
       // 7.2 step 3, the one way installedBuild goes down: newest committed, non-revoked build at or above the floor
@@ -238,9 +291,9 @@ export function createStaging(deps) {
         try { await store.setActive(cand.manifest.build); } catch { /* index may lag */ }
         fallback = { build: cand.manifest.build };
       } else {
-        const ownM = X.own && (await loadManifest(X.own.hash));
+        const ownM = await loadOwn();
         const ownOk = !!ownM && !refused(ownM);
-        if (ownOk) S = { ...S, installedBuild: ownM.build, installedHash: X.own.hash, installedKeyId: ownM.keyId };
+        if (ownOk) S = { ...S, installedBuild: ownM.build, installedHash: await ownHash(), installedKeyId: ownM.keyId };
         fallback = { build: ownOk ? ownM.build : null, reload: true }; // back to the origin
       }
     }
@@ -282,6 +335,13 @@ export function createStaging(deps) {
     }
   }
 
+  /** 7.1: two signed manifests for one stamp. The committed one stays, unless its key or build is refused by now. */
+  const equivocates = (committed, hash) => !!committed && committed.record.manifestHash !== hash && !refused(committed.manifest);
+  function equivocation(build) {
+    notify({ t: "equivocation", build });
+    return no("equivocation");
+  }
+
   async function stageBegin(msg) {
     const p = parseManifest(msg.manifest);
     if (!p.ok) return no(p.reason === "schema-newer" ? "schema-newer" : p.reason, { detail: p.detail });
@@ -293,6 +353,7 @@ export function createStaging(deps) {
     }
     if (!m.files.some((f) => f.path === "index.html")) return no("bad-shape", { detail: "no index.html" });
     const have = await loadCommitted(m.build);
+    if (equivocates(have, v.hash)) return equivocation(m.build);
     if (have && have.record.manifestHash === v.hash) return ok({ build: m.build, manifestHash: v.hash, need: [], committed: true });
     const b = await store.beginStage(m, v.hash);
     if (!b.ok) return no("quota", { detail: b.reason, needed: b.needed, free: b.free });
@@ -313,6 +374,7 @@ export function createStaging(deps) {
     if (typeof build !== "string" || !STAMP.test(build) || typeof mh !== "string" || !HEX64.test(mh)) return no("bad-shape");
     const done = await loadCommitted(build);
     if (done && done.record.manifestHash === mh) return ok({ build, manifestHash: mh, idempotent: true, bad: [], missing: [] });
+    if (equivocates(done, mh)) return equivocation(build);
     if (!X.staging || X.staging.build !== build || X.staging.hash !== mh) return no("no-stage");
 
     // 1. the manifest again, from scratch: signature, rollback, revoke, clock
@@ -428,12 +490,9 @@ export function createStaging(deps) {
     S = { ...r.state, revoked: r.state.revoked };
     await persist();
     manifestMem.clear();
-    if (r.effects.kind === "revoke") {
-      await sweepRevoked(msg.record);
-      notify({ t: "revoked", builds: msg.record.builds, keys: msg.record.keys });
-    } else {
-      await refreshRoute();
-    }
+    otherManifests.clear();
+    await sweepRevoked(); // a rotation record can retire the key of a committed build too
+    if (r.effects.kind === "revoke") notify({ t: "revoked", builds: msg.record.builds, keys: msg.record.keys });
     return ok({ effects: r.effects.kind });
   }
 
@@ -487,22 +546,34 @@ export function createStaging(deps) {
   // ---- D5: origin-served files against the signed manifest (10.6.1) ----------------------------------------------
   async function ownManifest() {
     await init();
-    return enabled && X.own ? loadManifest(X.own.hash) : null;
+    return enabled ? loadOwn() : null;
   }
-  const otherManifests = new Map();
+  const otherManifests = new Map(); // stamp -> signed manifest as fetched
+  async function usable(m) {
+    const v = await verifyManifest(m, vctx({ installed: installedRef() }));
+    return v.ok && !equivocates(await loadCommitted(m.build), v.hash);
+  }
+  /** The manifest of build `stamp`, verified against the trust state as it is now, or null. */
   async function manifestForStamp(stamp) {
     if (stamp === ownBuild) return ownManifest();
-    if (otherManifests.has(stamp)) return otherManifests.get(stamp);
     try {
-      const res = await doFetch(`${scope}release/manifest-${stamp}.json`, { cache: "no-store", credentials: "same-origin" });
-      if (!res.ok) return null;
-      const p = parseManifest(await res.text());
-      if (!p.ok || p.manifest.build !== stamp) return null;
-      const v = await verifyManifest(p.manifest, vctx({ installed: installedRef() }));
-      if (!v.ok) return null;
-      otherManifests.set(stamp, p.manifest);
-      return p.manifest;
+      let m = otherManifests.get(stamp) ?? (next?.build === stamp ? next : null);
+      if (!m) {
+        const res = await doFetch(`${scope}release/manifest-${stamp}.json`, { cache: "no-store", credentials: "same-origin" });
+        if (!res.ok) return null;
+        const p = parseManifest(await res.text());
+        if (!p.ok || p.manifest.build !== stamp) return null;
+        m = p.manifest;
+      }
+      if (!(await usable(m))) return null;
+      otherManifests.set(stamp, m);
+      return m;
     } catch { return null; }
+  }
+  async function rememberNext(m) {
+    if (next && !gt(m.build, next.build)) return;
+    await mfPut("next", JSON.stringify(m));
+    await refreshRoute();
   }
 
   /** Is `bytes` the index.html some verified manifest signs? `bodyText` supplies the stamp. */
@@ -515,19 +586,42 @@ export function createStaging(deps) {
     if (!m) return no("no-manifest");
     const f = m.files.find((x) => x.path === "index.html");
     if (!f || f.size !== bytes.length || (await sha256Hex(bytes)) !== f.sha256) return no("hash-mismatch");
+    // Before the page sees it: the assets it is about to ask for are judged against this manifest.
+    if (gt(stamp, ownBuild)) await rememberNext(m);
     return ok({ stamp });
   }
 
-  /** Is `bytes` the body the worker's own manifest lists for `rel`? Unlisted paths are `listed:false`. */
-  async function verifyAsset(rel, bytes) {
+  /**
+   * Is `bytes` the body a signed manifest lists for `rel`? `stamp` is the request's ?v=. A stamp newer than this
+   * worker's build is judged by that build's manifest only, and fails when there is none. Otherwise our own manifest
+   * decides, or for an unstamped request also the newer build a navigation has shown. `bytes` null = a response that
+   * cannot be checked. Unlisted paths are `listed:false`; `newer:true` = matched a build other than ours.
+   */
+  async function verifyAsset(rel, bytes, stamp = null) {
     await init();
     if (!enabled) return ok({ skipped: true });
-    const m = await ownManifest();
-    if (!m) return no("no-manifest");
-    const f = m.files.find((x) => x.path === rel);
-    if (!f) return ok({ listed: false });
-    if (f.size !== bytes.length || (await sha256Hex(bytes)) !== f.sha256) return no("hash-mismatch");
-    return ok({ listed: true });
+    const sources = [];
+    if (STAMP.test(stamp ?? "") && gt(stamp, ownBuild)) {
+      const m = await manifestForStamp(stamp);
+      if (!m) return no("no-manifest");
+      sources.push(m);
+    } else {
+      const m = await ownManifest();
+      if (!m) return no("no-manifest");
+      sources.push(m);
+      if (stamp === null && next && (await usable(next))) sources.push(next);
+    }
+    let listed = false;
+    for (const m of sources) {
+      const f = m.files.find((x) => x.path === rel);
+      if (!f) continue;
+      listed = true;
+      if (bytes && f.size === bytes.length && (await sha256Hex(bytes)) === f.sha256) {
+        return ok(m.build === ownBuild ? { listed: true } : { listed: true, newer: true });
+      }
+    }
+    if (listed) return no(bytes ? "hash-mismatch" : "bad-response");
+    return ok({ listed: false });
   }
 
   return {
@@ -536,6 +630,7 @@ export function createStaging(deps) {
     /** ctx fields for decide(): synchronous snapshot, refreshed on every state change. */
     routeCtx: () => ({
       activeBuild: route.activeBuild,
+      verifying: enabled,
       manifestHas: (p) => (route.activeBuild ? route.paths : route.ownPaths).has(p),
     }),
     isReady: () => loaded,

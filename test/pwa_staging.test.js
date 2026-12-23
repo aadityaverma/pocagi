@@ -24,8 +24,9 @@ async function committed(e, build = NEW1, over = {}) {
 test("install verifies the worker's own manifest against the pins and stores it", async () => {
   const e = await env();
   const names = [...(await e.caches.open(MANIFEST_CACHE).then(() => e.caches._stores.get(MANIFEST_CACHE).keys()))];
-  assert.equal(names.length, 1);
-  assert.match(names[0], /__pocagi\/manifest\/[0-9a-f]{64}$/);
+  assert.equal(names.length, 2);
+  assert.match(names.join(" "), /__pocagi\/manifest\/[0-9a-f]{64}/);
+  assert.match(names.join(" "), /__pocagi\/own\/\d{14}/);
   const st = await e.send({ t: "status" });
   assert.equal(st.installedBuild, OWN);
   assert.equal(st.active, OWN);
