@@ -518,7 +518,7 @@ Constraints for all: no lane holds a private key; CI never signs; nothing is pub
 
 | Item | Needed for | Notes |
 |---|---|---|
-| **Confirm D8, D9, D10** | everything | Proposed only. D10 decides whether there is one signing key |
+| ~~Confirm D8, D9, D10~~ | everything | **Done 2026-12-24**: confirmed as recommended. One signing key (D10) |
 | Confirm the release **public** key and publish its fingerprint (repo README and `release/keys.json`, optionally a DNS TXT) | 5.5 | The private key never leaves the Mac (R0 D1) |
 | Apple Developer Program membership, a Developer ID Application certificate, a notarization credential (an API key or an app-specific password for `notarytool`) stored in the Mac keychain | macOS signing; the Safari and iOS apps | Same account covers the Safari wrapper, iOS and TestFlight |
 | Windows code-signing certificate (OV or EV, or a cloud signing service) and where it will sign | Windows signing | Type and hardware-token rules decide whether signing happens on the Mac side or elsewhere |
@@ -537,7 +537,7 @@ Constraints for all: no lane holds a private key; CI never signs; nothing is pub
 None of these is decided by this spec. Each says what the spec used meanwhile.
 
 1. **Who is offered the download?** All visitors, or only after sign-in (companion plan, "Needs you")? Used: the page is public; nothing in it is hidden behind sign-in.
-2. **D8, D9, D10** are proposed in the plan. Used as proposed; see section 1.
+2. **D8, D9, D10** were confirmed by Aditya on 2026-12-24; see section 1.
 3. **Where do the artefacts get built?** CI with provenance and a Mac spot check, or all on the Mac? Used: either works; 3.4 describes the CI case.
 4. **One seed, two formats, and the bootstrap verifier.** May the release seed also produce minisign-format signatures (2.3)? And is a tiny pocagi-owned verifier binary wanted, so users need not install `minisign` (6.4)? Used: stock `minisign` is required; no custom verifier.
 5. **Windows certificate type and signer** (OV, EV, or a cloud service). Used: unspecified.
