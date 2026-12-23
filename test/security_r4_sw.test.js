@@ -1,5 +1,4 @@
-// R4 security review: service-worker findings (docs/W4-security-review.md). Each test asserts the SECURE behaviour
-// and is marked todo because the product code does not do it yet.
+// R4 security review: service-worker findings (docs/W4-security-review.md). Each test asserts the SECURE behaviour.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +9,6 @@ import { createStaging } from "../src/pwa/staging.js";
 import { makeDisk, fakeCaches } from "./fixtures/release_store/fakes.js";
 import { setup, makeRelease, K, pin, SCOPE, ORIGIN, OWN, NEW1, NEW2, MIN, NOW, PINS } from "./fixtures/pwa/harness.js";
 
-const TODO = { todo: true };
 const SW_SRC = buildSync({ entryPoints: [new URL("../src/pwa/sw.js", import.meta.url).pathname], bundle: true, format: "iife", write: false }).outputFiles[0].text;
 const pinKeys = { keys: PINS };
 
@@ -242,11 +240,21 @@ test("R4-13 a second manifest for a committed build is not accepted for origin f
   assert.equal((await e.staging.verifyNavigation(html, new TextDecoder().decode(html))).reason, "no-manifest");
 });
 
-test("R4-14 a revoked build's index.html stops passing the navigation check", TODO, async () => {
+test("R4-14 a revoked build's index.html stops passing the navigation check", async () => {
   const own = await makeRelease(OWN), next = await makeRelease(NEW1);
   const e = await setup({ own, originManifests: { [NEW1]: next } });
   const html = next.files.get("index.html"), text = new TextDecoder().decode(html);
   assert.equal((await e.staging.verifyNavigation(html, text)).ok, true);
   assert.equal((await e.send({ t: "trust-record", record: await revoke(1, [NEW1]) })).ok, true);
+  assert.equal((await e.staging.verifyNavigation(html, text)).ok, false);
+});
+
+test("R4-14 a superseded build's index.html stops passing the navigation check", async () => {
+  const own = await makeRelease(OWN), mid = await makeRelease(NEW1);
+  const e = await setup({ own, originManifests: { [NEW1]: mid } });
+  const html = mid.files.get("index.html"), text = new TextDecoder().decode(html);
+  assert.equal((await e.staging.verifyNavigation(html, text)).ok, true);
+  await commit(e, await makeRelease(NEW2));
+  assert.equal((await e.send({ t: "switch-build", build: NEW2 })).ok, true);
   assert.equal((await e.staging.verifyNavigation(html, text)).ok, false);
 });

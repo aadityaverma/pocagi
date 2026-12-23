@@ -490,6 +490,7 @@ export function createStaging(deps) {
     S = { ...r.state, revoked: r.state.revoked };
     await persist();
     manifestMem.clear();
+    otherManifests.clear();
     await sweepRevoked(); // a rotation record can retire the key of a committed build too
     if (r.effects.kind === "revoke") notify({ t: "revoked", builds: msg.record.builds, keys: msg.record.keys });
     return ok({ effects: r.effects.kind });
