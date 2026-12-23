@@ -30,10 +30,10 @@
 // whose manifestHash matches the request; its signature is still checked by the
 // caller (manifest.js verifyManifest).
 
-import { CHUNK, HIGH_WATER, STALL_MS, chunkBytes, encodeChunk, decodeChunk, Reassembler } from "../model_share.js";
+import { CHUNK, HIGH_WATER, STALL_MS, chunkBytes, encodeChunk, decodeChunk, Reassembler, sharedUploadSlots } from "../model_share.js";
 import { LIMITS, parseManifest, manifestHash, sha256Hex } from "./manifest.js";
 
-export { STALL_MS };
+export { STALL_MS, sharedUploadSlots };
 export const MAX_MANIFEST_BYTES = 1024 * 1024;
 export const MAX_ANNOUNCE_BYTES = 1024;
 export const MAX_BUILDS = 2;
@@ -49,15 +49,6 @@ export const DEFAULT_CAPS = Object.freeze({
 });
 const HEX64 = /^[0-9a-f]{64}$/;
 const FIVE_MIN = 5 * 60_000;
-
-/**
- * The shared upload counter of 9.5 ("MAX_UPLOADS becomes a shared counter"):
- * `model_share.js` and this module count against the same object. The default
- * lives on globalThis so both modules find it without importing each other.
- */
-export function sharedUploadSlots(g = globalThis) {
-  return (g.__pocagiUploadSlots ??= { n: 0 });
-}
 
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 

@@ -9,6 +9,7 @@ import { loadKeys } from "../scripts/release_manifest.mjs";
 import { K, PINS, NOW, B_OLD, fakeStore, fakeSw } from "./release_update_helpers.mjs";
 import { Updater } from "../src/release/update.js";
 import { signRecord } from "../src/release/manifest.js";
+import { ModelShare, sharedUploadSlots } from "../src/model_share.js";
 
 const TODO = { todo: true };
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -45,6 +46,22 @@ test("R4-20 every committed test key is refused as a release pin", TODO, async (
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("R4-19 model_share counts its uploads against the shared slot counter", TODO, () => {
-  assert.match(read("src/model_share.js"), /__pocagiUploadSlots|sharedUploadSlots/);
+test("R4-19 model_share counts its uploads against the shared slot counter", async () => {
+  const slots = sharedUploadSlots();
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const share = new ModelShare({ listCachedShards: async () => [], readCached: () => gate });
+  const sent = [];
+  const ch = { readyState: "open", bufferedAmount: 0, send: (d) => sent.push(d) };
+  share.addPeer("p", ch);
+  const want = (id) => ch.onmessage({ data: JSON.stringify({ t: "want", id, url: "https://x/params_shard_0.bin" }) });
+  slots.n += 1; // a channel-2 upload is in flight
+  want(1);
+  want(2);
+  assert.equal(slots.n, 2);
+  assert.ok(sent.some((d) => typeof d === "string" && JSON.parse(d).t === "busy" && JSON.parse(d).id === 2));
+  release(null);
+  await new Promise((r) => setTimeout(r, 5));
+  slots.n -= 1;
+  assert.equal(slots.n, 0);
 });

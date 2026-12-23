@@ -25,6 +25,14 @@ export const STALL_MS = 10_000;
 export const MAX_UPLOADS = 2;
 export const SHARD_RE = /params_shard_\d+\.bin$/;
 
+/**
+ * The shared upload counter of R0 9.5: this module (channel 1) and release/peer.js (channel 2) count against the same
+ * object, so at most MAX_UPLOADS uploads run across both. It lives on globalThis so separate bundles find it too.
+ */
+export function sharedUploadSlots(g = globalThis) {
+  return (g.__pocagiUploadSlots ??= { n: 0 });
+}
+
 // ---------- pure helpers ----------
 
 export function chunkBytes(bytes, size = CHUNK) {
@@ -189,12 +197,14 @@ class PeerLink {
 
   /** Serve a cached shard, read-only, at most MAX_UPLOADS at once. */
   async serve(id, url) {
-    if (!SHARD_RE.test(String(url)) || this.uploading >= MAX_UPLOADS || this.owner.uploading >= MAX_UPLOADS) {
-      this.send({ t: this.uploading >= MAX_UPLOADS || this.owner.uploading >= MAX_UPLOADS ? "busy" : "none", id });
+    const full = this.uploading >= MAX_UPLOADS || this.owner.slots.n >= MAX_UPLOADS;
+    if (!SHARD_RE.test(String(url)) || full) {
+      this.send({ t: full ? "busy" : "none", id });
       return;
     }
     this.uploading++;
     this.owner.uploading++;
+    this.owner.slots.n++;
     try {
       const bytes = await this.owner.readCached(url);
       if (!bytes) {
@@ -218,6 +228,7 @@ class PeerLink {
     } finally {
       this.uploading--;
       this.owner.uploading--;
+      this.owner.slots.n--;
     }
   }
 
@@ -284,8 +295,10 @@ export class ModelShare {
    * @param {() => Promise<string[]>} deps.listCachedShards cached shard URLs
    * @param {(url:string) => Promise<Uint8Array|null>} deps.readCached
    * @param {number} [deps.stallMs]
+   * @param {{n:number}} [deps.slots] upload counter; default: the one shared with release/peer.js
    */
-  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000, busyRetryMs = 500 }) {
+  constructor({ listCachedShards, readCached, stallMs = STALL_MS, haveWaitMs = 10_000, busyRetryMs = 500, slots = sharedUploadSlots() }) {
+    this.slots = slots;
     this.listCachedShards = listCachedShards;
     this.readCached = readCached;
     this.stallMs = stallMs;
