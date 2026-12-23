@@ -594,3 +594,148 @@ fn the_announcement_is_repeated_every_ten_minutes() {
     s.pump();
     assert_eq!(kinds(&ch), ["announce"]);
 }
+
+// ---- rotation and revoke records (6.4, 7.2) ----
+
+const ROTATE: &str = "pocagi.keyrot.v1\0";
+const REVOKE: &str = "pocagi.revoke.v1\0";
+
+fn record(domain: &str, body: Value, by: &str) -> Value {
+    let mut body = body;
+    body["createdAt"] = "2026-12-23T12:00:00Z".into();
+    body["keyId"] = key(by).id().into();
+    serde_json::from_slice(&sign(domain, body, by)).unwrap()
+}
+
+fn revoke(seq: u64, builds: &[&str], by: &str) -> Value {
+    record(REVOKE, json!({ "schema": "pocagi.revoke/v1", "seq": seq, "builds": builds, "keys": [] }), by)
+}
+
+/// Adds release_B and lets release_A sign nothing after `until`.
+fn rotate(seq: u64, until: &str) -> Value {
+    let add = json!([{ "keyId": key("release_B").id(), "pk": fixture("keys.json")["keys"]["release_B"]["pk"], "role": "release" }]);
+    let retire = json!([{ "keyId": key("release_A").id(), "validUntilBuild": until }]);
+    record(ROTATE, json!({ "schema": "pocagi.keyrot/v1", "seq": seq, "add": add, "retire": retire }), "rotation_A")
+}
+
+/// The same release, signed by release_B.
+fn by_b(build: &str, files: &[(&str, Vec<u8>)]) -> Release {
+    let mut r = release(build, files);
+    let mut m: Value = serde_json::from_slice(&r.manifest).unwrap();
+    m["keyId"] = key("release_B").id().into();
+    r.manifest = sign("pocagi.release.v1\0", m, "release_B");
+    let keys = [key("release_B")];
+    let mut a: Value = serde_json::from_slice(&r.latest).unwrap();
+    a["keyId"] = key("release_B").id().into();
+    a["manifestHash"] = verify_manifest(&r.manifest, &trust(&keys)).unwrap().hash.into();
+    r.latest = sign("pocagi.latest.v1\0", a, "release_B");
+    r
+}
+
+fn pinned_rotation(rig: &Rig) -> SeedConfig {
+    let mut c = rig.config();
+    c.rotation_keys = vec![key("rotation_A")];
+    c
+}
+
+fn announce(s: &mut Seeder, peer: &str, msg: &Value) {
+    s.on_frame(peer, Frame::Text(&json!({ "t": "announce", "msg": msg }).to_string()));
+}
+
+#[test]
+fn records_signed_by_the_js_tooling_are_accepted() {
+    let v = fixture("records.json");
+    let mut t = super::records::TrustState::new(keys(), vec![key("rotation_A")]);
+    t.apply(&v["keyrot"]).unwrap();
+    t.apply(&v["revoke"]).unwrap();
+    assert_eq!(t.revoked_builds, ["20261223120000"]);
+    let js: Vec<&str> = v["active"].as_array().unwrap().iter().filter(|k| k["role"] == "release").map(|k| k["keyId"].as_str().unwrap()).collect();
+    assert_eq!(t.release_keys().iter().map(ReleaseKey::id).collect::<Vec<_>>(), js);
+}
+
+#[test]
+fn a_bad_record_changes_nothing() {
+    let mut t = super::records::TrustState::new(keys(), vec![key("rotation_A")]);
+    // Only a pinned rotation key signs records.
+    assert_eq!(t.apply(&revoke(1, &["20261223120000"], "release_A")), Err("unknown-key"));
+    let mut altered = revoke(1, &[], "rotation_A");
+    altered["builds"] = json!(["20261223120000"]);
+    assert_eq!(t.apply(&altered), Err("bad-sig"));
+    let mut bad = rotate(1, "20261223120000");
+    bad["add"][0]["role"] = "rotation".into();
+    assert_eq!(t.apply(&bad), Err("rotation-key-add"));
+    let own = json!({ "keyId": key("rotation_A").id() });
+    let r = record(REVOKE, json!({ "schema": "pocagi.revoke/v1", "seq": 1, "builds": [], "keys": [own] }), "rotation_A");
+    assert_eq!(t.apply(&r), Err("rotation-key-revoke"));
+    assert!(t.max_seq == 0 && t.revoked_builds.is_empty() && t.release_keys().len() == 1);
+    t.apply(&revoke(2, &[], "rotation_A")).unwrap();
+    assert_eq!(t.apply(&revoke(2, &["20261223120000"], "rotation_A")), Err("replay"));
+    // Without a pinned rotation key nothing is accepted.
+    let mut none = super::records::TrustState::new(keys(), Vec::new());
+    assert_eq!(none.apply(&revoke(1, &[], "rotation_A")), Err("unknown-key"));
+}
+
+#[test]
+fn a_revoked_build_is_no_longer_served() {
+    let rig = Rig::new();
+    let (r, h) = small();
+    let mut s = rig.seeder(pinned_rotation(&rig));
+    s.sync(&FakeOrigin::publish(&r)).unwrap();
+    let ch = connect(&mut s, "p");
+    ch.set_stuck(true);
+    want(&mut s, "p", 1, "c", &h[0]);
+    assert!(s.pump());
+    ch.take();
+
+    announce(&mut s, "p", &revoke(1, &[&r.build], "rotation_A"));
+    assert_eq!(rig.slots.in_use(), 0, "the upload in flight stops");
+    let msgs = ch.texts();
+    assert_eq!(msgs[0], json!({ "t": "none", "id": 1 }));
+    assert_eq!(msgs[1], json!({ "t": "have", "builds": [] }));
+    want(&mut s, "p", 2, "c", &h[1]);
+    assert_eq!(kinds(&ch), ["none"]);
+    assert!(rig.audit_text().contains("0 of 1000 bytes, revoked"));
+    assert_eq!(s.sync(&FakeOrigin::publish(&r)), Err(FetchError::Refused("revoked")));
+
+    // The record is kept, and verified again, across a restart.
+    drop(s);
+    let mut s = rig.seeder(pinned_rotation(&rig));
+    assert_eq!(s.sync(&FakeOrigin::publish(&r)), Err(FetchError::Refused("revoked")));
+}
+
+#[test]
+fn a_rotated_key_is_accepted_and_an_unknown_one_refused() {
+    let rig = Rig::new();
+    let (old, _) = small();
+    let new = by_b("20261223130000", &[("a", data(1000, 11))]);
+    let mut s = rig.seeder(pinned_rotation(&rig));
+    s.sync(&FakeOrigin::publish(&old)).unwrap();
+    assert_eq!(s.sync(&FakeOrigin::publish(&new)), Err(FetchError::Refused("unknown-key")));
+
+    let mut origin = FakeOrigin::publish(&new);
+    origin.files.insert("release/keyrot-1.json".into(), serde_json::to_vec(&rotate(1, &old.build)).unwrap());
+    assert_eq!(s.sync(&origin).unwrap().build, new.build);
+    let ch = connect(&mut s, "p");
+    assert_eq!(ch.texts()[0]["builds"].as_array().unwrap().len(), 2, "the old key's last build is still served");
+
+    // The retired key signs nothing newer.
+    let late = release("20261223140000", &[("a", data(1000, 13))]);
+    assert_eq!(s.sync(&FakeOrigin::publish(&late)), Err(FetchError::Refused("key-retired")));
+}
+
+#[test]
+fn a_record_that_skips_numbers_waits_for_the_origin() {
+    let rig = Rig::new();
+    let (r, _) = small();
+    let mut s = rig.seeder(pinned_rotation(&rig));
+    s.sync(&FakeOrigin::publish(&r)).unwrap();
+    let ch = connect(&mut s, "p");
+    ch.take();
+    announce(&mut s, "p", &revoke(2, &[&r.build], "rotation_A"));
+    assert!(s.wants_fetch() && ch.texts().is_empty());
+    let mut origin = FakeOrigin::publish(&r);
+    origin.files.insert("release/revoke-1.json".into(), serde_json::to_vec(&revoke(1, &[], "rotation_A")).unwrap());
+    let _ = s.sync(&origin);
+    assert!(!s.wants_fetch());
+    assert_eq!(ch.texts().last().unwrap(), &json!({ "t": "have", "builds": [] }));
+}

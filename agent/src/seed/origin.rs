@@ -4,7 +4,9 @@
 use super::manifest::{
     sha256_hex, verify_announcement, verify_manifest, Installed, ReleaseKey, Trust, MAX_ANNOUNCE_BYTES, MAX_MANIFEST_BYTES,
 };
+use super::records::{record_seq, TrustState, MAX_RECORD_BYTES};
 use super::store::{write_atomic, ChunkStore};
+use serde_json::Value;
 
 /// The HTTP side, pluggable so tests use no network.
 pub trait OriginClient {
@@ -39,6 +41,31 @@ pub struct Fetched {
     pub chunks: usize,
 }
 
+/// Records the origin has past `state`'s last one, each verified and applied to
+/// `state` (as `probeRecords` in update.js). Stops after 4 numbers with nothing.
+pub fn probe_records(client: &dyn OriginClient, state: &mut TrustState, keep_going: &dyn Fn() -> bool) -> Vec<Value> {
+    let mut found = Vec::new();
+    let mut seq = state.max_seq;
+    let mut misses = 0;
+    while state.takes_records() && misses < 4 && found.len() < 64 && seq < i64::MAX {
+        seq += 1;
+        misses += 1;
+        for kind in ["keyrot", "revoke"] {
+            if !keep_going() {
+                return found;
+            }
+            let Ok(bytes) = client.get(&format!("release/{kind}-{seq}.json"), 2 * MAX_RECORD_BYTES) else { continue };
+            let Ok(record) = serde_json::from_slice::<Value>(&bytes) else { continue };
+            if record_seq(&record) == Some(seq) && state.apply(&record).is_ok() {
+                found.push(record);
+                misses = 0;
+                break;
+            }
+        }
+    }
+    found
+}
+
 /// Bring the store up to the origin's `release/latest.json`. `keep_going` is
 /// asked before every request.
 pub fn fetch_latest(
@@ -47,6 +74,7 @@ pub fn fetch_latest(
     keys: &[ReleaseKey],
     min_build: Option<&str>,
     now_ms: u64,
+    revoked: &[String],
     keep_going: &dyn Fn() -> bool,
 ) -> Result<Fetched, FetchError> {
     let get = |path: &str, max: usize| {
@@ -61,6 +89,9 @@ pub fn fetch_latest(
     };
     let latest = get("release/latest.json", MAX_ANNOUNCE_BYTES)?;
     let ann = verify_announcement(&latest, keys, now_ms).map_err(FetchError::Refused)?;
+    if revoked.contains(&ann.build) {
+        return Err(FetchError::Refused("revoked"));
+    }
     let bytes = get(&format!("release/manifest-{}.json", ann.build), MAX_MANIFEST_BYTES)?;
     let held = store.builds(keys, now_ms);
     let installed = held.first().map(|b| Installed { build: &b.manifest.build, hash: &b.manifest.hash });

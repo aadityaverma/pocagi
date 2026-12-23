@@ -125,6 +125,13 @@ impl ChunkStore {
         out
     }
 
+    /// Drop a revoked build's manifest; its chunks go at the next commit.
+    pub fn remove_build(&self, build: &str) {
+        if build.len() == 14 && build.bytes().all(|b| b.is_ascii_digit()) {
+            let _ = fs::remove_file(self.dir.join("manifests").join(format!("{build}.json")));
+        }
+    }
+
     fn collect_garbage(&self, keys: &[ReleaseKey], now_ms: u64) -> std::io::Result<()> {
         let keep = self.builds(keys, now_ms);
         let names: HashSet<String> = keep.iter().map(|b| format!("{}.json", b.manifest.build)).collect();

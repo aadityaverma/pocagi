@@ -13,10 +13,11 @@ pub mod channel;
 pub mod http;
 pub mod manifest;
 pub mod origin;
+pub mod records;
 mod seeder;
 pub mod store;
 
-pub use seeder::{Caps, SeedConfig, Seeder, Slot, Stats, UploadSlots};
+pub use seeder::{FetchJob, FetchOutcome, Caps, SeedConfig, Seeder, Slot, Stats, UploadSlots};
 
 #[cfg(test)]
 mod tests;
