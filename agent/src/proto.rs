@@ -1,11 +1,14 @@
 //! Transport-neutral message types.
 //!
-//! Nothing here knows about stdio, WebSocket or the swarm. A later lane (C0)
-//! moves the shared parts into `pocagi-swarm-core`; keep this file free of
-//! transport details so that move stays mechanical.
+//! The swarm wire types come from the shared `pocagi-swarm-core` crate and are
+//! re-exported here. The types defined below are agent-only (MCP tool calls,
+//! authorization and audit); the swarm protocol has no equivalent.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+pub use pocagi_swarm_core::identity::Identity;
+pub use pocagi_swarm_core::proto::{Cap, Envelope, Kind, Lane, Payload, PeerId, RoomCaps, SealedKey};
 
 /// Who is asking. For stdio this is the local process; for a WebSocket it is
 /// whatever the connection gate admitted; for the swarm it will be a peer key.

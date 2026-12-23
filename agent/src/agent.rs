@@ -107,6 +107,21 @@ impl Agent {
         });
     }
 
+    /// Record a connection or message a transport turned away. `reason` must
+    /// not contain secrets or message contents.
+    pub fn audit_refusal(&self, who: &str, tool: &str, reason: &str) {
+        let _ = self.audit.append(&AuditEntry {
+            ts_ms: now_ms(),
+            peer: Peer::new(who, who),
+            tool: tool.into(),
+            summary: String::new(),
+            cwd: None,
+            decision: Decision::deny(reason),
+            exit_code: None,
+            duration_ms: 0,
+        });
+    }
+
     fn log_exit(&self, owner: &str, c: &Closed) {
         let _ = self.audit.append(&AuditEntry {
             ts_ms: now_ms(),
