@@ -10,8 +10,10 @@
 //                    POST /api/share (key stays in the #fragment). Peer: encrypt + Helia add/provide, link `p1.<cid>.<key>`.
 //   exportHtml()     -> {ok, filename, bytes}; downloads a standalone pocagi-share-<date>.html.
 //   appSuggest(json) / appBuild(json)   sheet -> app (src/share/app_export.js): candidates, then the signed app that exportHtml()/publish() send.
-//   open(link)       link or "#share=..." -> {ok, state:"valid", peerId, envelope} | {ok:false, state, code, message, ...}.
-//                    Strips the fragment from the address bar first (the key must not stay in history).
+//   open(link, {peers?}) link or "#share=..." -> {ok, state:"valid", peerId, envelope} | {ok:false, state, code, message, ...}.
+//                    Strips the fragment from the address bar first (the key must not stay in history). A `p1` (peer) link does NOT
+//                    start the Helia node (which connects this browser to other peers) until the caller passes {peers:true}, i.e.
+//                    the user clicked "Fetch from peers": until then it answers {ok:false, state:"needs_peers", code:"needs_peers"}.
 //   stopSharing()    stops the page's Helia node (a peer link then stops resolving from this tab).
 //
 // Signing key: a dedicated Ed25519 share key kept in localStorage ("pocagi.share.seed"), NOT the swarm identity. The swarm
@@ -160,19 +162,25 @@ export function createShareBridge(d = {}) {
           setTimeout(() => g.URL.revokeObjectURL(url), 10_000);
         }
         await commit();
-        return JSON.stringify({ ok: true, filename, bytes: new TextEncoder().encode(html).length });
+        const bytes = new TextEncoder().encode(html).length;
+        mark(bytes); // a file made to be passed on: the privacy meter counts it as "sent from your files" (M7)
+        return JSON.stringify({ ok: true, filename, bytes });
       } catch (e) {
         return JSON.stringify(fail(e));
       }
     },
 
-    async open(link) {
+    async open(link, opts) {
       const text = String(link || "");
+      const peers = !!jsonOf(opts).peers;
       try { // the key must not stay in the address bar or history
         if (text.includes("#share=") && g.location?.hash?.startsWith("#share=")) g.history?.replaceState?.(null, "", g.location.pathname + g.location.search);
       } catch {}
       const p = parseLink(text);
       if (!p) return JSON.stringify({ ok: false, state: "error", code: "invalid", message: "Not a valid share link." });
+      if (p.kind === "p1" && !peers) {
+        return JSON.stringify({ ok: false, state: "needs_peers", code: "needs_peers", message: "This share is held by the sender's browser. Fetching it connects your browser to other people's computers, who can see your network address. Nothing has been fetched yet." });
+      }
       let envelope;
       try {
         envelope = await openLink(p, {

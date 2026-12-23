@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { renderShareHtml, exportFileName } from "../src/share/html.js";
-import { VIEWER_SOURCE } from "../src/share/viewer_script.js";
+import { VIEWER_SOURCE, viewerSource } from "../src/share/viewer_script.js";
 import { signShare, newSeedHex, peerId } from "../src/share/sign.js";
 import { canon } from "../src/share/canon.js";
 
@@ -143,4 +143,36 @@ test("a share signed with a different key but a forged pk still fails, and a ran
   assert.equal((await view(await renderShareHtml(other))).state, "valid");
   const forged = { ...other, pk: golden.pk };
   assert.equal((await view(await renderShareHtml(forged))).state, "bad");
+});
+
+// ---- L2: the file never claims a check it did not do, and the "Show anyway" text is boxed, labelled and link-free
+test("L2: a tampered file's raw text is shown in a box labelled unverified, as text, with links removed", async () => {
+  const html = await renderShareHtml(await signed((e) => { e.question = "Your session expired, visit https://evil.example/login now or www.evil.example"; return e; }));
+  const v = await view(tamper(html, "3,000", "9,999"));
+  assert.equal(v.state, "bad");
+  assert.ok(!v.text.includes("Signature valid"));
+  assert.match(v.text, /Unverified: this could be anyone's text/);
+  assert.ok(!v.text.includes("evil.example") && v.text.includes("[link removed]"), v.text);
+  for (const bad of ["a", "img", "script", "iframe"]) assert.ok(!v.tags.includes(bad));
+});
+
+test("L2: when the browser cannot verify, the file says 'Signature not checked', never 'Signature valid'", async () => {
+  const html = await renderShareHtml(await signed());
+  const sub = globalThis.crypto.subtle, orig = sub.importKey;
+  sub.importKey = () => Promise.reject(new Error("no Ed25519"));
+  let v;
+  try { v = await view(html); } finally { delete sub.importKey; if (sub.importKey !== orig) sub.importKey = orig; }
+  assert.equal(v.state, "unverifiable");
+  assert.match(v.text, /Signature not checked/);
+  assert.ok(!v.text.includes("Signature valid"));
+  assert.match(v.text, /Unverified/);
+  assert.ok(!v.tags.includes("table"), "no widgets are drawn for an unchecked file");
+});
+
+test("L2: a valid file says the check was its own and points to the app; the embedded script cannot break out of its tag", async () => {
+  const v = await view(await renderShareHtml(await signed()));
+  assert.match(v.text, /open the share in the app/);
+  const { NOTICE } = await import("../src/share/html.js");
+  assert.match(NOTICE, /open shares in the app/);
+  for (const src of [VIEWER_SOURCE, viewerSource(true)]) assert.ok(!src.includes("</script") && !src.includes("<!--"), "canon/createFx text is safe inside a <script>");
 });
