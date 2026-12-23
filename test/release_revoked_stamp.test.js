@@ -125,5 +125,11 @@ test("check-publish refuses a sw.js stamped before a published revoke record exi
   await R.publishRelease(dir, { manifestFile, latestFile, keys: loaded, recordsDir: rec });
   await assert.rejects(R.checkPublished(dir, build), /REVOKED does not cover/);
   fs.writeFileSync(path.join(dir, "sw.js"), swText(await R.loadRevoked(rec, loaded)));
+  // a repinned sw.js is new bytes: the manifest that recorded the old ones has to be signed and published again
+  await assert.rejects(R.checkPublished(dir, build), /sw\.js: sha256/);
+  const again = await R.signManifest(await R.buildManifest(dir, { keysFile, build }), keys.release.seed, loaded);
+  fs.writeFileSync(manifestFile, R.manifestText(again));
+  fs.writeFileSync(latestFile, JSON.stringify(await R.signAnnouncement(again, keys.release.seed, loaded)));
+  await R.publishRelease(dir, { manifestFile, latestFile, keys: loaded, recordsDir: rec });
   assert.deepEqual(await R.checkPublished(dir, build), { pinned: true });
 });

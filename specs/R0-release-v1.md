@@ -32,7 +32,7 @@ Out of scope (later waves or never):
 - Any code. This file is the only change of R0.
 - Model weights. They stay on `src/model_share.js` and Hugging Face hashes (D3, decided).
 - The DNSLink / gateway mirror (S4). Section 11 notes the one thing S4 must not forget.
-- Making `sw.js` itself verifiable. The browser fetches `sw.js` from the origin; a compromised origin that serves a hostile `sw.js` wins. Section 12.2 says so plainly.
+- Making `sw.js` itself verifiable. The browser fetches `sw.js` from the origin; a compromised origin that serves a hostile `sw.js` wins. Section 12.2 says so plainly. (The manifest records its hash, `sw.sha256`, for a verifier outside the origin; the web app itself gains nothing from it.)
 
 ## 2. What the code does today (grounding)
 
@@ -82,6 +82,7 @@ Out of scope (later waves or never):
       "chunks": ["<64 hex>", "<64 hex>"]
     }
   ],
+  "sw": { "sha256": "<64 hex, the final root sw.js>" },
   "sig": "<128 hex>"
 }
 ```
@@ -102,6 +103,7 @@ Field rules (the verifier rejects the whole manifest on any violation; it never 
 | `files[].type` | One of the allow-listed content types in 11.2. A value outside the list is refused. |
 | `files[].sha256` | Hash of the whole file. Redundant with the chunk list for integrity, kept because gateways, CAR export (S4) and `build.sh` diagnostics address whole files. The verifier recomputes it from the chunk list when it commits (10.4). |
 | `files[].chunks` | `ceil(size / chunkSize)` hex strings, in order; empty list iff `size == 0`. Every chunk except the last is exactly `chunkSize` bytes; the last is `1..chunkSize`. |
+| `sw` | Optional object; when present `sw.sha256` MUST be 64 lower-case hex: the hash of the whole root `sw.js` exactly as the origin serves it (stamped and pinned). A build with a root `sw.js` MUST carry it; older manifests without it still verify. It is an additive field, so the schema stays `v1`: a verifier from before it ignores it and nothing it must enforce depends on it (see 4.3). |
 | `sig` | Ed25519 over the signed bytes below; absent while the manifest is being built. |
 | unknown fields | Allowed and **covered by the signature**; a verifier ignores them. A change that old verifiers must not ignore needs `v2`. |
 
@@ -124,11 +126,17 @@ manifestHash(m)  = sha256(signedBytes(m))                  // 64 hex
 Covers: every file that `build.sh` puts in `web_demo/` except `sw.js`, including `index.html`, `pwa.js`, `manifest.webmanifest`, the wasm, the ORT files, workers, icons, samples and OCR data.
 
 Does not cover:
-- `sw.js` (origin only, 10.9);
+- `sw.js` as a file: it is never chunked, staged or served from chunks (origin only, 10.9). Only its hash is recorded, in `sw.sha256`;
 - models (D3, decided);
 - anything outside the app scope, or any `build_check=` request (these always go to the network, as today).
 
 Reproducibility (SHOULD): rebuilding the same inputs gives the same file list, order and chunk hashes. The only intended per-build variation is the stamp, which is baked into `index.html` and several bundles. R1-build adds a test that two runs of the manifest step over the same `web_demo/` give identical bytes.
+
+**`sw.sha256` and the order of steps.** The pin step rewrites `sw.js`, so the hash is taken after it: `build.sh` bundles `sw.js`, stamps `__BUILD__`, runs `release_manifest.mjs pins` on it, and only at the end runs `release_hook.sh`, whose first step (`build`) hashes the file. `build` refuses a `sw.js` that still holds a pin placeholder. The worker does not contain the manifest hash, so there is no circularity. Anything that changes `sw.js` afterwards (including a re-pin for a new revoke record, 7.2) needs `build`, `sign`, `announce` and `publish` again.
+
+- `sign` and `publish` refuse a tree with a `sw.js` and a manifest without the field, and any mismatch.
+- `check-publish` (the deploy gate) refuses the same for a pinned `sw.js`. If the pins are gone but this build's published manifest records a hash, a different `sw.js` is still refused, except the exact bytes of the kill switch `src/pwa/sw_kill.js`.
+- `verify` compares `sw.js` when the manifest has the field.
 
 ## 5. Chunking and addressing
 
@@ -208,7 +216,7 @@ The plan assumes the release key lives in the Mac's keychain. Work on this spec 
 1. **Private keys never exist on `main` or in any lane session.** Not in the repo, not in an env var of a lane, not in a message (the standing rule on sending keys between sessions applies). Spec, tests and CI-style lanes use **fixture keys only**, generated per test run or fixed `TEST ONLY` seeds in `test/fixtures/release/`. The verifier MUST refuse a fixture key id in a production build: `build.sh` fails if a pinned `keyId` appears in the fixture list.
 2. **Signing is a separate step from building**, so that building can happen on any machine and signing only where the key is:
    - `scripts/release_manifest.mjs build <dir>` : hash, chunk, write `manifest.unsigned.json` and print `manifestHash`-to-be and the bytes to sign. No key. Deterministic. Runs on `main` or the Mac.
-   - `scripts/release_manifest.mjs sign <manifest.unsigned.json> --dir <tree>` : first re-verifies the build tree (every file, path, type, the build stamp) and prints what it will sign, then reads the seed (below), writes the signed manifest, then **verifies its own output against the pinned public key before writing it**.
+   - `scripts/release_manifest.mjs sign <manifest.unsigned.json> --dir <tree>` : first re-verifies the build tree (every file, path, type, `sw.sha256`, the build stamp) and prints what it will sign, then reads the seed (below), writes the signed manifest, then **verifies its own output against the pinned public key before writing it**.
    - `scripts/release_manifest.mjs verify <dir> <manifest>` : checks every file and chunk against a signed manifest. No key. Runs anywhere.
 3. The `sign` step reads the seed from, in this order: the macOS Keychain (`security find-generic-password -w`, item name chosen by R1-build); a seed read from **stdin** (so it never shows in a process list or shell history); an env var named by `--seed-env`. **Never** a file inside the repo, and never a command-line argument. This matches the plan's "OS keychain or an env var (never a file in the repo)", with the stdin addition.
 4. A signed release can therefore only be produced on the Mac (or wherever the key is). A deploy from `main` is possible only with an already-signed manifest copied over (the machines share a tailnet). Whether `main` may ever deploy is open question 13.1.
@@ -546,7 +554,7 @@ Assets: the integrity of code a user runs (it processes their documents and runs
 - **Tampered assets (`?v=` files, wasm, ORT) from CDN/VPS to a good `sw.js`:** caught by D5, 10.6.1: the hash is checked before `cache.put`. Applies to every visit after the first install.
 - **Tampered `index.html` navigation:** caught by the navigation check in 10.6.1.
 - **Stale or old build replayed by the origin:** the no-rollback rule (7.1) refuses an older signed manifest.
-- **Hostile `sw.js` from a compromised origin:** **not defended.** The pins live in `sw.js`. Anyone who controls the origin can ship a worker that trusts their key. The same is true of today's app: whoever controls the origin controls the code. P2P hosting does not make it worse and does not make it better; it makes everything *except* `sw.js` independent of the origin. Mitigations that are in scope: the key is offline, a release is signed only on the key holder's machine (6.5), the VPS cannot sign. Out of scope but worth later: a transparency log of `sw.js` hashes, or a browser-held pin through a Web Bundle / IWA install. Both are noted for a future spec, not promised here.
+- **Hostile `sw.js` from a compromised origin:** **not defended.** The pins live in `sw.js`. Anyone who controls the origin can ship a worker that trusts their key. The same is true of today's app: whoever controls the origin controls the code. P2P hosting does not make it worse and does not make it better; it makes everything *except* `sw.js` independent of the origin. Mitigations that are in scope: the key is offline, a release is signed only on the key holder's machine (6.5), the VPS cannot sign. **Where the `sw.js` gap stands:** the signed manifest now carries `sw.sha256` (4.3), and the browser extension (`extension/`, pins outside the origin) compares it with the `sw.js` the origin serves and warns on a difference. That catches careless or lazy tampering only. It is not a defence: the origin can serve the extension's fetch other bytes than the service worker update, the extension does not see which worker a tab registered, live pages are not checked, it never blocks the site, and users without the extension get nothing from the field. Out of scope but worth later: a transparency log of `sw.js` hashes, or a browser-held pin through a Web Bundle / IWA install. Both are noted for a future spec, not promised here.
 - **First load from a compromised origin:** undefended, as today. The mirror (S4) gives a second path, not a safer one.
 - **Withholding / denial:** the kill switch and peers keep working; peers can still serve a committed build with the origin down (the stated goal).
 

@@ -98,7 +98,7 @@ test("check and offline boot", async () => {
 
 ## The real shell
 
-On the Mac, `bash build.sh`, add `sw: {sha256}` to the unsigned manifest, then sign and publish it with throwaway keys
-(`release_manifest.mjs sign --seed-env`), serve that directory as above and boot it from the extension. Record: does
+On the Mac, `bash build.sh`, run `release_manifest.mjs build` (it records `sw.sha256`), then sign and publish it with
+throwaway keys (`release_manifest.mjs sign --seed-env`), serve that directory as above and boot it from the extension. Record: does
 the egui app start, is the page isolated, does WebGPU load a model, which features fail (OCR is expected to), and how
 long the first download takes without the worker being stopped.

@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { parseManifest } from "../src/release/manifest.js";
 import { canon } from "../src/share/canon.js";
 import { verifyBytes, fromHex } from "../src/share/sign.js";
 import * as R from "../scripts/release_manifest.mjs";
@@ -336,4 +337,72 @@ test("limits: more than 512 files fails", async () => {
   const files = Array.from({ length: 513 }, (_, i) => `f${i}.json`);
   for (const f of files) put(dir, f, "{}");
   await assert.rejects(R.buildManifest(dir, { keysFile, build: BUILD, files }), /too many files/);
+});
+
+// ---- sw.sha256 (spec 4.3) ------------------------------------------------------------------------------------
+
+/** A built site the way build.sh leaves it: sw.js stamped and then pinned by the CLI, then signed and published. */
+async function swSite({ strip = false } = {}) {
+  const k = await fresh();
+  const root = tmp(), dir = path.join(root, "web_demo");
+  const keysFile = path.join(root, "keys.json");
+  fs.writeFileSync(keysFile, keysJson(k.release, k.rotation));
+  put(dir, "index.html", `<script src="./pwa.js?v=${BUILD}"></script>`);
+  put(dir, "pwa.js", "1");
+  put(dir, "sw.js", `const BUILD = "${BUILD}"; const P = __PINNED_KEYS__; const M = "__MIN_BUILD__"; const V = __REVOKED__;`);
+  await assert.rejects(R.buildManifest(dir, { keysFile, build: BUILD }), /pin placeholder/);
+  assert.equal(cli(["pins", "--file", path.join(dir, "sw.js"), "--keys", keysFile]).status, 0);
+  const keys = await R.loadKeys(keysFile);
+  const unsigned = await R.buildManifest(dir, { keysFile, build: BUILD });
+  assert.deepEqual(unsigned.sw, { sha256: sha(fs.readFileSync(path.join(dir, "sw.js"))) });
+  if (strip) delete unsigned.sw;
+  const signed = await R.signManifest(unsigned, k.release.seed, keys);
+  const manifestFile = path.join(root, "m.json"), latestFile = path.join(root, "latest.json");
+  fs.writeFileSync(manifestFile, R.manifestText(signed));
+  fs.writeFileSync(latestFile, canon(await R.signAnnouncement(signed, k.release.seed, keys)));
+  const publish = () => R.publishRelease(dir, { manifestFile, latestFile, keys, recordsDir: null });
+  return { k, root, dir, keys, keysFile, unsigned, signed, manifestFile, publish };
+}
+
+test("sw.sha256 is the hash of the pinned sw.js; sign re-checks it and needs it", async () => {
+  const { dir, unsigned, signed } = await swSite();
+  assert.deepEqual(parseManifest(R.manifestText(signed)).manifest.sw, unsigned.sw);
+  assert.deepEqual(await R.checkBeforeSign(dir, unsigned), []);
+  const { sw: _sw, ...without } = unsigned;
+  assert.match((await R.checkBeforeSign(dir, without)).join("|"), /no sw\.sha256/);
+  assert.match((await R.checkBeforeSign(dir, { ...unsigned, sw: { sha256: "0".repeat(64) } })).join("|"), /sw\.js: sha256/);
+  fs.appendFileSync(path.join(dir, "sw.js"), "\n//");
+  assert.match((await R.checkBeforeSign(dir, unsigned)).join("|"), /sw\.js: sha256/);
+  fs.rmSync(path.join(dir, "sw.js"));
+  assert.match((await R.checkBeforeSign(dir, unsigned)).join("|"), /sw\.js: missing/);
+});
+
+test("check-publish refuses a tampered or missing sw.js, pinned or not; the kill switch passes", async () => {
+  const { dir, publish } = await swSite();
+  await publish();
+  assert.deepEqual(await R.checkPublished(dir, BUILD), { pinned: true });
+  const file = path.join(dir, "sw.js"), good = fs.readFileSync(file);
+  fs.appendFileSync(file, "\nsteal();");
+  await assert.rejects(R.checkPublished(dir, BUILD), /sw\.js: sha256/);
+  const gate = cli(["check-publish", dir, "--build", BUILD]);
+  assert.equal(gate.status, 1);
+  assert.match(gate.stderr, /sw\.js: sha256/);
+  await assert.rejects(publish(), /sw\.js: sha256/);
+  fs.writeFileSync(file, `const BUILD = "${BUILD}"; steal();`); // pins stripped as well
+  await assert.rejects(R.checkPublished(dir, BUILD), /sw\.js: sha256/);
+  fs.rmSync(file);
+  await assert.rejects(R.checkPublished(dir, BUILD), /sw\.js: missing/);
+  fs.copyFileSync(new URL("../src/pwa/sw_kill.js", import.meta.url), file);
+  assert.deepEqual(await R.checkPublished(dir, BUILD), { pinned: false });
+  fs.writeFileSync(file, good);
+  assert.deepEqual(await R.checkPublished(dir, BUILD), { pinned: true });
+});
+
+test("a manifest from before sw.sha256 still verifies, but is not published or deployed with a sw.js", async () => {
+  const { dir, keys, keysFile, signed, manifestFile, publish } = await swSite({ strip: true });
+  assert.equal(signed.sw, undefined);
+  assert.equal(parseManifest(R.manifestText(signed)).ok, true);
+  assert.equal(cli(["verify", dir, manifestFile, "--keys", keysFile]).status, 0);
+  assert.deepEqual(await R.verifyDir(dir, signed, keys), []);
+  await assert.rejects(publish(), /no sw\.sha256/);
 });

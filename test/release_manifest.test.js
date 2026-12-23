@@ -392,3 +392,15 @@ test("verifiers never throw on hostile input", async () => {
   }
   assert.equal(toHex(new Uint8Array([1])), "01");
 });
+
+test("sw.sha256 is optional, shape-checked and covered by the signature", async () => {
+  assert.equal(await reason(await good()), "ok"); // a manifest from before the field
+  const m = await good({ sw: { sha256: hex(64, "8") } });
+  assert.equal(await reason(m), "ok");
+  assert.equal(await reason({ ...m, sw: { sha256: hex(64, "9") } }), "bad-sig");
+  const { sw: _sw, ...stripped } = m;
+  assert.equal(await reason(stripped), "bad-sig");
+  for (const sw of [null, [], "x", {}, { sha256: 1 }, { sha256: "ab" }, { sha256: hex(64, "A") }, { sha256: hex(65, "a") }, { sha256: [hex(64, "a")] }]) {
+    assert.equal(await reason(await good({ sw })), "bad-shape", JSON.stringify(sw));
+  }
+});

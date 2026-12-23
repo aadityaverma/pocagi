@@ -4,13 +4,17 @@
 //   build <dir>  --keys release/keys.json [--build STAMP] [--prev STAMP] [--created-at ISO] [--key-id ID]
 //                [--files LIST.txt] [--out manifest.unsigned.json] [--bytes]
 //       Hash and chunk <dir> into an unsigned, deterministic manifest. No key needed. Prints the manifestHash-to-be.
+//       A root sw.js is not a release file, but its hash is recorded as sw.sha256: run this AFTER `pins`, on the final
+//       bytes the origin will serve (a sw.js that still holds a pin placeholder is refused).
 //   sign <manifest.unsigned.json> --dir <dir> --keys release/keys.json [--out FILE] [--seed-stdin] [--seed-env NAME]
 //                [--no-keychain] [--keychain-service NAME]
-//       First re-verifies <dir> against the manifest (every file, path and type, nothing extra) and the build stamp, and
+//       First re-verifies <dir> against the manifest (every file, path and type, nothing extra), sw.sha256 against
+//       <dir>/sw.js and the build stamp, and
 //       prints what is about to be signed. Reads the seed (macOS Keychain, then stdin, then env var; never a file or an argument), signs, checks its own
 //       output against the pinned public key, then writes the signed manifest. Exit 3 = no seed source available.
 //   verify <dir> <manifest.json> [--keys release/keys.json]
-//       Checks the signature (when --keys is given) and every file, size, chunk and type against the manifest.
+//       Checks the signature (when --keys is given) and every file, size, chunk and type against the manifest, and
+//       <dir>/sw.js against sw.sha256 when the manifest has it.
 //   announce <manifest.json> --keys release/keys.json [--ts UNIX] [--out FILE] + the seed options of `sign`
 //       Signs a `pocagi.latest/v1` announcement for a signed manifest.
 //   publish <dir> --manifest manifest-<build>.json --latest latest.json [--keys release/keys.json] [--records release]
@@ -18,7 +22,8 @@
 //       and the signed revoke-<seq>.json / keyrot-<seq>.json records from --records (default: the keys file's directory).
 //   check-publish <dir> --build STAMP
 //       The deploy gate: when <dir>/sw.js carries release pins, <dir>/release/ must hold a matching signed manifest,
-//       announcement and chunks. An unpinned sw.js needs nothing.
+//       announcement and chunks, and sw.js must hash to the manifest's sw.sha256. An unpinned sw.js needs nothing,
+//       unless a manifest for this build records another hash (the kill switch src/pwa/sw_kill.js excepted).
 //   pins [--file web_demo/sw.js] [--keys release/keys.json] [--records release]
 //       Replaces __PINNED_KEYS__ (JSON array literal), __MIN_BUILD__ (14 digits, put it inside quotes) and __REVOKED__
 //       ({builds, keys} from every verified revoke-<seq>.json in --records, $POCAGI_RELEASE_RECORDS or the keys file's
@@ -146,6 +151,31 @@ export function listFiles(dir) {
   return out;
 }
 
+// ---- the service worker (spec 4.3) ---------------------------------------------------------------------------
+// The kill switch is copied over sw.js on purpose (src/pwa/sw.js): check-publish lets exactly those bytes through.
+const KILL_SWITCH = new URL("../src/pwa/sw_kill.js", import.meta.url);
+
+/** <dir>/sw.js as bytes, or null when there is none. */
+function workerBytes(dir) {
+  const file = path.join(dir, "sw.js");
+  const st = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!st) return null;
+  if (!st.isFile()) fail(`${file} is not a regular file`);
+  return fs.readFileSync(file);
+}
+
+/**
+ * Problems between <dir>/sw.js and the manifest's sw.sha256; empty means they agree. `required`: a tree with a sw.js
+ * must have the field (new signatures and deploys). Without it a manifest from before the field passes.
+ */
+export function checkWorkerHash(dir, m, { required = false } = {}) {
+  const bytes = workerBytes(dir);
+  if (m.sw === undefined) return required && bytes ? ["sw.js: the manifest has no sw.sha256, build it again"] : [];
+  if (!bytes) return ["sw.js: missing, the manifest records its hash"];
+  const got = sha256hex(bytes);
+  return got === m.sw?.sha256 ? [] : [`sw.js: sha256 ${got}, manifest says ${m.sw?.sha256}`];
+}
+
 // ---- keys.json -----------------------------------------------------------------------------------------------
 export async function loadKeys(file, { allowFixture = false, needRotation = true } = {}) {
   let j;
@@ -250,7 +280,13 @@ export async function buildManifest(dir, { keysFile, keyId, build, prev = null, 
     return { path: p, size: h.size, type: contentTypeFor(p), sha256: h.sha256, chunks: h.chunks };
   });
   if (total > MAX_TOTAL) fail(`total size ${total} exceeds ${MAX_TOTAL}`);
-  return { schema: SCHEMA, build, prev, createdAt, chunkSize: CHUNK_SIZE, keyId: key.keyId, files: out };
+  const m = { schema: SCHEMA, build, prev, createdAt, chunkSize: CHUNK_SIZE, keyId: key.keyId, files: out };
+  const worker = workerBytes(dir);
+  if (worker) {
+    if (hasPlaceholder(worker.toString("utf8"))) fail("sw.js still holds a pin placeholder: run `pins` first, the manifest records the hash of the final sw.js");
+    m.sw = { sha256: sha256hex(worker) };
+  }
+  return m;
 }
 
 /** Canonical JSON text of a manifest (with sig if present), newline terminated. */
@@ -264,7 +300,7 @@ const MAX_AHEAD_MS = 48 * 3600 * 1000; // build.sh stamps local time, so a stamp
  * so nothing in it is taken on trust: files, paths and types are re-derived and the stamp must be the one the tree has.
  */
 export async function checkBeforeSign(dir, m, { now = Date.now() } = {}) {
-  const errs = await verifyDir(dir, m);
+  const errs = [...(await verifyDir(dir, m)), ...checkWorkerHash(dir, m, { required: true })];
   if (!/^\d{14}$/.test(m.build ?? "")) return [...errs, "build must be 14 digits"];
   const at = Date.parse(stampIso(m.build));
   if (!Number.isFinite(at) || new Date(at).toISOString().replace(/\D/g, "").slice(0, 14) !== m.build) errs.push(`build ${m.build} is not a date`);
@@ -464,13 +500,13 @@ async function checkStamp(swText, rel, keys) {
   const stamped = JSON.parse(found[0]);
   const have = new Set([...stamped.builds, ...stamped.keys.map((k) => canon(k))]);
   const want = await loadRevoked(rel, keys);
-  if ([...want.builds, ...want.keys.map((k) => canon(k))].some((x) => !have.has(x))) fail("sw.js REVOKED does not cover the published revoke records: run the pin step again on a fresh sw.js");
+  if ([...want.builds, ...want.keys.map((k) => canon(k))].some((x) => !have.has(x))) fail("sw.js REVOKED does not cover the published revoke records: run the pin step again on a fresh sw.js, then build, sign and publish again");
 }
 
 /** Writes <dir>/release/ from a signed manifest that matches <dir>. Nothing is written unless everything verifies. */
 export async function publishRelease(dir, { manifestFile, latestFile, keys, recordsDir }) {
   const m = readJson(manifestFile, "manifest");
-  const errs = await verifyDir(dir, m, keys);
+  const errs = [...(await verifyDir(dir, m, keys)), ...checkWorkerHash(dir, m, { required: true })];
   if (errs.length) fail(`refusing to publish: ${errs.join("; ")}`);
   if (!/^\d{14}$/.test(m.build ?? "")) fail("manifest build must be 14 digits");
   if (keys.minBuild && Number(m.build) < Number(keys.minBuild)) fail(`build ${m.build} is below minBuild ${keys.minBuild}`);
@@ -508,14 +544,22 @@ export async function checkPublished(dir, build) {
   if (!/^\d{14}$/.test(build ?? "")) fail("--build must be 14 digits");
   const sw = path.join(dir, "sw.js");
   const pins = fs.existsSync(sw) ? pinsIn(fs.readFileSync(sw, "utf8")) : [];
-  if (!pins.length) return { pinned: false };
-  const keys = { keys: pins };
   const rel = path.join(dir, RELEASE_DIR);
   const manifestFile = path.join(rel, `manifest-${build}.json`);
+  if (!pins.length) {
+    // Losing the pins must not be a way past the hash: a published manifest that records sw.js still holds it to that.
+    const published = fs.existsSync(manifestFile) ? readJson(manifestFile, "manifest") : {};
+    if (published.sw !== undefined && !workerBytes(dir)?.equals(fs.readFileSync(KILL_SWITCH))) {
+      const errs = checkWorkerHash(dir, published);
+      if (errs.length) fail(`${dir} does not match its signed manifest: ${errs.join("; ")}`);
+    }
+    return { pinned: false };
+  }
+  const keys = { keys: pins };
   if (!fs.existsSync(manifestFile)) fail(`sw.js is pinned but ${manifestFile} is missing: sign and publish build ${build} first (scripts/release_hook.sh)`);
   const m = readJson(manifestFile, "manifest");
   if (m.build !== build) fail(`${manifestFile} is for build ${m.build}`);
-  const errs = await verifyDir(dir, m, keys);
+  const errs = [...(await verifyDir(dir, m, keys)), ...checkWorkerHash(dir, m, { required: true })];
   if (errs.length) fail(`${dir} does not match its signed manifest: ${errs.join("; ")}`);
   const bad = await checkAnnouncement(readJson(path.join(rel, "latest.json"), "announcement"), m, keys);
   if (bad) fail(bad);
@@ -588,10 +632,10 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
       const unsigned = JSON.parse(fs.readFileSync(pos[0], "utf8"));
       const errs = await checkBeforeSign(opt.dir, unsigned);
       if (errs.length) fail(`refusing to sign: ${errs.join("; ")}`);
-      // what is about to be signed, for the key holder to read (sw.js is not signed: compare its hash with a rebuild)
+      // what is about to be signed, for the key holder to read (compare the sw.js hash with a rebuild)
       for (const f of unsigned.files) io.out(`${f.sha256}  ${f.size}  ${f.path}\n`);
       const swFile = path.join(opt.dir, "sw.js");
-      if (fs.existsSync(swFile)) io.out(`${sha256hex(fs.readFileSync(swFile))}  ${fs.statSync(swFile).size}  sw.js (not in the manifest)\n`);
+      if (fs.existsSync(swFile)) io.out(`${sha256hex(fs.readFileSync(swFile))}  ${fs.statSync(swFile).size}  sw.js (recorded as sw.sha256)\n`);
       const seed = readSeed(seedOptsOf(opt));
       if (!seed) { io.err("no signing seed: use the macOS Keychain item, --seed-stdin, or --seed-env NAME\n"); return EXIT_NO_SEED; }
       const signed = await signManifest(unsigned, seed, keys);
@@ -604,7 +648,8 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
       const { pos, opt } = parseArgs(rest, { keys: "str" });
       if (pos.length !== 2) throw new UsageError("verify <dir> <manifest.json>");
       const keys = opt.keys ? await loadKeys(opt.keys, { allowFixture: true }) : undefined;
-      const errs = await verifyDir(pos[0], JSON.parse(fs.readFileSync(pos[1], "utf8")), keys);
+      const m = JSON.parse(fs.readFileSync(pos[1], "utf8"));
+      const errs = [...(await verifyDir(pos[0], m, keys)), ...checkWorkerHash(pos[0], m)];
       if (errs.length) { io.err(errs.map((e) => `FAIL ${e}\n`).join("")); return 1; }
       io.out("ok\n");
       return 0;

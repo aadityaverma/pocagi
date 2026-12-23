@@ -15,13 +15,13 @@ The records are copied from `release/` (next to `keys.json`; `POCAGI_RELEASE_REC
 
 ## Revoked builds and keys in sw.js
 
-`release_manifest.mjs pins` (run by `build.sh`) stamps `sw.js` with every revoke record found in `release/` (or `POCAGI_RELEASE_RECORDS`) and its `past/` subdirectory, so revokes hold even after the rotation key changes. The build machine needs those records. When replacing the rotation key, move the old records to `release/past/`, list the old public key in `keys.json` under `pastRotationKeys`, and start new records at `seq` 1. Never delete a revoke record.
+`release_manifest.mjs pins` (run by `build.sh`) stamps `sw.js` with every revoke record found in `release/` (or `POCAGI_RELEASE_RECORDS`) and its `past/` subdirectory, so revokes hold even after the rotation key changes. The manifest records the hash of that pinned `sw.js` (`sw.sha256`), so re-pinning for a new record means building, signing and publishing again. The build machine needs those records. When replacing the rotation key, move the old records to `release/past/`, list the old public key in `keys.json` under `pastRotationKeys`, and start new records at `seq` 1. Never delete a revoke record.
 
 Signing on another machine than the build: copy the build tree and `manifest.unsigned.json` to the key holder's machine, then run `sign ... --dir <tree>`, `announce` and `publish <tree>` (the hook prints the three commands), and deploy that tree.
 
 ## The deploy gate
 
-`deploy.sh` runs `release_manifest.mjs check-publish web_demo --build <stamp>` before it touches the server. When `web_demo/sw.js` carries release pins, the deploy is refused unless the signed manifest, `latest.json` and every chunk are there and match the tree. So once `release/keys.json` exists, every deploy needs a signed build. An unpinned `sw.js` (the kill switch `sw_kill.js` included) passes.
+`deploy.sh` runs `release_manifest.mjs check-publish web_demo --build <stamp>` before it touches the server. When `web_demo/sw.js` carries release pins, the deploy is refused unless the signed manifest, `latest.json` and every chunk are there and match the tree, `sw.js` included (its hash against `sw.sha256`). So once `release/keys.json` exists, every deploy needs a signed build. An unpinned `sw.js` passes, unless this build's published manifest records a different hash; the kill switch `sw_kill.js`, copied byte for byte, always passes.
 
 ## Server: no change needed, one proposal
 

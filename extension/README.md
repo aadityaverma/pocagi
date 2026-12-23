@@ -17,11 +17,12 @@ node extension/build.mjs                 # needs release/keys.json with real pub
 
 Nothing uploads to a store. The Edge zip is the Chrome package.
 
-## Needed from the release pipeline: `sw.sha256`
+## `sw.sha256` in the release manifest
 
-`release_manifest.mjs build` does not write it yet (C6 section 8.2, open question 7). The manifest needs
-`"sw": { "sha256": "<hash of the final, pinned sw.js>" }` **before** signing; the signature covers unknown fields and
-existing verifiers ignore them. Until then every check reports `unverified [no-sw-entry]` with an amber badge.
+`release_manifest.mjs build` writes `"sw": { "sha256": "<64 lower-case hex>" }`, the hash of the final, stamped and
+pinned `sw.js` (R0 4.3); the signature covers it. The check passes when both `sw.js` and `sw.js?v=<build>` hash to it,
+and shows a red mismatch when either differs. A build signed before the field existed reports `unverified [no-sw-entry]`
+with an amber badge until the next release is published.
 
 ## Permissions
 
