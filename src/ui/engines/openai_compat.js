@@ -129,6 +129,10 @@ export function createOpenAICompatEngine({ fetchImpl, onBytes, now = () => perfo
     // tools: this engine sends `req.tools` and returns the model's tool calls (see chat()).
     capabilities: { constrained: false, tools: true },
     ctx: DEFAULT_CTX,
+    /** The server's host (no path, no key), or "" before load. */
+    get host() {
+      try { return base ? new URL(base).host : ""; } catch { return ""; }
+    },
 
     async load(config, onProgress) {
       cfg = applyPreset(config);
@@ -559,6 +563,7 @@ export function createFallbackChain({ providers, makeEngine = (o) => createOpenA
     get capabilities() { return cur?.capabilities ?? { constrained: false }; },
     get ctx() { return cur?.ctx ?? DEFAULT_CTX; },
     get provider() { return cur?.provider; },
+    get host() { return cur?.host ?? ""; },
     get lastMasked() { return cur?.lastMasked ?? {}; },
     get index() { return at; },
     async load(shared = {}, onProgress) {
@@ -606,4 +611,17 @@ function safeParse(s) {
   } catch {
     return null;
   }
+}
+
+/**
+ * The engine the worker loads for a server config: a plain engine, or a fallback chain when
+ * cfg.fallback lists more providers (providers = [primary, ...fallback], primary first). Each
+ * provider keeps its own key; the shared settings (allowCloud, masking, contextWindow) come from
+ * the load() call, so a key never reaches another provider's host.
+ */
+export function createServerEngine(cfg = {}, engineOpts = {}) {
+  const fallback = Array.isArray(cfg.fallback) ? cfg.fallback.filter((f) => f && typeof f === "object") : [];
+  if (!fallback.length) return createOpenAICompatEngine(engineOpts);
+  const { fallback: _f, allowCloud: _a, maskPII: _m, maskMode: _mm, maskSalt: _ms, contextWindow: _c, ...primary } = cfg;
+  return createFallbackChain({ providers: [primary, ...fallback], ...engineOpts });
 }

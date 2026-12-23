@@ -2,6 +2,7 @@ import { stageProgress, switchMode } from "./ui/model_switch.js";
 import { buildSystemPrompt } from "./ui/prompt.js";
 import { installModelShare, SHARD_RE } from "./model_share.js";
 import { ShardSource } from "./model_source.js";
+import "./search_bridge.js"; // defines globalThis.pocagiSearch (web search for the egui chat)
 import "./docs/client.js"; // defines globalThis.pocagiDocs (thin loader; the docs worker is a separate bundle)
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
@@ -113,6 +114,7 @@ let resolveCatalog = null;
 let loadedInfo = null;
 let lastContext = null;
 let lastConfigJson = null;
+let lastProvider = "";
 let compiledProfile = "full";
 
 /** Waiting requests: {id, messages, options, onToken, resolve, reject}. */
@@ -121,10 +123,23 @@ let queue = [];
 let running = null;
 let nextRequestId = 1;
 
+/** A reason (string or Error) as an Error; worker errors keep their typed `code` / `retryAfterMs`. */
+function asError(reason) {
+  return reason instanceof Error ? reason : new Error(String(reason));
+}
+
+/** The Error for a worker "error" message, with the engine's typed fields when it sent them. */
+function workerError(msg) {
+  const e = new Error(String(msg.data));
+  if (msg.code) e.code = msg.code;
+  if (msg.retryAfterMs != null) e.retryAfterMs = msg.retryAfterMs;
+  return e;
+}
+
 function rejectJob(job, reason) {
   const i = queue.indexOf(job);
   if (i >= 0) queue.splice(i, 1);
-  job.reject(new Error(reason));
+  job.reject(asError(reason));
 }
 
 function failAll(reason) {
@@ -132,8 +147,9 @@ function failAll(reason) {
   queue = [];
   const current = running;
   running = null;
-  for (const job of pending) job.reject(new Error(reason));
-  if (current) current.reject(new Error(reason));
+  const err = asError(reason);
+  for (const job of pending) job.reject(err);
+  if (current) current.reject(err);
 }
 
 // A model load that will not finish (worker error, crash, superseded, unloaded) must
@@ -145,7 +161,7 @@ function failInit(reason) {
   if (!r) return false;
   onProgressCallback = null;
   workerSpent = true;
-  r(new Error(reason));
+  r(asError(reason));
   return true;
 }
 
@@ -267,24 +283,29 @@ function onWorkerMessage(event) {
         break;
       }
       case "error": {
+        const err = workerError(event.data);
         if (req != null && running && req === running.id) {
           const job = running;
           running = null;
-          job.reject(new Error(String(data)));
+          job.reject(err);
           startNext();
         } else if (req != null) {
           const job = queue.find((j) => j.id === req);
           if (job) {
-            rejectJob(job, String(data));
+            rejectJob(job, err);
             if (!running) startNext();
           }
         } else {
           // Not tied to a request: during a load, it is the load's error.
-          failInit(String(data));
-          failAll(String(data));
+          failInit(err);
+          failAll(err);
         }
         break;
       }
+      case "provider":
+        // {host, switched} from a server engine; never carries a key.
+        lastProvider = JSON.stringify({ host: String(data?.host ?? ""), switched: !!data?.switched });
+        break;
       case "meter":
         // Bring-your-own-server traffic made inside the worker (bytes only).
         try { globalThis.pocagiMeter?.record?.("other", data); } catch (_) { /* never break chat */ }
@@ -329,6 +350,7 @@ function withUrlOverrides(configJson) {
 export async function initModel(configJson, onProgress) {
   configJson = withUrlOverrides(configJson);
   lastConfigJson = configJson;
+  lastProvider = "";
   try {
     compiledProfile = JSON.parse(configJson).profile || "full";
   } catch {
@@ -403,7 +425,8 @@ export async function switchModel(configJson, onProgress, hintsJson) {
   };
 
   return new Promise((resolve, reject) => {
-    const fail = async (message) => {
+    let stagedProvider = "";
+    const fail = async (message, typed = null) => {
       if (finished) return;
       finished = true;
       staging.terminate();
@@ -422,7 +445,10 @@ export async function switchModel(configJson, onProgress, hintsJson) {
       switching = false;
       openGate?.();
       gate = null;
-      reject(new Error(`${message}${note || " The previous model is still loaded."}`));
+      const err = new Error(`${message}${note || " The previous model is still loaded."}`);
+      if (typed?.code) err.code = typed.code;
+      if (typed?.retryAfterMs != null) err.retryAfterMs = typed.retryAfterMs;
+      reject(err);
     };
     staging.onerror = (event) => fail(`Worker error: ${event?.message || "worker failed to start"}`);
     staging.onmessageerror = () => fail("Worker message could not be deserialized");
@@ -440,8 +466,10 @@ export async function switchModel(configJson, onProgress, hintsJson) {
         else shardSource.get(data.url, data.expected).then(reply, () => reply(null));
       } else if (type === "share_provide") {
         if (shardSource) provideCached(data.shards);
+      } else if (type === "provider") {
+        stagedProvider = JSON.stringify({ host: String(data?.host ?? ""), switched: !!data?.switched });
       } else if (type === "error") {
-        fail(String(data));
+        fail(String(data), event.data);
       } else if (type === "ready") {
         if (finished) return;
         if (!released) await whenIdle();
@@ -463,6 +491,7 @@ export async function switchModel(configJson, onProgress, hintsJson) {
         };
         loadedInfo = data ?? null;
         lastConfigJson = configJson;
+        lastProvider = stagedProvider;
         try {
           compiledProfile = JSON.parse(configJson).profile || "full";
         } catch {
@@ -528,6 +557,8 @@ export function interruptGeneration() {
 
 export async function unloadModel() {
   if (queue.length > 0 || running) failAll("Model unload cancels queued generations");
+  lastConfigJson = null; // it may hold an API key
+  lastProvider = "";
   failInit("Model unloaded");
   workerSpent = false;
   loadedInfo = null;
@@ -585,4 +616,10 @@ import { docsMessages } from "./ui/prompt.js";
 // {"grammar":"docs_choice"}.
 export function docsPrompt(kind, inputJson) {
   return JSON.stringify(docsMessages(kind, JSON.parse(inputJson)));
+}
+
+// Who answered the last server request: '{"host": "...", "switched": bool}', or "" when the
+// loaded engine is not a server engine (or nothing is loaded). Never contains a key.
+export function lastProviderInfo() {
+  return lastProvider;
 }
