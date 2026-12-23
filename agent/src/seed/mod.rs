@@ -20,4 +20,4 @@ pub mod store;
 pub use seeder::{FetchJob, FetchOutcome, Caps, SeedConfig, Seeder, Slot, Stats, UploadSlots};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

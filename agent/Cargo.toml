@@ -13,21 +13,38 @@ path = "src/lib.rs"
 [[bin]]
 name = "pocagi-agent"
 path = "src/main.rs"
+required-features = ["desktop"]
+
+[[test]]
+name = "transport"
+required-features = ["desktop"]
+
+[[test]]
+name = "seed_webrtc"
+required-features = ["desktop"]
+
+[[test]]
+name = "trystero_interop"
+required-features = ["desktop"]
 
 [features]
+default = ["desktop"]
+# PTY shells, the MCP server, the WebSocket and swarm transports. Off for the
+# Android library (seeding, jail, policy, pairing, audit, jailed file commands).
+desktop = ["dep:portable-pty", "dep:sysinfo", "dep:tungstenite", "dep:pocagi-swarm-core", "dep:str0m"]
 # Exposes the allow-all Authorizer. Never enable in a release build.
 test-util = []
 
 [dependencies]
-portable-pty = "0.9"
+portable-pty = { version = "0.9", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"], optional = true }
 # TLS provider for wss:// hubs (tungstenite enables rustls without one).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Shared swarm protocol, identity and sealing. The egui repo sits next to this one.
-pocagi-swarm-core = { path = "../../egui/crates/pocagi-swarm-core", features = ["swarm-signed", "swarm-sealed"] }
-sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+pocagi-swarm-core = { path = "../../egui/crates/pocagi-swarm-core", features = ["swarm-signed", "swarm-sealed"], optional = true }
+sysinfo = { version = "0.37", default-features = false, features = ["system"], optional = true }
 # Policy and pairing (lane C2).
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 rand = "0.8"
@@ -38,7 +55,7 @@ unicode-normalization = "0.1"
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 
 # WebRTC carrier (lane R5-seed-carrier): sans-IO, no tokio; rust-crypto keeps aws-lc out.
-str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"], optional = true }
 # Trystero's signalling and room handshake: AES-GCM for SDP, ECDSA P-256 identity.
 aes-gcm = "0.10"
 p256 = { version = "0.13", features = ["ecdsa"] }

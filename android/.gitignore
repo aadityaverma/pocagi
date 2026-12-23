@@ -1,0 +1,15 @@
+# Build outputs and caches
+.gradle/
+.kotlin/
+build/
+app/build/
+rust/target/
+*.apk
+*.aab
+*.so
+# Machine-local settings and secrets
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12

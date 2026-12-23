@@ -1,0 +1,20 @@
+# The JNI shell around `pocagi_agent::mobile`. Built by ../build-native.sh.
+[package]
+name = "pocagi-android"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+name = "pocagi_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+pocagi-agent = { path = "../../agent", default-features = false }
+
+[profile.release]
+strip = true
+
+[workspace]
