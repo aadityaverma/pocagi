@@ -1,0 +1,99 @@
+{
+  "engine": "lfm3-omni @ 127.0.0.1:8091",
+  "constrained": true,
+  "provider": "llamacpp",
+  "set": "rich",
+  "stats": {
+    "schema": {
+      "n": 20,
+      "validity": 1,
+      "schemaMatch": 0.95,
+      "repairRate": 0.05,
+      "fallbackRate": 0,
+      "widgetRate": 1,
+      "cutOffRate": 0,
+      "avgLatencyS": 7.508674630399999,
+      "avgTokens": 80.55,
+      "tokensPerSec": 10.727592280251592,
+      "errors": 0
+    },
+    "grammar": {
+      "n": 20,
+      "validity": 1,
+      "schemaMatch": 0.85,
+      "repairRate": 0.15,
+      "fallbackRate": 0,
+      "widgetRate": 1,
+      "cutOffRate": 0,
+      "avgLatencyS": 7.568198192750004,
+      "avgTokens": 93.9,
+      "tokensPerSec": 12.407180362949799,
+      "errors": 0
+    },
+    "unconstrained": {
+      "n": 20,
+      "validity": 0.85,
+      "schemaMatch": 0.35,
+      "repairRate": 0.4,
+      "fallbackRate": 0.25,
+      "widgetRate": 0.65,
+      "cutOffRate": 0,
+      "avgLatencyS": 11.750651980549996,
+      "avgTokens": 83.05,
+      "tokensPerSec": 7.067692936312525,
+      "errors": 0
+    }
+  },
+  "summaries": {
+    "schema": {
+      "n": 20,
+      "parseRate": 1,
+      "lenientParseRate": 1,
+      "validationPassRate": 0.95,
+      "placeholderRate": 0.05,
+      "widgetRate": 1,
+      "interactiveRate": 0.9,
+      "vizRate": 0,
+      "cutOffRate": 0,
+      "avgNodes": 2.05,
+      "avgDistinctTypes": 1.95,
+      "avgLatencyS": 7.508674630399999,
+      "avgTokens": 80.55,
+      "meanAgreement": null
+    },
+    "grammar": {
+      "n": 20,
+      "parseRate": 1,
+      "lenientParseRate": 1,
+      "validationPassRate": 0.85,
+      "placeholderRate": 0,
+      "widgetRate": 1,
+      "interactiveRate": 0.95,
+      "vizRate": 0,
+      "cutOffRate": 0,
+      "avgNodes": 2.95,
+      "avgDistinctTypes": 2.4,
+      "avgLatencyS": 7.568198192750004,
+      "avgTokens": 93.9,
+      "meanAgreement": null
+    },
+    "unconstrained": {
+      "n": 20,
+      "parseRate": 0.85,
+      "lenientParseRate": 0.75,
+      "validationPassRate": 0.35,
+      "placeholderRate": 0.05,
+      "widgetRate": 0.65,
+      "interactiveRate": 0.5,
+      "vizRate": 0,
+      "cutOffRate": 0,
+      "avgNodes": 1.05,
+      "avgDistinctTypes": 1.05,
+      "avgLatencyS": 11.750651980549996,
+      "avgTokens": 83.05,
+      "meanAgreement": null
+    }
+  },
+  "table": "| metric | schema | grammar | unconstrained |\n|---|---|---|---|\n| replies | 20 | 20 | 20 |\n| strict parse rate | 100% | 100% | 85% |\n| lenient parse rate | 100% | 100% | 75% |\n| validation pass rate (no repair) | 95% | 85% | 35% |\n| placeholder rate | 5% | 0% | 5% |\n| replies with >=1 widget | 100% | 100% | 65% |\n| replies with >=1 interactive node | 90% | 95% | 50% |\n| replies with >=1 visualisation | 0% | 0% | 0% |\n| cut off at max tokens | 0% | 0% | 0% |\n| avg nodes / reply | 2.05 | 2.95 | 1.05 |\n| avg distinct node types | 1.95 | 2.40 | 1.05 |\n| avg latency (s) | 7.5 | 7.6 | 11.8 |\n| avg tokens | 81 | 94 | 83 |",
+  "at": "2026-12-23T18:44:42.871Z"
+}

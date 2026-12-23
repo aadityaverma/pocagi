@@ -16,6 +16,68 @@ export const CPU_MODELS = [
   { id: "onnx-community/Qwen2.5-1.5B-Instruct", family: "Qwen", params: "1.5B", sizeMB: 1221, ctx: 32768, slow: true },
 ];
 
+/**
+ * The bring-your-own-server entry. Not a download: the user supplies a base URL,
+ * model id and (optionally) an API key (see engines/openai_compat.js). Chats leave
+ * the browser, so it is always flagged `offDevice` and the UI must label it and
+ * keep it opt-in (never recommended, never in a tier).
+ */
+export const BYO_ENTRY = {
+  id: "openai-compat",
+  engine: "openai",
+  family: "Your server",
+  label: "Your own server (OpenAI-compatible)",
+  params: "",
+  quant: "",
+  sizeMB: 0,
+  lowResource: true,
+  ctx: 8192,
+  slow: false,
+  compatible: true,
+  why: "",
+  uiCapable: true,
+  offDevice: true,
+  byo: true,
+  settings: ["baseUrl", "modelId", "apiKey", "provider", "contextWindow", "allowCloud"],
+};
+
+/**
+ * Preset: LFM3-Omni (2B, LiquidAI) served by llama.cpp's llama-server on the user's own
+ * computer. Still `offDevice` (chats leave the browser) but never leave the machine, so no
+ * cloud opt-in. `config` is what the worker's `load` receives; the model name is the server's
+ * own (`/v1/models`), `autoModel` picks it if the alias differs. Start it with
+ * `llama-server -m LFM3-Omni-2B-Q4_K_M.gguf --alias lfm3-omni -c 16384 --jinja --port 8091`.
+ */
+export const LFM3_LOCAL_ENTRY = {
+  id: "lfm3-omni-local",
+  engine: "openai",
+  family: "LFM3-Omni",
+  label: "LFM3-Omni (this computer)",
+  params: "2B",
+  quant: "Q4_K_M",
+  sizeMB: 0,
+  lowResource: false,
+  ctx: 16384,
+  slow: false,
+  compatible: true,
+  why: "Runs in llama.cpp on your own machine; chats leave the browser but stay on this computer.",
+  uiCapable: true,
+  offDevice: true,
+  byo: true,
+  preset: true,
+  localOnly: true,
+  config: {
+    engine: "openai",
+    baseUrl: "http://127.0.0.1:8091",
+    modelId: "lfm3-omni",
+    autoModel: true,
+    provider: "llamacpp",
+    contextWindow: 16384,
+    allowCloud: false,
+  },
+  settings: ["baseUrl", "modelId", "contextWindow"],
+};
+
 export const DEFAULT_WEBLLM_MODEL = "SmolLM2-360M-Instruct-q4f16_1-MLC";
 export const DEFAULT_CPU_MODEL = "HuggingFaceTB/SmolLM2-360M-Instruct";
 
@@ -86,7 +148,7 @@ export function buildCatalog(modelList, device) {
   const gpuOk = models.some((m) => m.engine === "webllm" && m.compatible);
   const catalog = {
     device: { ...device, recommendedEngine: gpuOk ? "webllm" : "transformers", recommendedModel: gpuOk ? DEFAULT_WEBLLM_MODEL : DEFAULT_CPU_MODEL },
-    models,
+    models: [...models, { ...LFM3_LOCAL_ENTRY, config: { ...LFM3_LOCAL_ENTRY.config } }, { ...BYO_ENTRY }],
   };
   return { ...catalog, tiers: tiers(catalog, device) };
 }
