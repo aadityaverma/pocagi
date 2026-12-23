@@ -4,9 +4,10 @@
 //   build <dir>  --keys release/keys.json [--build STAMP] [--prev STAMP] [--created-at ISO] [--key-id ID]
 //                [--files LIST.txt] [--out manifest.unsigned.json] [--bytes]
 //       Hash and chunk <dir> into an unsigned, deterministic manifest. No key needed. Prints the manifestHash-to-be.
-//   sign <manifest.unsigned.json> --keys release/keys.json [--out FILE] [--seed-stdin] [--seed-env NAME]
+//   sign <manifest.unsigned.json> --dir <dir> --keys release/keys.json [--out FILE] [--seed-stdin] [--seed-env NAME]
 //                [--no-keychain] [--keychain-service NAME]
-//       Reads the seed (macOS Keychain, then stdin, then env var; never a file or an argument), signs, checks its own
+//       First re-verifies <dir> against the manifest (every file, path and type, nothing extra) and the build stamp, and
+//       prints what is about to be signed. Reads the seed (macOS Keychain, then stdin, then env var; never a file or an argument), signs, checks its own
 //       output against the pinned public key, then writes the signed manifest. Exit 3 = no seed source available.
 //   verify <dir> <manifest.json> [--keys release/keys.json]
 //       Checks the signature (when --keys is given) and every file, size, chunk and type against the manifest.
@@ -229,6 +230,34 @@ export async function buildManifest(dir, { keysFile, keyId, build, prev = null, 
 
 /** Canonical JSON text of a manifest (with sig if present), newline terminated. */
 export const manifestText = (m) => canon(m) + "\n";
+
+// ---- what `sign` re-checks ------------------------------------------------------------------------------------
+const MAX_AHEAD_MS = 48 * 3600 * 1000; // build.sh stamps local time, so a stamp can read some hours ahead of UTC
+
+/**
+ * Problems with signing `m` for the tree in `dir`; empty means go. The manifest may come from another (build) machine,
+ * so nothing in it is taken on trust: files, paths and types are re-derived and the stamp must be the one the tree has.
+ */
+export async function checkBeforeSign(dir, m, { now = Date.now() } = {}) {
+  const errs = await verifyDir(dir, m);
+  if (!/^\d{14}$/.test(m.build ?? "")) return [...errs, "build must be 14 digits"];
+  const at = Date.parse(stampIso(m.build));
+  if (!Number.isFinite(at) || new Date(at).toISOString().replace(/\D/g, "").slice(0, 14) !== m.build) errs.push(`build ${m.build} is not a date`);
+  else if (at > now + MAX_AHEAD_MS) errs.push(`build ${m.build} is in the future`);
+  if (m.prev !== null && !(/^\d{14}$/.test(m.prev ?? "") && Number(m.prev) < Number(m.build))) errs.push("prev must be null or an older stamp");
+  if (!Array.isArray(m.files) || !m.files.length || m.files.length > MAX_FILES) errs.push("file count");
+  else if (m.files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL) errs.push("total size");
+  const read = (name) => { try { return fs.readFileSync(path.join(dir, name), "utf8"); } catch { return null; } };
+  const index = read("index.html");
+  if (index === null || !m.files?.some((f) => f.path === "index.html")) errs.push("no index.html");
+  else {
+    const stamps = new Set([...index.matchAll(/[?&]v=(\d{14})/g)].map((x) => x[1]));
+    if (stamps.size !== 1 || !stamps.has(m.build)) errs.push(`index.html is stamped ${[...stamps].join(", ") || "not at all"}, the manifest says ${m.build}`);
+  }
+  const sw = read("sw.js");
+  if (sw !== null && !sw.includes(m.build)) errs.push(`sw.js is not stamped ${m.build}`);
+  return errs;
+}
 
 // ---- seeds ---------------------------------------------------------------------------------------------------
 const SEED_RE = /^[0-9a-fA-F]{64}$/;
@@ -462,10 +491,17 @@ export async function main(argv, io = { out: (s) => process.stdout.write(s), err
       return 0;
     }
     case "sign": {
-      const { pos, opt } = parseArgs(rest, { keys: "str", out: "str", ...SEED_OPTS });
-      if (pos.length !== 1) throw new UsageError("sign <manifest.unsigned.json>");
+      const { pos, opt } = parseArgs(rest, { keys: "str", out: "str", dir: "str", ...SEED_OPTS });
+      if (pos.length !== 1) throw new UsageError("sign <manifest.unsigned.json> --dir <dir>");
       const keys = await loadKeys(opt.keys ?? KEYS_DEFAULT);
+      if (!opt.dir) throw new UsageError("sign needs --dir <dir>: the build tree the manifest describes");
       const unsigned = JSON.parse(fs.readFileSync(pos[0], "utf8"));
+      const errs = await checkBeforeSign(opt.dir, unsigned);
+      if (errs.length) fail(`refusing to sign: ${errs.join("; ")}`);
+      // what is about to be signed, for the key holder to read (sw.js is not signed: compare its hash with a rebuild)
+      for (const f of unsigned.files) io.out(`${f.sha256}  ${f.size}  ${f.path}\n`);
+      const swFile = path.join(opt.dir, "sw.js");
+      if (fs.existsSync(swFile)) io.out(`${sha256hex(fs.readFileSync(swFile))}  ${fs.statSync(swFile).size}  sw.js (not in the manifest)\n`);
       const seed = readSeed(seedOptsOf(opt));
       if (!seed) { io.err("no signing seed: use the macOS Keychain item, --seed-stdin, or --seed-env NAME\n"); return EXIT_NO_SEED; }
       const signed = await signManifest(unsigned, seed, keys);

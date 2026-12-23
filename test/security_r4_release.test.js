@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { fresh, keysJson } from "./fixtures/release_build/keys.mjs";
 import { createHash } from "node:crypto";
-import { loadKeys, CHUNK_SIZE } from "../scripts/release_manifest.mjs";
+import { loadKeys, buildManifest, CHUNK_SIZE } from "../scripts/release_manifest.mjs";
 import { K, PINS, NOW, B_OLD, fakeStore, fakeSw } from "./release_update_helpers.mjs";
 import { Updater } from "../src/release/update.js";
 import { signRecord } from "../src/release/manifest.js";
@@ -99,6 +99,56 @@ test("R4-06 a release build puts the signed manifest where sw.js install fetches
     // deploy.sh runs the gate before it touches the server
     const sh = read("deploy.sh");
     assert.ok(sh.indexOf('check-publish "$LOCAL_DIR"') > 0 && sh.indexOf("check-publish") < sh.indexOf('ssh "$REMOTE_HOST"'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("R4-21 sign re-verifies the build directory, paths, types and stamp first", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "r4-"));
+  try {
+    const tool = fileURLToPath(new URL("../scripts/release_manifest.mjs", import.meta.url));
+    const site = path.join(dir, "site"), keys = path.join(dir, "keys.json"), unsigned = path.join(dir, "u.json"), out = path.join(dir, "s.json");
+    const BUILD = "20261223120000";
+    const k = await fresh();
+    fs.mkdirSync(site);
+    fs.writeFileSync(keys, keysJson(k.release, k.rotation));
+    const reset = () => {
+      fs.writeFileSync(path.join(site, "index.html"), `<script src="./a.js?v=${BUILD}"></script>`);
+      fs.writeFileSync(path.join(site, "a.js"), "1");
+      fs.writeFileSync(path.join(site, "sw.js"), `const BUILD = "${BUILD}";`);
+    };
+    reset();
+    const good = await buildManifest(site, { keysFile: keys, build: BUILD });
+    const sign = (m, ...extra) => {
+      fs.writeFileSync(unsigned, JSON.stringify(m));
+      fs.rmSync(out, { force: true });
+      return spawnSync(process.execPath, [tool, "sign", unsigned, "--keys", keys, "--seed-stdin", "--no-keychain", "--out", out, ...extra], { encoding: "utf8", input: k.release.seed });
+    };
+    const refused = (m, why) => {
+      const r = sign(m, "--dir", site);
+      assert.equal(r.status, 1, r.stderr);
+      assert.match(r.stderr, why);
+      assert.ok(!fs.existsSync(out));
+    };
+    assert.equal(sign(good).status, 2, "no --dir");
+    assert.ok(!fs.existsSync(out));
+    const file = good.files[0];
+    refused({ ...good, files: [{ ...file, sha256: "0".repeat(64) }, good.files[1]] }, /sha256 differs/);
+    refused({ ...good, files: [{ ...file, type: "text/html; charset=utf-8" }, good.files[1]] }, /type/);
+    refused({ ...good, files: [{ ...file, path: "../a.js" }, good.files[1]] }, /\. or \.\. segment/);
+    refused({ ...good, files: [file] }, /not in the manifest/);
+    refused({ ...good, build: "20261223130000" }, /index\.html is stamped/);
+    refused({ ...good, build: "29991223120000" }, /in the future/);
+    refused({ ...good, prev: good.build }, /prev/);
+    fs.writeFileSync(path.join(site, "a.js"), "2");
+    refused(good, /sha256 differs/);
+    reset();
+    fs.writeFileSync(path.join(site, "sw.js"), "stale");
+    refused(good, /sw\.js is not stamped/);
+    reset();
+    const r = sign(good, "--dir", site);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`${file.sha256}  ${file.size}  ${file.path.replace(".", "\\.")}`));
+    assert.ok(!(r.stdout + r.stderr).includes(k.release.seed));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

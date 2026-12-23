@@ -33,12 +33,12 @@ node "$TOOL" build "$OUT_DIR" --keys "$KEYS" --build "$BUILD_ID" "${PREV[@]}" --
 SEED=()
 [ -n "${POCAGI_RELEASE_SEED_ENV:-}" ] && SEED=(--seed-env "$POCAGI_RELEASE_SEED_ENV")
 set +e
-node "$TOOL" sign "$OUT/manifest.unsigned.json" --keys "$KEYS" "${SEED[@]}" --out "$OUT/manifest-$BUILD_ID.json"
+node "$TOOL" sign "$OUT/manifest.unsigned.json" --dir "$OUT_DIR" --keys "$KEYS" "${SEED[@]}" --out "$OUT/manifest-$BUILD_ID.json"
 rc=$?
 set -e
 if [ "$rc" = "3" ]; then
   echo "NOTE: no signing key here, manifest left unsigned. Sign on the key holder's machine:" >&2
-  echo "      node $TOOL sign $OUT/manifest.unsigned.json --keys $KEYS" >&2
+  echo "      node $TOOL sign $OUT/manifest.unsigned.json --dir $OUT_DIR --keys $KEYS" >&2
   echo "      node $TOOL announce $OUT/manifest-$BUILD_ID.json --keys $KEYS --out $OUT/latest.json" >&2
   echo "      node $TOOL publish $OUT_DIR --manifest $OUT/manifest-$BUILD_ID.json --latest $OUT/latest.json --keys $KEYS" >&2
   exit 0
