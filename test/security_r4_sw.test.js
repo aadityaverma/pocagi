@@ -153,7 +153,7 @@ const revoke = (seq, builds) => rec("revoke", { schema: "pocagi.revoke/v1", seq,
 async function env() { return setup({ own: await makeRelease(OWN) }); }
 async function commit(e, rel) { const b = await e.stage(rel); assert.equal(b.ok, true, JSON.stringify(b)); return e.commit(b); }
 
-test("R4-04 an origin deploy with a new rotation key drops what the old (stolen) rotation key added", TODO, async () => {
+test("R4-04 an origin deploy with a new rotation key drops what the old (stolen) rotation key added", async () => {
   const e = await env();
   const add = await rec("keyrot", { schema: "pocagi.keyrot/v1", seq: Number.MAX_SAFE_INTEGER, add: [pin(K.release_B)], retire: [] });
   assert.equal((await e.send({ t: "trust-record", record: add })).ok, true);
@@ -166,6 +166,23 @@ test("R4-04 an origin deploy with a new rotation key drops what the old (stolen)
   const attacker = await makeRelease(NEW2, { key: K.release_B });
   const r = await fixed.handleMessage({ v: 1, t: "stage-begin", manifest: attacker.manifest }, { type: "window", url: SCOPE });
   assert.equal(r.ok, false, "the attacker's added release key must be gone");
+});
+
+test("R4-04 replacing the rotation pin resets seq and the floor; adding a release pin keeps the records", async () => {
+  const e = await env();
+  const worker = async (pins) => {
+    const s = createStaging({ caches: e.caches, store: e.store, trust: e.trust, pins, minBuild: MIN, ownBuild: OWN, scope: SCOPE, now: () => NOW, fetch: async () => new Response("", { status: 404 }) });
+    await s.init();
+    return s;
+  };
+  const add = await rec("keyrot", { schema: "pocagi.keyrot/v1", seq: 9, add: [pin(K.release_B)], retire: [] });
+  assert.equal((await e.send({ t: "trust-record", record: add })).ok, true);
+  await commit(e, await makeRelease(NEW2, { key: K.release_B }));
+  assert.equal((await e.send({ t: "switch-build", build: NEW2 })).ok, true);
+  assert.equal((await worker([...PINS, pin(K.release_C)]))._state().S.maxRotSeq, 9);
+  const fixed = await worker([pin(K.release_A), { ...pin(K.release_C), role: "rotation" }]);
+  const { S, X } = fixed._state();
+  assert.deepEqual([S.maxRotSeq, S.added, S.installedBuild, X.activeBuild], [0, [], null, null]);
 });
 
 test("R4-12 a build whose key was retired outright is no longer served", TODO, async () => {

@@ -71,25 +71,37 @@ export function createStaging(deps) {
     return out;
   }
 
+  const rotPins = pins.filter((k) => k.role === "rotation").map((k) => k.keyId);
   const baseState = () => newTrustState({ pinned: pins, revoked: bakedRevoked });
   async function loadState() {
     const p = await trust.load();
     const st = baseState();
     X = { activeBuild: null, own: null, staging: null };
     if (p && p.v === 1) {
-      st.added = p.added ?? []; st.retired = p.retired ?? [];
-      const seen = new Set(st.revoked.keys.map((k) => `${k.keyId}/${k.validUntilBuild ?? ""}`));
-      for (const k of p.revoked?.keys ?? []) if (!seen.has(`${k.keyId}/${k.validUntilBuild ?? ""}`)) st.revoked.keys.push(k);
-      st.revoked.builds = [...new Set([...st.revoked.builds, ...(p.revoked?.builds ?? [])])];
-      st.maxRotSeq = p.maxRotSeq ?? 0;
-      st.installedBuild = p.installedBuild ?? null; st.installedHash = p.installedHash ?? null; st.installedKeyId = p.installedKeyId ?? null;
+      // Persisted trust is bound to the pinned rotation keys it was accepted under (12.3). When an origin deploy drops
+      // one of them, everything its records did (added, retired, revoked keys and builds, seq) is forgotten: the pins
+      // and the REVOKED list of this sw.js are all that is left. Adding a pin changes nothing.
+      const bound = Array.isArray(p.rotPins) && p.rotPins.every((id) => rotPins.includes(id));
+      if (bound) {
+        st.added = p.added ?? []; st.retired = p.retired ?? [];
+        const seen = new Set(st.revoked.keys.map((k) => `${k.keyId}/${k.validUntilBuild ?? ""}`));
+        for (const k of p.revoked?.keys ?? []) if (!seen.has(`${k.keyId}/${k.validUntilBuild ?? ""}`)) st.revoked.keys.push(k);
+        st.revoked.builds = [...new Set([...st.revoked.builds, ...(p.revoked?.builds ?? [])])];
+        st.maxRotSeq = p.maxRotSeq ?? 0;
+      }
       X = { activeBuild: p.activeBuild ?? null, own: p.own ?? null, staging: p.staging ?? null };
+      // An installed build signed by a key the dropped records added must not stay as the rollback floor.
+      if (bound || pins.some((k) => k.keyId === p.installedKeyId)) {
+        st.installedBuild = p.installedBuild ?? null; st.installedHash = p.installedHash ?? null; st.installedKeyId = p.installedKeyId ?? null;
+      } else {
+        X.activeBuild = null; X.staging = null;
+      }
     }
     S = st;
   }
   async function persist() {
     await trust.save({
-      v: 1, added: S.added, retired: S.retired, revoked: S.revoked, maxRotSeq: S.maxRotSeq,
+      v: 1, rotPins, added: S.added, retired: S.retired, revoked: S.revoked, maxRotSeq: S.maxRotSeq,
       installedBuild: S.installedBuild, installedHash: S.installedHash, installedKeyId: S.installedKeyId,
       activeBuild: X.activeBuild, own: X.own, staging: X.staging,
     });
