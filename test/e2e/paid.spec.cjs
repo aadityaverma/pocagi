@@ -57,3 +57,42 @@ test("three peers: A buys Priority from B, A's debit equals B's credit, and a Fr
   expect((await wallet(b)).earned_mc, "and earns nothing").toBe(sb.paid.earned_mc);
   expect((await c.snap()).paid).toBeNull();
 });
+
+// Reputation (B2): a provider that streams garbage (test hook `garbage=1`, only with test=1) is stopped
+// unpaid by the buyer, its local score drops, and the next Priority task goes to the honest seller.
+const repOf = (s, id) => {
+  const line = ((s.paid && s.paid.links) || []).find((l) => l.startsWith("rep ") && l.includes(`peer=${id}`));
+  if (!line) return null;
+  return { score: parseFloat(/score=([0-9.]+)/.exec(line)[1]), obs: parseInt(/obs=(\d+)/.exec(line)[1], 10) };
+};
+
+test("a provider streaming garbage is scored down and the next Priority task goes to the honest seller", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const base = { plan_first: "0" };
+  const a = track(await SwarmPeer.open(browser, "p1", { ...base, paid: "1", priority: "1", max_price: "5000" }));
+  const bad = track(await SwarmPeer.open(browser, "p2", { ...base, paid: "1", sell: String(PRICE), tok_per_s: "3", garbage: "1" }));
+  await a.waitSnap((s) => s.peers.some((p) => p.id === bad.id && p.lane === "priority"), 90_000, "A saw the garbage seller's Priority advert");
+  expect(repOf(await a.snap(), bad.id), "unknown peers have no entry yet").toBeNull();
+
+  const text = "priority " + "lorem ipsum dolor sit amet ".repeat(11);
+  await a.submit(text);
+  const s1 = await a.waitSnap((s) => (repOf(s, bad.id) || { obs: 0 }).obs >= 1, 90_000, "A scored the garbage provider").catch(async (e) => {
+    const h = await a.page.evaluate(() => location.hash.slice(0, 300) + " ... " + location.hash.slice(-300)).catch(() => "?");
+    throw new Error(e.message + "\nA hash: " + h + "\nA console tail: " + a.console.slice(-12).join(" | "));
+  });
+  const scoreBad = repOf(s1, bad.id).score;
+  expect(scoreBad, "below the neutral score of a new provider (0.575)").toBeLessThan(0.575);
+  await sleep(2_000);
+  expect((await wallet(a)).balance_mc, "nothing was paid for garbage").toBe(1_000_000);
+  expect((await wallet(bad)).earned_mc || 0).toBe(0);
+
+  // an honest seller joins; the buyer now ranks it first (unknown 0.575 beats the garbage provider)
+  const good = track(await SwarmPeer.open(browser, "p3", { ...base, paid: "1", sell: String(PRICE), tok_per_s: "3" }));
+  await a.waitSnap((s) => s.peers.some((p) => p.id === good.id && p.lane === "priority"), 90_000, "A saw the honest seller's Priority advert");
+  await a.submit(text + " again");
+  const sb = await good.waitSnap((s) => s.paid && s.paid.earned_mc > 0, 120_000, "the honest provider was paid");
+  expect(sb.paid.served_priority).toBeGreaterThanOrEqual(1);
+  const s2 = await a.waitSnap((s) => (repOf(s, good.id) || { obs: 0 }).obs >= 1, 60_000, "A scored the honest provider");
+  expect(repOf(s2, good.id).score, "the honest provider outranks the garbage one").toBeGreaterThan(repOf(s2, bad.id).score);
+  expect((await wallet(bad)).earned_mc || 0, "the garbage provider never earned").toBe(0);
+});
