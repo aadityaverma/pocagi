@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "pocagi-companion"
-include(":app")
+include(":app", ":shell")

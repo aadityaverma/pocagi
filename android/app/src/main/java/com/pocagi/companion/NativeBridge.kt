@@ -6,6 +6,6 @@ object NativeBridge {
         System.loadLibrary("pocagi_android")
     }
 
-    external fun nativeOpen(filesDir: String, releaseKey: String, guard: KeyGuard): String
+    external fun nativeOpen(filesDir: String, releaseKey: String, guard: KeyGuard, shell: CommandShell): String
     external fun nativeCall(request: String): String
 }

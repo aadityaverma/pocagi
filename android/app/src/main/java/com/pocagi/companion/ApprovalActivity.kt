@@ -77,7 +77,8 @@ class ApprovalActivity : Activity() {
         for (i in 0 until pending.length()) {
             val p = pending.getJSONObject(i)
             val who = if (p.getBoolean("local")) "this phone" else p.getString("peer")
-            lists.label("$who wants ${p.getString("tool")} in ${p.optString("cwd")}:\n${p.optString("command")}")
+            val where = if (p.getBoolean("shell")) "the shell" else "the file commands"
+            lists.label("$who wants ${p.getString("tool")} in $where:\n${p.optString("command")}")
             lists.button("Deny") {
                 attempt {
                     Agent.call("deny", "id" to p.getString("id"))
@@ -87,10 +88,16 @@ class ApprovalActivity : Activity() {
             // Commands typed here are approved in the shell, which shows their output.
             if (!p.getBoolean("local")) {
                 lists.button("Approve") {
-                    attempt {
-                        Agent.call("approve", "id" to p.getString("id"))
-                        refresh()
-                    }
+                    // A command runs now, which takes as long as it takes.
+                    Thread {
+                        val error = runCatching { Agent.call("approve", "id" to p.getString("id")) }.exceptionOrNull()
+                        runOnUiThread {
+                            attempt {
+                                refresh()
+                                error?.let { throw it }
+                            }
+                        }
+                    }.start()
                 }
             }
         }

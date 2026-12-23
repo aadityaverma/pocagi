@@ -27,6 +27,9 @@ android {
     // Release signing is left out on purpose: see README.md.
     buildTypes { release { isMinifyEnabled = false } }
     sourceSets["main"].jniLibs.srcDir(jniLibsDir)
+    sourceSets["main"].java.srcDir("../shared/java")
+    // The JVM test drives the real runner of :shell from the Rust side.
+    sourceSets["test"].java.srcDir("../shell/src/main/java/com/pocagi/companion/shell/runner")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -51,6 +54,8 @@ val buildHostNative by tasks.registering(Exec::class) {
     commandLine("cargo", "build", "--locked", "--lib", "--target-dir", hostLibDir.get().asFile.absolutePath)
 }
 tasks.withType<Test>().configureEach {
+    // The library opens once per process.
+    forkEvery = 1
     if (!project.hasProperty("skipNative")) {
         dependsOn(buildHostNative)
         systemProperty("java.library.path", hostLibDir.get().dir("debug").asFile.absolutePath)

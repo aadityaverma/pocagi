@@ -6,6 +6,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- To bind the "pocagi Shell" app; also declared there. -->
+    <permission
+        android:name="com.pocagi.companion.shell.permission.RUN"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.pocagi.companion.shell.permission.RUN" />
+    <queries>
+        <package android:name="com.pocagi.companion.shell" />
+    </queries>
     <!-- No boot receiver (nothing autostarts) and no Accessibility Service. -->
 
     <application

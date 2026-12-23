@@ -12,6 +12,7 @@ object Agent {
             context.filesDir.absolutePath,
             BuildConfig.RELEASE_KEY,
             KeyGuard.androidKeystore(),
+            ShellLink,
         )
         if (error.isNotEmpty()) throw AgentException(error)
     }
