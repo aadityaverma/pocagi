@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { fresh, keysJson } from "./fixtures/release_build/keys.mjs";
 import { loadKeys } from "../scripts/release_manifest.mjs";
 import { K, PINS, NOW, B_OLD, fakeStore, fakeSw } from "./release_update_helpers.mjs";
 import { Updater } from "../src/release/update.js";
@@ -23,11 +26,27 @@ test("R4-03 a signed revoke record published on the origin reaches the service w
   assert.ok(sw.log.includes("trust-record"));
 });
 
-test("R4-05 build.sh pins the release keys into the page bundle too (else bootRelease is inert)", TODO, () => {
+test("R4-05 build.sh pins the release keys into the page bundle too (else bootRelease is inert)", async () => {
   assert.match(read("build.sh"), /pins --file "\$OUT_DIR\/webllm_bridge\.js"/);
+  // and on the real bundle the placeholder is there to be replaced, and the pinned keys end up in it
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "r4-"));
+  try {
+    const out = path.join(dir, "webllm_bridge.js"), keys = path.join(dir, "keys.json");
+    const root = fileURLToPath(new URL("..", import.meta.url));
+    const b = spawnSync("npx", ["--no-install", "esbuild", "src/webllm_bridge.js", "--bundle", "--format=iife", "--global-name=webllm", `--outfile=${out}`, "--log-level=error"], { cwd: root, encoding: "utf8" });
+    assert.equal(b.status, 0, b.stderr);
+    assert.ok(fs.readFileSync(out, "utf8").includes("__PINNED_KEYS__"), "the unpinned bundle has the placeholder");
+    const k = await fresh();
+    fs.writeFileSync(keys, keysJson(k.release, k.rotation));
+    const p = spawnSync(process.execPath, [path.join(root, "scripts/release_manifest.mjs"), "pins", "--file", out, "--keys", keys], { encoding: "utf8" });
+    assert.equal(p.status, 0, p.stderr);
+    const text = fs.readFileSync(out, "utf8");
+    assert.ok(!text.includes("__PINNED_KEYS__") && text.includes(k.release.pk) && text.includes(k.rotation.pk));
+    assert.equal(spawnSync(process.execPath, ["--check", out]).status, 0, "the pinned bundle still parses");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("R4-05 the hosting settings bridge is part of some page bundle", TODO, () => {
+test("R4-05 the hosting settings bridge is part of some page bundle", () => {
   assert.match(read("src/webllm_bridge.js") + read("build.sh") + read("package.json"), /hosting_settings/);
 });
 

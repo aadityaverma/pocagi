@@ -110,6 +110,8 @@ grep -q "__BUILD__" "$OUT_DIR/sw.js" && { echo "ERROR: unstamped __BUILD__ left 
 # Pin the release public keys (release/keys.json) where sw.js carries __PINNED_KEYS__ / __MIN_BUILD__.
 # No placeholder in sw.js: no-op. Placeholder but missing or fixture keys: the build fails.
 node scripts/release_manifest.mjs pins --file "$OUT_DIR/sw.js"
+# The page bundle carries the same placeholder (src/release/update.js): without the pins bootRelease() is inert.
+node scripts/release_manifest.mjs pins --file "$OUT_DIR/webllm_bridge.js"
 cp src/pwa/pwa.js src/pwa/manifest.webmanifest "$OUT_DIR/"
 mkdir -p "$OUT_DIR/icons" && cp src/pwa/icons/icon-192.png src/pwa/icons/icon-512.png "$OUT_DIR/icons/"
 
