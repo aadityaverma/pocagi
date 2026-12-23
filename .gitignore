@@ -26,3 +26,6 @@ relay/dist/
 
 # Release manifests written by scripts/release_hook.sh
 release-out/
+
+# Per-lane cargo target dirs
+/.target-*/
