@@ -2,16 +2,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { x25519 } from "@noble/curves/ed25519.js";
-import { toHex } from "../src/share/sign.js";
+import { toHex, newSeedHex, publicKeyHex } from "../src/share/sign.js";
 import * as C from "../src/docs/circle.js";
-import { rig, runRound, forge, until, sleep, tamperVictim, Q_MARGIN, Q_PAYROLL } from "./circle_helpers.mjs";
+import { rig, runRound, forge, freshOpen, until, sleep, tamperVictim, Q_MARGIN, Q_PAYROLL } from "./circle_helpers.mjs";
 
 const DAY = 86_400_000;
 const circleOf = async (e, id) => (await e.snapshot()).circles.find((c) => c.id === id);
 const roundOf = async (e, id) => (await circleOf(e, id)).round;
 const decode = async (env, engine) => { const id = await engine._identity(); return C.openEnvelope(env, id.dh, id.dhPub); };
 const allSettled = (r, id) => until(async () => { const v = await Promise.all(r.engines.map((e) => roundOf(e, id))); return v.every((x) => !x || x.status === "done" || x.status === "aborted"); });
-const noResults = async (r) => { for (const e of r.engines) assert.equal((await circleOf(e, r.circle)).results.length, 0, "nothing published"); };
+// `except`: index of the tampering member. Its own view is honest (it sums its own genuine vector), so it may publish what the
+// others refuse; every OTHER member must publish nothing.
+const noResults = async (r, except = -1) => { for (const e of r.engines) if (e.idx !== except) assert.equal((await circleOf(e, r.circle)).results.length, 0, "nothing published"); };
+const other = (r, v) => r.engines[v === 1 ? 2 : 1];
 const ids = (r) => Promise.all(r.engines.map((e) => e._identity()));
 
 // ---- 1. masks cancel
@@ -66,11 +69,13 @@ test("3b: a malformed vector aborts the round with nothing published", async () 
   const I = await ids(r);
   const victim = tamperVictim(r, async ({ to, msg }) => [await forge(r.engines[victim()], r.engines[to], { type: "contrib", circle: r.circle, epoch: msg.epoch, round: msg.round, v: ["zz", "00"] })]);
   const { start } = await runRound(r, "gross_margin_pct", 0, { wait: false });
-  await until(async () => (await roundOf(r.engines[0], r.circle))?.status === "aborted");
-  await allSettled(r, r.circle);
-  await noResults(r);
+  await until(() => victim() !== null);
+  const obs = other(r, victim());
+  await until(async () => (await roundOf(obs, r.circle))?.status === "aborted");
+  await sleep(100);
+  await noResults(r, victim());
   assert.ok(I.length === 5 && start.ok);
-  assert.equal((await roundOf(r.engines[1], r.circle)).reason, "bad_contribution");
+  assert.equal((await roundOf(obs, r.circle)).reason, "bad_contribution");
 });
 
 test("3c: a contribution after the deadline is not counted", async () => {
@@ -89,7 +94,7 @@ test("3c: a contribution after the deadline is not counted", async () => {
 // ---- 4. signature failures
 
 test("4: wrong key, non-member key, stale epoch, replayed contribution, other circle: all rejected", async () => {
-  const r = await rig(6, { questions: [Q_MARGIN, { ...Q_MARGIN, id: "second_q", label: "Second" }] });
+  const r = await rig(6, { questions: [Q_MARGIN, { ...Q_MARGIN, id: "second_q", label: "Second", column: "other_column" }] });
   const first = await runRound(r, "gross_margin_pct", 0);
   assert.ok(first.states.every((s) => s.status === "done"));
   const before = r.engines.map((e) => e.events().length);
@@ -97,12 +102,12 @@ test("4: wrong key, non-member key, stale epoch, replayed contribution, other ci
   const I = await ids(r);
   // wrong key: body signed by member 2's seed, claiming to be member 3
   const forgedFrom = await C.signMessage({ type: "open", circle: r.circle, epoch: 7, round: "a".repeat(32), q: "second_q", lh: "x" }, I[2].seed, I[3].key, 1);
-  assert.equal(await target.receive(await C.seal(forgedFrom, I[1].dhPub)), false);
+  assert.equal(await target.receive(await C.seal(forgedFrom, I[1].dhPub, r.clock.t)), false);
   // a key that is not on the signed list
   const outsider = (await rig(1, { join: false })).engines[0];
   const o = await outsider._identity();
   const stranger = await C.signMessage({ type: "join", circle: r.circle, epoch: 7, round: "b".repeat(32), epk: "c".repeat(64) }, o.seed, o.key, 1);
-  assert.equal(await target.receive(await C.seal(stranger, I[1].dhPub)), false);
+  assert.equal(await target.receive(await C.seal(stranger, I[1].dhPub, r.clock.t)), false);
   // stale epoch
   const circ = await circleOf(target, r.circle);
   const stale = await forge(r.engines[2], target, { type: "open", circle: r.circle, epoch: circ.epoch - 1, round: "d".repeat(32), q: "second_q", lh: "x", ttl: 1000 });
@@ -129,9 +134,12 @@ test("5: two different contributions from one key in a round abort it", async ()
   const r = await rig(5);
   const victim = tamperVictim(r, async ({ to, env, msg }) => [env, await forge(r.engines[victim()], r.engines[to], { type: "contrib", circle: r.circle, epoch: msg.epoch, round: msg.round, v: ["0000000000000001", "0000000000000001"] })]);
   await runRound(r, "gross_margin_pct", 0, { wait: false });
-  await until(async () => (await roundOf(r.engines[1], r.circle))?.status === "aborted");
-  assert.equal((await roundOf(r.engines[1], r.circle)).reason, "duplicate");
-  await noResults(r);
+  await until(() => victim() !== null);
+  const obs = other(r, victim());
+  await until(async () => (await roundOf(obs, r.circle))?.status === "aborted");
+  assert.equal((await roundOf(obs, r.circle)).reason, "duplicate");
+  await sleep(100);
+  await noResults(r, victim());
 });
 
 test("5b: an identical duplicate is ignored (counted once)", async () => {
@@ -236,7 +244,7 @@ test("9: asking again inside the cooldown is refused; a replayed round id is ign
   const calls = r.calls.length;
   const I = await ids(r);
   const lh = await C.listHash(r.engines[1]._list ?? (await (async () => { const rec = await r.engines[1].store.get("circles.v1"); return rec.circles[r.circle].list; })()));
-  const replay = await forge(r.engines[2], r.engines[1], { type: "open", circle: r.circle, epoch: 5, round: one.start.round, q: "gross_margin_pct", lh, ttl: 60000 });
+  const replay = await forge(r.engines[2], r.engines[1], freshOpen({ type: "open", circle: r.circle, epoch: 5, round: one.start.round, q: "gross_margin_pct", lh, ttl: 60000 }));
   await r.engines[1].receive(replay);
   await sleep(50);
   assert.equal(r.calls.length, calls, "no new local query");
@@ -255,8 +263,10 @@ test("10: an out-of-range value is rejected locally; a forged out-of-range sum a
   const q = await rig(5, { questions: [Q_MARGIN] });
   const victim = tamperVictim(q, async ({ to, msg }) => [await forge(q.engines[victim()], q.engines[to], { type: "contrib", circle: q.circle, epoch: msg.epoch, round: msg.round, v: ["7fffffffffffff00", "0000000000000001"] })]);
   await runRound(q, "gross_margin_pct", 0, { wait: false });
-  await until(async () => (await roundOf(q.engines[0], q.circle))?.status === "aborted");
-  await noResults(q);
+  await until(() => victim() !== null);
+  await until(async () => (await roundOf(other(q, victim()), q.circle))?.status === "aborted");
+  await sleep(100);
+  await noResults(q, victim());
 });
 
 // ---- 11. refused statistics and free-text questions
@@ -334,7 +344,7 @@ test("15: flooding round.open from a member is refused before any local work", a
   const lh = await C.listHash(rec.list);
   const before = r.wire.filter((w) => w.from === 1).length;
   for (let i = 0; i < 30; i++) {
-    await r.engines[1].receive(await forge(r.engines[2], r.engines[1], { type: "open", circle: r.circle, epoch: rec.list.epoch, round: C.sha256Hex ? (await C.sha256Hex("flood" + i)).slice(0, 32) : "", q: "gross_margin_pct", lh, ttl: 60000 }));
+    await r.engines[1].receive(await forge(r.engines[2], r.engines[1], freshOpen({ type: "open", circle: r.circle, epoch: rec.list.epoch, round: (await C.sha256Hex("flood" + i)).slice(0, 32), q: "gross_margin_pct", lh, ttl: 60000 })));
   }
   const sent = r.wire.filter((w) => w.from === 1).length - before;
   assert.ok(sent <= C.OPEN_PER_MINUTE * 4, `member 1 answered ${sent} envelopes for 30 opens`);
@@ -389,10 +399,221 @@ test("published numbers are rounded to the question's step", async () => {
   assert.equal(out.states[0].result.value, 10.1);
 });
 
-test("the combiner rotates with the round id and is the same for everyone", async () => {
-  const keys = ["a", "b", "c", "d", "e"].map((x) => x.repeat(64));
-  const seen = new Set();
-  for (let i = 0; i < 40; i++) seen.add(await C.combinerFor(String(i).padStart(32, "0"), keys));
-  assert.ok(seen.size >= 3);
-  assert.equal(await C.combinerFor("1".repeat(32), keys), await C.combinerFor("1".repeat(32), [...keys].reverse()));
+// ---- W4 H1: history is keyed by what is measured, not by question id
+
+const SAL = { id: "avg_salary", label: "Average salary", column: "Salary", stat: "mean", lo: 0, hi: 10_000_000, step: 1000, cooldown_days: 30 };
+
+test("H1: the same column under another id, case or stat is the same measurement; history matches by fingerprint", () => {
+  const alias = { ...SAL, id: "avg_salary_b", column: " salary " };
+  assert.equal(C.questionFingerprint(SAL), C.questionFingerprint(alias));
+  assert.equal(C.questionFingerprint(SAL), C.questionFingerprint({ ...SAL, id: "x", stat: "sum" }));
+  assert.notEqual(C.questionFingerprint(SAL), C.questionFingerprint({ ...SAL, filter: { col: "Dept", op: "=", value: "A" } }));
+  const keys = ["a", "b", "c", "d", "e", "f"].map((x) => x.repeat(64));
+  const hist = [{ q: SAL.id, fp: C.questionFingerprint(SAL), set: keys, t: 1000, st: "ok" }];
+  assert.equal(C.historyRefusal(hist, alias, keys.slice(0, 5), 2000), "churn", "alias id must not reset the churn rule");
+  assert.equal(C.historyRefusal(hist, alias, keys, 2000), "cooldown", "alias id must not reset the cooldown");
+  assert.equal(C.historyRefusal(hist, { ...SAL, column: "Other" }, keys.slice(0, 5), 2000), null);
+});
+
+test("H1: a catalogue with two questions on one column is refused (createCircle and verifyList)", async () => {
+  const r = await rig(1, { join: false });
+  await assert.rejects(() => r.owner.createCircle({ name: "x", label: "y", questions: [SAL, { ...SAL, id: "avg_salary_b" }] }), /same column/);
+  const I = await r.owner._identity();
+  const list = await C.signList({ seed: I.seed, ownerKey: I.key, nonce: "c".repeat(32), name: "x", epoch: 1, members: [{ key: I.key, dh: I.dhPub, label: "O" }], questions: [SAL, { ...SAL, id: "avg_salary_b" }], ts: 1 });
+  assert.match((await C.verifyList(list)).error, /measure the same/);
+});
+
+test("H1 exploit: owner renames the question while removing a member; the rerun is still refused as churn", async () => {
+  const r = await rig(6, { values: [10000, 20000, 30000, 40000, 50000, 60000], questions: [SAL] });
+  const out = await runRound(r, "avg_salary");
+  assert.ok(out.states.every((s) => s.status === "done"));
+  // a malicious owner signs a new epoch: member 5 removed AND the question under a new id (the honest API cannot do this)
+  const I = await ids(r);
+  const rec = (await r.engines[1].store.get("circles.v1")).circles[r.circle];
+  const list = await C.signList({
+    seed: I[0].seed, ownerKey: I[0].key, nonce: rec.nonce || rec.list.nonce, name: rec.list.name, epoch: rec.list.epoch + 1,
+    members: rec.list.members.filter((m) => m.key !== I[5].key), questions: [{ ...SAL, id: "avg_salary_b" }], ts: r.clock.t,
+  });
+  for (const i of [1, 2, 3, 4]) await r.engines[i].receive(await forge(r.engines[0], r.engines[i], { type: "list", circle: r.circle, epoch: list.epoch, list }));
+  await until(async () => (await circleOf(r.engines[1], r.circle)).epoch === list.epoch);
+  const again = await r.engines[1].startRound(r.circle, "avg_salary_b");
+  assert.equal(again.ok, false);
+  assert.equal(again.code, "churn");
+});
+
+// ---- W4 M3: no combiner; every member sums for itself
+
+test("M3: every member computes the same result itself; a forged result message changes nothing", async () => {
+  const r = await rig(6, { values: [10, 20, 30, 40, 50, 60] });
+  const out = await runRound(r);
+  assert.ok(out.states.every((s) => s.status === "done" && s.result.value === 35 && !s.result.disputed));
+  const lie = await forge(r.engines[2], r.engines[1], { type: "result", circle: r.circle, epoch: (await circleOf(r.engines[1], r.circle)).epoch, round: out.start.round, value: 99, answered: 6, participants: 6, hash: "0".repeat(64) });
+  await r.engines[1].receive(lie);
+  const after = await roundOf(r.engines[1], r.circle);
+  assert.equal(after.result.value, 35, "a peer's claim never replaces the value I summed");
+  assert.equal((await circleOf(r.engines[1], r.circle)).results[0].value, 35);
+  assert.equal(after.result.disputed, true, "but the mismatch is flagged");
+  assert.equal(C.combinerFor, undefined, "there is no combiner to choose");
+});
+
+test("M3: a member who sends different vectors to different members is detected (disputed)", async () => {
+  const r = await rig(6, { values: [10, 20, 30, 40, 50, 60] });
+  const victim = tamperVictim(r, async ({ to, env, msg }) => {
+    if (to % 2) return [env];
+    const bump = (BigInt("0x" + msg.v[0]) + 100n).toString(16).padStart(16, "0"); // +1.00 on the sum
+    return [await forge(r.engines[victim()], r.engines[to], { type: "contrib", circle: r.circle, epoch: msg.epoch, round: msg.round, v: [bump, msg.v[1]] })];
+  });
+  await runRound(r, "gross_margin_pct", 0, { wait: false });
+  await until(async () => (await Promise.all(r.engines.map((e) => roundOf(e, r.circle)))).every((x) => x?.status === "done"));
+  await until(async () => (await Promise.all(r.engines.map((e) => roundOf(e, r.circle)))).every((x) => x.result.disputed));
+  const flagged = (await Promise.all(r.engines.map((e) => roundOf(e, r.circle)))).filter((x) => x.result.disputed).length;
+  assert.ok(flagged >= 2, `${flagged} members flagged the disagreement`);
+});
+
+// ---- W4 M4: one member cannot burn everyone's cooldown
+
+test("M4: an aborted round does not start the 30-day cooldown; the same set may retry after a short backoff", async () => {
+  const r = await rig(6);
+  const hold = tamperVictim(r, async () => []); // one member's vector never arrives anywhere: the others contributed, nobody can finish
+  for (let k = 0; k < 3; k++) {
+    const res = await r.engines[0].startRound(r.circle, "gross_margin_pct");
+    assert.ok(res.ok, `${k}: ${res.reason}`);
+    await until(async () => (await roundOf(r.engines[0], r.circle)).id === res.round && (await roundOf(r.engines[0], r.circle)).status === "contributed");
+    r.clock.t += 61_000;
+    for (const e of r.engines) await e.tick();
+    await until(async () => (await roundOf(r.engines[0], r.circle)).status === "aborted");
+    const h = await r.engines[0]._history(r.circle);
+    assert.equal(h.length, 1, "aborted entries of one (question, set) collapse into one");
+    assert.equal(h[0].st, "aborted");
+    assert.equal((await r.engines[0].startRound(r.circle, "gross_margin_pct")).code, "cooldown", "inside the backoff");
+    r.clock.t += C.ABORT_BACKOFF_MS;
+  }
+  assert.ok(hold() !== null);
+});
+
+test("M4: an abort message from a member after contributions marks the round aborted, not asked", async () => {
+  const r = await rig(5);
+  tamperVictim(r, async () => []);
+  const res = await r.engines[0].startRound(r.circle, "gross_margin_pct");
+  await until(async () => (await roundOf(r.engines[1], r.circle))?.status === "contributed");
+  const epoch = (await circleOf(r.engines[1], r.circle)).epoch;
+  await r.engines[1].receive(await forge(r.engines[2], r.engines[1], { type: "abort", circle: r.circle, epoch, round: res.round, reason: "declined" }));
+  assert.equal((await r.engines[1]._history(r.circle))[0].st, "aborted");
+  r.clock.t += C.ABORT_BACKOFF_MS + 1;
+  assert.equal((await r.engines[1].startRound(r.circle, "gross_margin_pct")).ok, true, "one member's abort did not burn the cooldown");
+});
+
+test("M4: aborted entries never fill the history", () => {
+  const keys = ["a", "b", "c", "d", "e", "f"].map((x) => x.repeat(64));
+  const hist = Array.from({ length: C.HISTORY_MAX + 10 }, (_, i) => ({ q: "x", fp: "other" + i, set: keys, t: 1000, st: "aborted" }));
+  assert.equal(C.historyRefusal(hist, Q_MARGIN, keys, 2000), null);
+});
+
+test("M4: a low-order or malformed round key aborts before any history is written", async () => {
+  for (const bad of ["00".repeat(32), "01" + "00".repeat(31), "zz"]) {
+    const rr = await rig(5);
+    rr.drop.add(4); // member 4's real join never leaves, so members 0..3 have not contributed yet
+    const s2 = await rr.engines[0].startRound(rr.circle, "gross_margin_pct");
+    await until(async () => (await roundOf(rr.engines[1], rr.circle))?.status === "joining");
+    const ep = (await circleOf(rr.engines[1], rr.circle)).epoch;
+    await rr.engines[1].receive(await forge(rr.engines[4], rr.engines[1], { type: "join", circle: rr.circle, epoch: ep, round: s2.round, epk: bad }));
+    assert.equal((await roundOf(rr.engines[1], rr.circle)).status, "aborted");
+    assert.equal((await roundOf(rr.engines[1], rr.circle)).reason, "bad_join");
+    for (const i of [0, 1, 2, 3]) assert.equal((await rr.engines[i]._history(rr.circle)).length, 0, "no history for a round that never reached the contribution step");
+  }
+});
+
+test("M4: low-order X25519 keys are not valid; a list or request carrying one is refused", async () => {
+  assert.equal(C.validX25519("00".repeat(32)), false);
+  assert.equal(C.validX25519(toHex(x25519.keygen().publicKey)), true);
+  const r = await rig(1, { join: false });
+  const I = await r.owner._identity();
+  const list = await C.signList({ seed: I.seed, ownerKey: I.key, nonce: "c".repeat(32), name: "x", epoch: 1, members: [{ key: I.key, dh: "00".repeat(32), label: "O" }], questions: [SAL], ts: 1 });
+  assert.equal((await C.verifyList(list)).ok, false);
+});
+
+// ---- W4 M5: freshness, request floods, metadata
+
+test("M5: a recorded open replayed after the retention period starts nothing", async () => {
+  const r = await rig(5);
+  const out = await runRound(r);
+  assert.ok(out.states.every((s) => s.status === "done"));
+  const opens = [];
+  for (const w of r.wire) { const tgt = r.byKey.get(w.to).engine; const m = await decode(w.env, tgt); if (m?.type === "open" && w.to === r.engines[1].key) opens.push(w.env); }
+  assert.ok(opens.length >= 1);
+  r.clock.t += 31 * DAY;
+  const calls = r.calls.length;
+  for (const env of opens) await r.engines[1].receive(env);
+  assert.equal(r.calls.length, calls, "no local query ran");
+  // the day-bucket routing tag no longer matches, so the envelope is dropped before it is even opened (open_stale covers replays inside the window)
+  assert.equal((await roundOf(r.engines[1], r.circle)).id, out.start.round, "still only the original round");
+});
+
+test("M5: an open outside its signed window is refused even a few minutes late; one without ts/exp is refused", async () => {
+  const r = await rig(5);
+  const rec = (await r.engines[1].store.get("circles.v1")).circles[r.circle];
+  const lh = await C.listHash(rec.list);
+  const body = (n) => ({ type: "open", circle: r.circle, epoch: rec.list.epoch, round: (n + "a").repeat(32).slice(0, 32), q: "gross_margin_pct", lh, ttl: 60000 });
+  await r.engines[1].receive(await forge(r.engines[2], r.engines[1], body(1)));
+  assert.equal(r.engines[1].events().filter((e) => e.kind === "open_stale").length, 1, "no exp");
+  r.clock.t += 20 * 60_000;
+  await r.engines[1].receive(await forge(r.engines[2], r.engines[1], freshOpen(body(2), r.clock.t - 20 * 60_000), r.clock.t - 20 * 60_000));
+  assert.equal(r.engines[1].events().filter((e) => e.kind === "open_stale").length, 2, "expired");
+  assert.equal(r.calls.length, 0);
+});
+
+test("M5: routing tags are per circle and per day; frames are at least 4 KiB", async () => {
+  const dh = toHex(x25519.getPublicKey(x25519.utils.randomSecretKey()));
+  const m = (c) => ({ type: "x", circle: c });
+  const t0 = 1_700_000_000_000;
+  const a = await C.seal(m("a".repeat(32)), dh, t0), b = await C.seal(m("b".repeat(32)), dh, t0), a2 = await C.seal(m("a".repeat(32)), dh, t0 + 2 * DAY), a3 = await C.seal(m("a".repeat(32)), dh, t0 + 100);
+  assert.notEqual(a.r, b.r);
+  assert.notEqual(a.r, a2.r);
+  assert.equal(a.r, a3.r);
+  const r = await rig(5);
+  await runRound(r);
+  for (const w of r.wire) assert.ok(Buffer.from(w.env.d, "base64").length - 16 >= C.MIN_FRAME, "padded frame");
+  const tags = new Set(r.wire.map((w) => w.env.r));
+  const keys = new Set(r.wire.map((w) => w.to));
+  assert.ok(tags.size >= keys.size);
+  for (const k of r.engines.map((e) => e.key)) assert.ok(!r.wire.some((w) => w.env.r === k.slice(0, 8)));
+});
+
+test("M5: request floods are capped (global rate, one pending per key, stale entries expire) and list resends are rate limited", async () => {
+  const r = await rig(5);
+  const rec = (await r.owner.store.get("circles.v1")).circles[r.circle];
+  const O = await r.owner._identity();
+  const mk = async (label) => {
+    const seed = newSeedHex();
+    const key = await publicKeyHex(seed);
+    const dh = toHex(x25519.getPublicKey(x25519.utils.randomSecretKey()));
+    const msg = await C.signMessage({ type: "req", circle: r.circle, dh, label }, seed, key, r.clock.t);
+    return { key, env: await C.seal(msg, O.dhPub, r.clock.t) };
+  };
+  for (let i = 0; i < 60; i++) await r.owner.receive((await mk("Flood " + i)).env);
+  const pend = (await circleOf(r.owner, r.circle)).pending;
+  assert.ok(pend.length <= C.REQ_PER_MINUTE, `${pend.length} pending`);
+  assert.ok(pend.every((p) => p.fp === p.key.slice(0, 8)), "each pending request shows the key fingerprint");
+  r.clock.t += 8 * DAY;
+  await r.owner.receive((await mk("Fresh")).env);
+  assert.equal((await circleOf(r.owner, r.circle)).pending.length, 1, "stale requests expired");
+  // a member asking again and again gets one list per RESEND_MIN_MS
+  const before = r.wire.filter((w) => w.from === 0).length;
+  for (let i = 0; i < 10; i++) await r.owner.receive(await forge(r.engines[1], r.owner, { type: "req", circle: r.circle, dh: (await r.engines[1]._identity()).dhPub, label: "Org 1" }));
+  assert.equal(r.wire.filter((w) => w.from === 0).length - before, 1);
+  assert.ok(rec);
+});
+
+// ---- W4 M7 (circle part): the privacy meter
+
+test("M7: every contribution sent is marked on the privacy meter as file-derived", async () => {
+  const marks = [];
+  globalThis.pocagiMeter = { mark: (k, n) => marks.push([k, n]) };
+  try {
+    const r = await rig(5);
+    const out = await runRound(r);
+    assert.ok(out.states.every((s) => s.status === "done"));
+    assert.equal(marks.length, 5, "one per member");
+    assert.ok(marks.every(([k, n]) => k === "files" && n > 0));
+  } finally { delete globalThis.pocagiMeter; }
 });
