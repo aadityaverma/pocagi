@@ -183,6 +183,17 @@ fn what_was_approved_decides_where_it_runs() {
 }
 
 #[test]
+fn a_waiting_request_keeps_the_target_it_was_shown_with() {
+    let (_d, m, f) = rig();
+    let id = queue(&m, "rm x");
+    f.down.store(true, Ordering::SeqCst);
+    assert!(m.request_command("rm x", None).unwrap_err().contains("deny that first"));
+    assert_eq!(m.pending()[0]["shell"], true);
+    m.deny(&id).unwrap();
+    assert_eq!(m.request_command("rm x", None).unwrap()["shell"], false);
+}
+
+#[test]
 fn a_reply_that_makes_no_sense_is_an_error() {
     for bad in ["", "0 0 0", "x 0 0\n", "0 2 0\n", "0 0\n"] {
         assert!(parse_result(bad).is_err(), "{bad:?}");

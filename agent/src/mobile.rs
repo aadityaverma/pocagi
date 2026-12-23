@@ -531,7 +531,11 @@ impl Mobile {
         let args = ToolArgs::command(cwd.clone(), command);
         match self.engine.check(&peer, Tool::RunCommand, &args) {
             PolicyDecision::NeedsApproval(id) => {
-                lock(&self.in_shell).insert(id.clone(), shell);
+                // The same request asked twice shares one approval, which must
+                // not come to mean something else than the first asker was told.
+                if *lock(&self.in_shell).entry(id.clone()).or_insert(shell) != shell {
+                    return Err("this command already waits for approval to run elsewhere: deny that first".into());
+                }
                 let shown = if shell { "the Shell app's folder".to_string() } else { cwd.display().to_string() };
                 Ok(json!({ "id": id, "command": command, "cwd": shown, "shell": shell }))
             }
@@ -553,6 +557,7 @@ impl Mobile {
                     "id": p.id,
                     "peer": peer_to_hex(&p.peer),
                     "local": p.peer == self.device,
+                    "shell": lock(&self.in_shell).get(&p.id).copied().unwrap_or(false),
                     "tool": p.tool.name(),
                     "command": p.args.command,
                     "cwd": p.args.cwd,
@@ -636,6 +641,7 @@ impl Mobile {
     pub fn deny(&self, id: &str) -> Result<Value, String> {
         let p = self.console.pending().into_iter().find(|p| p.id == id).ok_or("no such pending request")?;
         self.console.deny(id, Approver::LocalWindow, "denied on the phone").map_err(text)?;
+        lock(&self.in_shell).remove(id);
         let command = p.args.command.as_deref().unwrap_or_default();
         self.log(p.tool.name(), command, p.args.cwd.as_deref(), Decision::deny("denied on the phone"), None, 0)?;
         Ok(Value::Null)
