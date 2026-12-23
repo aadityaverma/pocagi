@@ -476,3 +476,66 @@ test("room= URL parameter: a safe name picks the signalling room, anything else 
   assert.notEqual(seen[0], ROOM_ID);
   assert.ok(JSON.stringify(seen[0]).includes("e2e-room-1"), JSON.stringify(seen[0]));
 });
+
+// ---- team rooms: setup frames on a shared medium are scoped to their room ----
+
+function roomRelayClient(me, roomId) {
+  const out = [];
+  const c = startSignal({
+    me,
+    roomId,
+    backends: ["relay"],
+    relay: { send: (t) => out.push(JSON.parse(t)) },
+    RTCPeerConnection: FakePC,
+    now: () => Date.now(),
+    ...crypto(me),
+    onMessage() {},
+    onPeer() {},
+  });
+  return { c, out };
+}
+
+function signedIn(room, from, to, t, body, ts = Date.now()) {
+  const proof = crypto(from).signLink(setupBinding({ t, from, to, ts, body, room }));
+  return JSON.stringify({ [SIG_TAG]: 1, t, from, to, ts, body, ...(room && room !== ROOM_ID ? { room } : {}), proof });
+}
+
+test("setupBinding: the default room keeps the original binding; other rooms are bound in", () => {
+  const base = { t: "offer", from: "a", to: "b", ts: 1, body: "x" };
+  assert.equal(setupBinding(base), "pocagi.sig.v1|offer|a|b|1|x");
+  assert.equal(setupBinding({ ...base, room: ROOM_ID }), "pocagi.sig.v1|offer|a|b|1|x");
+  assert.equal(setupBinding({ ...base, room: "team-1-abcd" }), "pocagi.sig.v1|offer|a|b|1|x|team-1-abcd");
+});
+
+test("relay in a team room: our frames carry the room, other rooms' frames are ignored, same-room offers are answered", async () => {
+  FakePC.all = [];
+  const { c, out } = roomRelayClient("zzzz", "team-1-abcd");
+  await until(() => out.some((m) => m.t === "presence"));
+  assert.equal(out[0].room, "team-1-abcd");
+  assert.equal(crypto("zzzz").verifyLink(out[0].proof).binding, setupBinding({ t: "presence", from: "zzzz", to: "*", ts: out[0].ts, body: "", room: "team-1-abcd" }));
+
+  // an offer signed for another room, an old-format (no room) offer, and one whose room tag was rewritten
+  c.relayIn(signedIn("team-2-ffff", "aaaa", "zzzz", "offer", "OTHER-ROOM"));
+  c.relayIn(signedIn(ROOM_ID, "aaaa", "zzzz", "offer", "NO-ROOM"));
+  const rewritten = JSON.parse(signedIn("team-2-ffff", "aaaa", "zzzz", "offer", "REWRITTEN"));
+  rewritten.room = "team-1-abcd";
+  c.relayIn(JSON.stringify(rewritten));
+  await tick(40);
+  assert.equal(FakePC.all.length, 0, "nothing from another room reaches a peer connection");
+  assert.equal(c.status().stats.rejectedSetup, 1, "the rewritten tag fails the signature");
+
+  c.relayIn(signedIn("team-1-abcd", "aaaa", "zzzz", "offer", "SAME-ROOM"));
+  await until(() => out.some((m) => m.t === "answer"));
+  assert.deepEqual(FakePC.all[0].calls.slice(0, 2), [["remote", "offer", "SAME-ROOM"], ["local", "answer"]]);
+  assert.equal(out.find((m) => m.t === "answer").room, "team-1-abcd");
+});
+
+test("relay in the default room is unchanged: no room field, old-format frames accepted", async () => {
+  FakePC.all = [];
+  const { c, out } = roomRelayClient("zzzz", undefined);
+  await until(() => out.some((m) => m.t === "presence"));
+  assert.equal("room" in out[0], false);
+  c.relayIn(signedIn(undefined, "aaaa", "zzzz", "offer", "OLD-PEER"));
+  await until(() => out.some((m) => m.t === "answer"));
+  assert.equal(FakePC.all.length, 1);
+});

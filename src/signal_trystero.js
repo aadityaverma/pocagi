@@ -119,8 +119,14 @@ export function linkBinding({ backend, room, from, to, lfp, rfp }) {
   return ["pocagi.link.v1", backend, room, from, to, lfp, rfp].join("|");
 }
 
-export function setupBinding({ t, from, to, ts, body }) {
-  return ["pocagi.sig.v1", t, from, to, ts, body].join("|");
+// `room` is part of the signed binding for any room but the default public one: relay and
+// gossipsub carry every room's setup frames on one medium, so without it a peer in room X could
+// be linked to a peer in room Y (a team room's wrong-secret outsider would meet its members).
+// The default room keeps the original binding, so older peers still interoperate there.
+export function setupBinding({ t, from, to, ts, body, room }) {
+  const parts = ["pocagi.sig.v1", t, from, to, ts, body];
+  if (room && room !== ROOM_ID) parts.push(room);
+  return parts.join("|");
 }
 
 // ---------- the mesh ----------
@@ -495,8 +501,9 @@ function relayBackend(mesh, name = "relay", transport = mesh.opts.relay) {
 
   const post = async (t, to, body) => {
     const ts = mesh.now();
-    const proof = await mesh.opts.signLink(setupBinding({ t, from: mesh.me, to, ts, body }));
-    await relay.send(JSON.stringify({ [SIG_TAG]: 1, t, from: mesh.me, to, ts, body, proof }));
+    const inRoom = mesh.room !== ROOM_ID ? { room: mesh.room } : {};
+    const proof = await mesh.opts.signLink(setupBinding({ t, from: mesh.me, to, ts, body, room: mesh.room }));
+    await relay.send(JSON.stringify({ [SIG_TAG]: 1, t, from: mesh.me, to, ts, body, ...inRoom, proof }));
   };
 
   const drop = (pid) => {
@@ -606,6 +613,7 @@ function relayBackend(mesh, name = "relay", transport = mesh.opts.relay) {
     if (!["presence", "offer", "answer", "ice"].includes(m.t)) return bad("unknown type");
     if (typeof m.body !== "string" || typeof m.proof !== "string" || typeof m.ts !== "number") return bad("malformed");
     if (m.to !== mesh.me && !(m.t === "presence" && m.to === "*")) return; // not for us
+    if ((m.room ?? ROOM_ID) !== mesh.room) return; // another room's setup on a shared medium
     if (Math.abs(mesh.now() - m.ts) > SIG_MAX_AGE_MS) return bad("stale");
     let verdict = null;
     try {
@@ -613,7 +621,7 @@ function relayBackend(mesh, name = "relay", transport = mesh.opts.relay) {
     } catch {
       verdict = null;
     }
-    const expected = setupBinding({ t: m.t, from: m.from, to: m.to, ts: m.ts, body: m.body });
+    const expected = setupBinding({ t: m.t, from: m.from, to: m.to, ts: m.ts, body: m.body, room: mesh.room });
     if (!verdict || verdict.pid !== m.from || verdict.binding !== expected) return bad("bad signature");
     const key = `${m.from}|${m.t}|${m.ts}|${m.body.length}`;
     if (m.t !== "presence") {
