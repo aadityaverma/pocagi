@@ -45,7 +45,9 @@ function toDate(v) {
     const [y, m = 1, d = 1] = v;
     return Number.isFinite(y) ? new Date(Date.UTC(y, m - 1, d)).toISOString() : undefined;
   }
-  const t = typeof v === "number" ? (v < 1e11 ? v * 1000 : v) : Date.parse(v);
+  // A date-time without a zone (SearXNG) is read as UTC, so results do not depend on the device's zone.
+  const str = typeof v === "string" && /^\d{4}-\d\d-\d\d[T ][\d:.]+$/.test(v) ? `${v.replace(" ", "T")}Z` : v;
+  const t = typeof str === "number" ? (str < 1e11 ? str * 1000 : str) : Date.parse(str);
   return Number.isNaN(t) ? undefined : new Date(t).toISOString();
 }
 
@@ -152,6 +154,13 @@ export async function runSource(src, query, opts = {}) {
   }
 
   const items = [];
+  const seenUrls = new Set(); // a source that ignores the page parameter must not repeat itself
+  const push = (it) => {
+    if (seenUrls.has(it.url)) return false;
+    seenUrls.add(it.url);
+    items.push(it);
+    return true;
+  };
   try {
     let cursor;
     for (let page = 0; page < maxPages; page++) {
@@ -181,7 +190,8 @@ export async function runSource(src, query, opts = {}) {
         }
         list = getPath(json, src.resultsPath);
         // MediaWiki generators return an object keyed by page id, with a rank in `index`.
-        if (list && typeof list === "object" && !Array.isArray(list)) list = Object.values(list).sort((a, b) => (a?.index ?? 0) - (b?.index ?? 0));
+        if (list && typeof list === "object" && !Array.isArray(list)) list = Object.values(list);
+        if (Array.isArray(list) && list.some((x) => typeof x?.index === "number")) list = [...list].sort((a, b) => (a?.index ?? 0) - (b?.index ?? 0));
         if (src.flatten && Array.isArray(list)) list = list.flatMap((x) => (Array.isArray(x?.[src.flatten]) ? x[src.flatten] : [x]));
       }
       if (!Array.isArray(list)) throw new SearchError("schema_invalid", `${src.id} sent a reply without the expected results list.`);
@@ -190,11 +200,11 @@ export async function runSource(src, query, opts = {}) {
         const lead = {};
         for (const [k, p] of Object.entries(src.lead)) lead[k] = getPath(json, p);
         const it = mapItem(lead, { title: "title", url: "url", snippet: "snippet" });
-        if (it) { items.push(it); added += 1; }
+        if (it && push(it)) added += 1;
       }
       for (const r of list.slice(0, size)) {
         const it = mapItem(r, src.map);
-        if (it) { items.push(it); added += 1; }
+        if (it && push(it)) added += 1;
       }
       if (!added) break;
       if (pg.type === "cursor") {
