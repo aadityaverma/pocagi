@@ -1,8 +1,8 @@
 // Benchmarking circles, five browsers in a private room (`room=e2e-...`, from helpers.cjs; never the public room).
-// Each page loads a small generated workbook (CSV) with a known mean, shares one column, and talks through the real swarm
-// mesh via `globalThis.pocagiCircles` (src/circles_bridge.js). The owner creates the circle and invites, the others join,
+// Each page loads a small generated workbook (CSV) with a known mean, shares one column, and talks through the swarm hub
+// (the app's default transport) via `globalThis.pocagiCircles` (src/circles_bridge.js). The owner creates the circle and invites, the others join,
 // a round publishes the true mean; then one member leaves (4 members: refused, minimum 5) and a different organisation takes
-// the seat (5 members, one swapped: refused by the churn rule). Circle traffic on the data channels is sealed: the test
+// the seat (5 members, one swapped: refused by the churn rule). Circle traffic is sealed: the test
 // records every `[[circle]]` frame sent and checks that no question id or value appears in it.
 const { test, expect } = require("@playwright/test");
 const { ROOM, sleep, SwarmPeer } = require("./helpers.cjs");
@@ -22,8 +22,8 @@ async function openPeer(browser, name, mean) {
   p.mean = mean;
   await p.page.evaluate(() => {
     window.__circleFrames = [];
-    const orig = RTCDataChannel.prototype.send;
-    RTCDataChannel.prototype.send = function (d) { if (typeof d === "string" && d.startsWith("[[circle]]")) window.__circleFrames.push(d); return orig.call(this, d); };
+    const orig = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (d) { if (typeof d === "string" && d.startsWith("[[circle]]")) window.__circleFrames.push(d); return orig.call(this, d); };
   });
   await p.page.waitForFunction(() => globalThis.pocagiCircles && globalThis.pocagiDocs?.add, null, { polling: 250 });
   const id = await p.page.evaluate(async (csv) => globalThis.pocagiDocs.add("margins.csv", new TextEncoder().encode(csv)), csvFor(mean));
@@ -65,7 +65,7 @@ test("five organisations: the published mean is the true mean; 4 members and a s
   for (const [i, p] of others.entries()) await admit(owner, circle, p, `Org ${i + 2}`);
   for (const p of ps) await until(p, (s) => circleOf(s)?.status === "active" && circleOf(s).members.length === 5, 60_000, "5 members");
 
-  // each member maps the question to its own column and the bridge reads it from its own workbook
+  // every member's own number comes from its own CSV column "margin" (the catalogue's column name)
   const started = await run(owner, { op: "start", circle, q: QUESTION.id });
   expect(started.ok, started.message).toBe(true);
   for (const p of ps) await until(p, (s) => ["done", "aborted"].includes(circleOf(s).round?.status), 120_000, "round finished");
@@ -77,7 +77,7 @@ test("five organisations: the published mean is the true mean; 4 members and a s
     expect(r.result.answered).toBe(5);
   }
 
-  // nothing readable crossed the data channels
+  // nothing readable crossed the hub
   for (const p of ps) {
     const frames = await p.page.evaluate(() => window.__circleFrames);
     expect(frames.length, `${p.name} sent circle frames`).toBeGreaterThan(0);

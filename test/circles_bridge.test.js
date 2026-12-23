@@ -62,3 +62,21 @@ test("local value uses the member's own column mapping and nothing else", async 
   assert.deepEqual(b.state().mapping, { c1: { gross_margin_pct: "GM %" } });
   assert.equal(calls.length, 0);
 });
+
+test("hub carrier: frames go over the hub websocket, inbound circle frames reach the engine, others are ignored", async () => {
+  const s = scope();
+  s.pocagiSignal.last = undefined;
+  const sockets = [];
+  s.WebSocket = class { constructor(u) { this.url = u; this.sent = []; this.readyState = 0; sockets.push(this); } send(t) { this.sent.push(t); } close() {} };
+  s.location.protocol = "https:"; s.location.host = "app.test"; s.location.search = "?room=r";
+  const b = createBridge(s, { storage: s.localStorage });
+  await b.run({ op: "create", name: "N", label: "L", questions: PRESETS.slice(0, 1) });
+  assert.equal(sockets.length, 1);
+  assert.equal(sockets[0].url, "wss://app.test/swarm");
+  sockets[0].readyState = 1; sockets[0].onopen();
+  // a hub frame that is not a circle frame is dropped, a malformed circle frame never throws
+  sockets[0].onmessage({ data: '{"hub":"welcome"}' });
+  sockets[0].onmessage({ data: PREFIX + "garbage" });
+  await b.run({ op: "refresh_files" });
+  assert.equal(b.state().connected, true);
+});

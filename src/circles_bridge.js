@@ -1,9 +1,13 @@
 // Page bridge for benchmarking circles: installs `globalThis.pocagiCircles` (spec S1). The protocol is src/docs/circle.js;
 // this file only wires it to the page:
-//   transport   sealed envelopes ride the swarm mesh's authenticated links as text `[[circle]]{...}`. The egui app owns the
-//               mesh (it calls pocagiSignal.start); we wrap `start` so inbound circle text is taken here and everything else
-//               still reaches the app, and send through `pocagiSignal.last`. The mesh's own signalling backends only set up
-//               WebRTC links; the envelopes travel over the data channels and are sealed end to end by circle.js anyway.
+//   transport   sealed envelopes travel as text `[[circle]]{...}` over two carriers, both of which only ever see sealed envelopes
+//               (circle.js seals every message to its recipient, so a hub, relay or signalling server learns nothing readable):
+//                 1. the swarm hub: our own WebSocket to the same `/swarm` pub/sub endpoint the swarm uses (`hub=` overrides it),
+//                    opened only once a circle exists or is being joined. The hub fans text out and interprets nothing; the
+//                    swarm agent ignores frames that are not envelopes;
+//                 2. the WebRTC mesh, when the app runs on that rung: we wrap `pocagiSignal.start` so inbound circle text is
+//                    taken here (everything else still reaches the app) and send through `pocagiSignal.last` when it has peers.
+//               Duplicates from both carriers are harmless: every handler is idempotent.
 //   local value the member's own number comes from the docs worker (`pocagiDocs.circleValue`), under the worker's policy.
 //   UI          Rust calls `call(json)` synchronously: {op:"state"} returns the cached view, {op:"cmd", ...} starts a command
 //               whose outcome shows up in `view.last`. Tests use `run(cmd)` (a promise).
@@ -20,6 +24,41 @@ function memoryStore() {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => void m.set(k, String(v)) };
 }
 
+/** The swarm hub as a dumb pipe: reconnects, queues a few frames while connecting. Opened lazily by `ensure()`. */
+function hubCarrier(scope, onText) {
+  let ws = null, wanted = false, timer = null;
+  const queue = [];
+  const url = () => {
+    try {
+      const loc = scope.location;
+      const p = new URLSearchParams(loc.search).get("hub");
+      if (p) return p;
+      return `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}/swarm`;
+    } catch { return null; }
+  };
+  const open = () => {
+    const u = url();
+    if (!wanted || ws || !u || typeof scope.WebSocket !== "function") return;
+    try {
+      ws = new scope.WebSocket(u);
+      ws.onopen = () => { for (const t of queue.splice(0)) ws.send(t); };
+      ws.onmessage = (ev) => { if (typeof ev.data === "string" && ev.data.startsWith(PREFIX)) onText(ev.data); };
+      const gone = () => { ws = null; if (wanted) { clearTimeout(timer); timer = setTimeout(open, 3000); timer.unref?.(); } };
+      ws.onclose = gone;
+      ws.onerror = () => { try { ws.close(); } catch { /* closing anyway */ } };
+    } catch { ws = null; }
+  };
+  return {
+    ensure() { wanted = true; open(); },
+    isOpen: () => !!ws && ws.readyState === 1,
+    send(text) {
+      if (!wanted) { wanted = true; open(); }
+      if (ws && ws.readyState === 1) ws.send(text);
+      else { queue.push(text); while (queue.length > 50) queue.shift(); }
+    },
+  };
+}
+
 export function createBridge(scope, { storage, tickMs = 1000 } = {}) {
   const ls = storage || (() => { try { return scope.localStorage || memoryStore(); } catch { return memoryStore(); } })();
   const readJson = (k, d) => { try { return JSON.parse(ls.getItem(k)) ?? d; } catch { return d; } };
@@ -29,8 +68,15 @@ export function createBridge(scope, { storage, tickMs = 1000 } = {}) {
   let files = [];
 
   const handle = () => scope.pocagiSignal?.last;
+  const hub = hubCarrier(scope, (text) => api.onMessage("hub", text));
   const transport = {
-    send: (_toKey, env) => { const h = handle(); if (h) h.broadcast(PREFIX + JSON.stringify(env)); },
+    send: (_toKey, env) => {
+      const text = PREFIX + JSON.stringify(env);
+      const h = handle();
+      let meshed = false;
+      try { meshed = !!h && h.status().peers > 0 && h.broadcast(text) > 0; } catch { meshed = false; }
+      if (!meshed) hub.send(text);
+    },
   };
 
   const docs = () => scope.pocagiDocs;
@@ -61,7 +107,7 @@ export function createBridge(scope, { storage, tickMs = 1000 } = {}) {
     try {
       const snap = await engine.snapshot();
       const st = handle()?.status?.();
-      view = { ...view, connected: !!st && st.peers >= 0 && !st.loading, peers: st?.peers ?? 0, me: snap.key, circles: snap.circles, files, mapping };
+      view = { ...view, connected: hub.isOpen() || (st?.peers ?? 0) > 0, peers: st?.peers ?? 0, me: snap.key, circles: snap.circles, files, mapping };
       json = JSON.stringify(view);
     } catch { /* keep the last view */ }
   }
@@ -69,7 +115,8 @@ export function createBridge(scope, { storage, tickMs = 1000 } = {}) {
   const done = (ok, message, extra = {}) => { view = { ...view, last: { ok, message, at: Date.now(), ...extra } }; return view.last; };
 
   const commands = {
-    async create(c) { const id = await engine.createCircle({ name: c.name, label: c.label, questions: (c.questions || []).map((q) => ({ ...q })) }); return { id }; },
+    async create(c) { hub.ensure();
+      const id = await engine.createCircle({ name: c.name, label: c.label, questions: (c.questions || []).map((q) => ({ ...q })) }); return { id }; },
     async invite(c) {
       const inv = await engine.invite(c.circle);
       const loc = scope.location;
@@ -77,7 +124,7 @@ export function createBridge(scope, { storage, tickMs = 1000 } = {}) {
       if (loc) { const u = new URL(loc.href); u.hash = ""; u.searchParams.set("circle", inv); link = u.toString(); }
       return { invite: inv, link };
     },
-    async join(c) { const id = await engine.joinCircle(c.invite, c.label); view = { ...view, pendingInvite: null }; return { id }; },
+    async join(c) { hub.ensure(); const id = await engine.joinCircle(c.invite, c.label); view = { ...view, pendingInvite: null }; return { id }; },
     async approve(c) { await engine.approve(c.circle, c.key); return {}; },
     async reject(c) { await engine.reject(c.circle, c.key); return {}; },
     async remove(c) { await engine.removeMember(c.circle, c.key); return {}; },
@@ -135,7 +182,7 @@ export function createBridge(scope, { storage, tickMs = 1000 } = {}) {
       return true;
     },
     start() {
-      engine.init().then(refresh);
+      engine.init().then(async () => { if ((await engine.snapshot()).circles.length) hub.ensure(); }).then(refresh);
       refreshFiles().then(refresh);
       let n = 0;
       const t = setInterval(() => { engine.tick().then(() => (++n % 3 === 0 ? refreshFiles() : undefined)).then(refresh); }, tickMs);
