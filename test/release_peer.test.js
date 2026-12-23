@@ -370,3 +370,23 @@ test("announcements: relayed as given, oversize dropped", async () => {
   await settle();
   assert.deepEqual(seen, [[msg, "client"]]);
 });
+
+test("transport-neutral: a plain adapter (no RTCDataChannel) works end to end", async () => {
+  const { data, h } = await oneChunk();
+  const { hub: server } = await serverHub(new Map([[h, data]]));
+  const client = clientHub();
+  const mk = () => {
+    const t = { peer: null, fns: {}, open: true,
+      send(d) { const p = this.peer; queueMicrotask(() => p.fns.msg?.(d)); },
+      close() { this.open = false; this.fns.close?.(); },
+      isOpen() { return this.open; }, drain: async () => {},
+      onMessage(f) { this.fns.msg = f; }, onOpen(f) { this.fns.open = f; }, onClose(f) { this.fns.close = f; } };
+    return t;
+  };
+  const a = mk(), b = mk();
+  a.peer = b; b.peer = a;
+  server.addPeer("client", a);
+  client.addPeer("server", b);
+  await settle();
+  assert.deepEqual(await client.getChunk(h), data);
+});

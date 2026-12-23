@@ -16,6 +16,16 @@
 // received chunk is hashed here and NEVER handed on (or stored) before it matches;
 // a hash/size mismatch or a protocol violation marks the peer `bad` and closes the link.
 //
+// Transport-neutral: the codec and state machine below touch no DOM, window,
+// navigator or RTCDataChannel. A link talks to a small transport adapter:
+//   { send(textOrBytes), close(), isOpen(), drain():Promise,
+//     onMessage(fn(data)), onOpen(fn), onClose(fn) }
+// `data` is a string (JSON text) or a Uint8Array/ArrayBuffer (binary frame).
+// `channelTransport(rtcDataChannel)` is the browser adapter; a native companion
+// (or a test) passes its own object to `addPeer`. Browser-only wiring (meter,
+// navigator.connection, document visibility, shared slots) is confined to
+// `browserEnv` / `installBundlePeers` at the bottom.
+//
 // Trust: bytes from a peer are untrusted. `getManifest` returns a parsed manifest
 // whose manifestHash matches the request; its signature is still checked by the
 // caller (manifest.js verifyManifest).
@@ -51,22 +61,35 @@ export function sharedUploadSlots(g = globalThis) {
 
 const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-function waitDrain(ch) {
-  if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
-  return new Promise((resolve) => {
-    ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
-    const prev = ch.onbufferedamountlow;
-    ch.onbufferedamountlow = () => {
-      ch.onbufferedamountlow = prev ?? null;
-      resolve();
-    };
-  });
+/** Adapter for a browser RTCDataChannel (or anything shaped like one). */
+export function channelTransport(ch) {
+  ch.binaryType = "arraybuffer";
+  return {
+    send: (d) => ch.send(d),
+    close: () => ch.close?.(),
+    isOpen: () => ch.readyState === "open",
+    drain() {
+      if (ch.bufferedAmount < HIGH_WATER) return Promise.resolve();
+      return new Promise((resolve) => {
+        ch.bufferedAmountLowThreshold = HIGH_WATER / 2;
+        const prev = ch.onbufferedamountlow;
+        ch.onbufferedamountlow = () => {
+          ch.onbufferedamountlow = prev ?? null;
+          resolve();
+        };
+      });
+    },
+    onMessage: (fn) => { ch.onmessage = (ev) => fn(ev.data); },
+    onOpen: (fn) => { ch.onopen = fn; },
+    onClose: (fn) => { ch.onclose = fn; },
+  };
 }
+const isTransport = (x) => x && typeof x.drain === "function" && typeof x.isOpen === "function";
 
 class BundleLink {
-  constructor(peerId, channel, owner) {
+  constructor(peerId, transport, owner) {
     this.peerId = peerId;
-    this.ch = channel;
+    this.ch = transport;
     this.owner = owner;
     this.builds = new Map(); // build -> manifestHash the peer advertises
     this.bad = false;
@@ -77,15 +100,14 @@ class BundleLink {
     this.pending = new Map(); // id -> download state
     this.wantTimes = [];
     this.strikes = 0;
-    channel.binaryType = "arraybuffer";
-    channel.onmessage = (ev) => this.onMessage(ev.data);
+    transport.onMessage((data) => this.onMessage(data));
     const open = () => this.owner.advertiseTo(this);
-    if (channel.readyState === "open") open();
-    else channel.onopen = open;
-    channel.onclose = () => {
+    if (transport.isOpen()) open();
+    else transport.onOpen(open);
+    transport.onClose(() => {
       for (const d of [...this.pending.values()]) d.fail("closed");
       this.owner.removePeer(peerId, this);
-    };
+    });
   }
 
   send(obj) {
@@ -99,7 +121,7 @@ class BundleLink {
     console.info(`Bundle: ${this.peerId} violated the protocol (${why}); closing`);
     for (const d of [...this.pending.values()]) d.fail("violation");
     try {
-      this.ch.close?.();
+      this.ch.close();
     } catch {
       /* already closed */
     }
@@ -247,8 +269,8 @@ class BundleLink {
       this.send({ t: "meta", id, size: bytes.length });
       const frames = chunkBytes(bytes);
       for (let i = 0; i < frames.length; i++) {
-        await waitDrain(this.ch);
-        if (this.ch.readyState !== "open") return;
+        await this.ch.drain();
+        if (!this.ch.isOpen()) return;
         this.ch.send(encodeChunk(id, i, frames[i]));
         sent += frames[i].length;
         if (m.k === "c") o.markServed(frames[i].length);
@@ -333,8 +355,8 @@ export class BundlePeers {
    *        committed builds, newest first, at most 2 are advertised; `chunks` is the hash list, `manifest` the bytes served
    * @param {() => Promise<boolean>|boolean} [deps.storageLow] true while storage is low (10.7): stop serving
    * @param {object} [deps.caps] overrides of DEFAULT_CAPS (R3-ui calls `configure`)
-   * @param {{mark:(cat:string,n:number)=>void}} [deps.meter] defaults to globalThis.pocagiMeter
-   * @param {object} [deps.env] {now, isMobile, connectionType, visible} for tests and mobile rules
+   * @param {{mark:(cat:string,n:number)=>void}} [deps.meter] (installBundlePeers passes globalThis.pocagiMeter)
+   * @param {object} [deps.env] {now, isMobile, connectionType, visible}; absent = desktop, always allowed (see browserEnv)
    * @param {(msg:object, peerId:string)=>void} [deps.onAnnounce] a parsed announcement from a peer (hint only)
    * @param {{load:()=>object|null, save:(o:object)=>void}} [deps.persist] daily budget persistence
    */
@@ -347,7 +369,7 @@ export class BundlePeers {
     this.env = env || {};
     this.onAnnounce = onAnnounce;
     this.persist = persist;
-    this.slots = slots || sharedUploadSlots();
+    this.slots = slots || { n: 0 };
     this.stallMs = stallMs;
     this.busyRetryMs = busyRetryMs;
     this.chunkSize = chunkSize;
@@ -400,7 +422,7 @@ export class BundlePeers {
   }
   markServed(n) {
     try {
-      (this.meter || globalThis.pocagiMeter)?.mark?.("hosting", n);
+      this.meter?.mark?.("hosting", n);
     } catch {
       /* the meter is best effort */
     }
@@ -412,12 +434,10 @@ export class BundlePeers {
     if (this.committed().length === 0) return false;
     this.rollDay();
     if (this.budget.total >= this.caps.dailyBytes) return false;
-    const mobile = typeof this.env.isMobile === "function" ? this.env.isMobile() : !!globalThis.navigator?.userAgentData?.mobile;
-    if (mobile) {
-      const type = typeof this.env.connectionType === "function" ? this.env.connectionType() : globalThis.navigator?.connection?.type;
+    if (this.env.isMobile?.()) {
+      const type = this.env.connectionType?.();
       if (type !== "wifi" && type !== "ethernet") return false; // unknown counts as no
-      const visible = typeof this.env.visible === "function" ? this.env.visible() : globalThis.document?.visibilityState !== "hidden";
-      if (!visible) return false; // never in the background on mobile (this also covers the 5 min rule)
+      if (this.env.visible && !this.env.visible()) return false; // never in the background on mobile (this also covers the 5 min rule)
     }
     try {
       if (this.storageLow && (await this.storageLow())) return false;
@@ -459,9 +479,10 @@ export class BundlePeers {
 
   // ---- peers ----
 
+  /** `channel`: a transport adapter (see the header) or, in a page, an RTCDataChannel. */
   addPeer(peerId, channel) {
-    this.peers.get(peerId)?.ch.close?.();
-    this.peers.set(peerId, new BundleLink(peerId, channel, this));
+    this.peers.get(peerId)?.ch.close();
+    this.peers.set(peerId, new BundleLink(peerId, isTransport(channel) ? channel : channelTransport(channel), this));
   }
   removePeer(peerId, link) {
     if (link !== undefined && this.peers.get(peerId) !== link) return false;
@@ -578,9 +599,18 @@ export class BundlePeers {
   }
 }
 
+/** Browser-only environment probes for the 9.5 mobile rules. */
+export function browserEnv(g = globalThis) {
+  return {
+    isMobile: () => !!g.navigator?.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(g.navigator?.userAgent || ""),
+    connectionType: () => g.navigator?.connection?.type,
+    visible: () => g.document?.visibilityState !== "hidden",
+  };
+}
+
 /** Browser wiring: creates the hub and publishes it for the egui mesh. */
 export function installBundlePeers(deps, g = globalThis) {
-  const hub = new BundlePeers(deps);
+  const hub = new BundlePeers({ env: browserEnv(g), meter: g.pocagiMeter, slots: sharedUploadSlots(g), ...deps });
   g.pocagiBundle = hub;
   return hub;
 }
