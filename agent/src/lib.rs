@@ -23,6 +23,7 @@ pub mod policy;
 pub mod policy_authorizer;
 pub mod proto;
 pub mod registry;
+pub mod seed;
 pub mod shell;
 pub mod stdio;
 pub mod ws;

@@ -425,6 +425,8 @@ pub enum PolicyEvent {
     TrustedSessionEnded { peer: PeerKey },
     /// Kill switch on: end everything, refuse new work.
     PausedAll,
+    /// The owner switched release seeding on or off.
+    SeedingChanged { on: bool, granted_by: String },
     Resumed,
 }
 
@@ -479,6 +481,8 @@ struct State {
     /// peer -> expiry of the active control session
     control: HashMap<PeerKey, u64>,
     paused: bool,
+    /// The owner allows seeding release files to other peers.
+    seeding: bool,
 }
 
 struct Shared {
@@ -677,6 +681,7 @@ impl Policy {
                 trusted: HashMap::new(),
                 control: HashMap::new(),
                 paused: false,
+                seeding: false,
             }),
             clock,
             listener: Mutex::new(None),
@@ -822,6 +827,12 @@ impl PolicyEngine {
             v.sort_by_key(|g| g.0);
             v
         })
+    }
+
+    /// Whether release files may be seeded right now: the owner granted it
+    /// and the kill switch is off.
+    pub fn seeding_allowed(&self) -> bool {
+        self.0.with(|st, _, _| st.seeding && !st.paused)
     }
 
     pub fn role_of(&self, peer: &PeerKey) -> Option<Role> {
@@ -1076,6 +1087,16 @@ impl OwnerConsole {
             out.push(PolicyEvent::PausedAll);
             for p in peers {
                 out.push(PolicyEvent::EndSessions { peer: p, reason: EndReason::PausedAll });
+            }
+        })
+    }
+
+    /// Grant or withdraw release seeding (off at start, not tied to a peer).
+    pub fn set_seeding(&self, on: bool, granted_by: &str) {
+        self.0.with(|st, _, out| {
+            if st.seeding != on {
+                st.seeding = on;
+                out.push(PolicyEvent::SeedingChanged { on, granted_by: granted_by.to_string() });
             }
         })
     }
