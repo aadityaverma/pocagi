@@ -91,41 +91,76 @@ pub fn section(
             };
         });
     }
-    if lfm3_chosen && voice_available() && voice_control(ui, &voice_status()) {
-        prepare_voice();
+    if lfm3_chosen && voice_available() {
+        match voice_control(ui, &voice_status()) {
+            VoiceAction::TurnOn => prepare_voice(),
+            VoiceAction::TurnOff => disable_voice(),
+            VoiceAction::None => {}
+        }
     }
     changed
 }
 
+/// What the person did with the voice control.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VoiceAction {
+    None,
+    /// "Use LFM3 voice": opt in (remembered on this device) and start the download.
+    TurnOn,
+    /// "Turn LFM3 voice off": forget the opt-in; replies are no longer spoken.
+    TurnOff,
+}
+
 /// The voice opt-in, under the LFM3 rows when an LFM3 size is chosen: the button while off
-/// (or after a failure, to retry), a progress bar while the files download, a note once on.
-/// Returns true when the person pressed "Use LFM3 voice".
-pub fn voice_control(ui: &mut egui::Ui, status: &VoiceStatus) -> bool {
+/// (or after a failure, to retry), a progress bar while the files download, a note and a way
+/// to turn it off once on.
+pub fn voice_control(ui: &mut egui::Ui, status: &VoiceStatus) -> VoiceAction {
+    let off_button = |ui: &mut egui::Ui| {
+        if ui
+            .small_button(VOICE_OFF_BUTTON)
+            .on_hover_text("Stop speaking replies and forget the choice on this device. Downloaded files stay in the browser's cache until it clears them.")
+            .clicked()
+        {
+            VoiceAction::TurnOff
+        } else {
+            VoiceAction::None
+        }
+    };
     match status.state.as_str() {
         "waiting" | "ready" => {
             ui.weak(status.line());
-            false
+            off_button(ui)
         }
         "downloading" => {
             ui.add(egui::ProgressBar::new(status.fraction()).text(status.line()));
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(250));
-            false
+            off_button(ui)
         }
         _ => {
             if status.failed() {
                 ui.colored_label(ui.visuals().warn_fg_color, status.line());
             }
-            ui.button(VOICE_BUTTON)
+            if ui
+                .button(VOICE_BUTTON)
                 .on_hover_text(
                     "Downloads LFM3-Omni's voice once (then it stays cached) and reads new replies aloud \
-                     with it, on your GPU. Output only: no microphone. Mute it next to the chat status. \
-                     Without this, the helper uses your browser's voice.",
+                     with it, on your GPU. Output only: no microphone. The choice is remembered on this \
+                     device until you turn it off. Mute it next to the chat status. Without this, the \
+                     helper uses your browser's voice.",
                 )
                 .clicked()
+            {
+                VoiceAction::TurnOn
+            } else {
+                VoiceAction::None
+            }
         }
     }
 }
+
+/// The button that forgets the opt-in.
+pub const VOICE_OFF_BUTTON: &str = "Turn LFM3 voice off";
 
 /// The opt-in button's text.
 pub const VOICE_BUTTON: &str = "🔊 Use LFM3 voice (downloads ~515 MB)";
@@ -142,6 +177,13 @@ pub fn voice_status() -> VoiceStatus {
     }
     #[cfg(not(target_arch = "wasm32"))]
     VoiceStatus::default()
+}
+
+/// "Turn LFM3 voice off": `pocagiLfm3.disableVoice()`, and stop what is being said.
+pub fn disable_voice() {
+    super::live_voice::stop_speech();
+    #[cfg(target_arch = "wasm32")]
+    let _ = call_bridge("disableVoice");
 }
 
 /// The press: resume the audio output inside the click, then opt in and start the download
@@ -184,7 +226,7 @@ pub fn voice_available() -> bool {
         .is_some_and(|f| f.is_function())
 }
 
-/// `pocagiLfm3.voiceEnabled()`: the person opted in this page session.
+/// `pocagiLfm3.voiceEnabled()`: the person opted in (now, or on an earlier visit: remembered).
 #[cfg(target_arch = "wasm32")]
 pub fn voice_enabled() -> bool {
     call_bridge("voiceEnabled").is_some_and(|v| v.as_bool() == Some(true))
@@ -287,15 +329,15 @@ mod tests {
             r#"{"state":"ready"}"#,
         ] {
             let status = VoiceStatus::from_json(json);
-            let pressed = std::rc::Rc::new(std::cell::Cell::new(false));
+            let pressed = std::rc::Rc::new(std::cell::Cell::new(0u8));
             let out = pressed.clone();
             let shown = status.clone();
             let mut harness = egui_kittest::Harness::builder()
                 .with_size(egui::vec2(700.0, 200.0))
-                .build_ui(move |ui| {
-                    if voice_control(ui, &shown) {
-                        out.set(true);
-                    }
+                .build_ui(move |ui| match voice_control(ui, &shown) {
+                    VoiceAction::TurnOn => out.set(1),
+                    VoiceAction::TurnOff => out.set(2),
+                    VoiceAction::None => {}
                 });
             harness.run_steps(2);
             let button = harness
@@ -309,7 +351,7 @@ mod tests {
                     }
                     harness.get_by_label_contains("(downloads ~515 MB)").click();
                     harness.run_steps(2);
-                    assert!(pressed.get(), "pressing the button is the opt-in");
+                    assert_eq!(pressed.get(), 1, "pressing the button is the opt-in");
                 }
                 "downloading" => {
                     assert!(!button);
@@ -326,6 +368,9 @@ mod tests {
                             .query_by_label_contains("new replies are spoken")
                             .is_some()
                     );
+                    harness.get_by_label(VOICE_OFF_BUTTON).click();
+                    harness.run_steps(2);
+                    assert_eq!(pressed.get(), 2, "the opt-in can be taken back");
                 }
             }
         }

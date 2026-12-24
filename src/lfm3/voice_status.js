@@ -42,6 +42,10 @@ export function createVoiceStatus() {
       if (isBenign(e)) return;
       set({ state: "error", error: String(e?.message ?? e ?? "The LFM3 voice failed.").slice(0, 200) });
     },
+    /** The person turned the voice off. */
+    off() {
+      s = { state: "off", loaded: 0, total: 0, error: "" };
+    },
     /** The model left the GPU: an unfinished download is dropped (it resumes on the next opt-in or load). */
     unloaded() {
       if (s.state === "downloading") set({ state: "waiting" });

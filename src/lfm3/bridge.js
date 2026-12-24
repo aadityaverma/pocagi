@@ -9,6 +9,10 @@
 //                  loads), so the app can show its progress; it never runs without the person's press.
 //   voiceStatus() -> JSON {state: off|waiting|downloading|ready|error, loaded, total, error} (voice_status.js)
 //   voiceFailed() -> boolean: the voice failed; speak() callers use the browser's voice until the next opt-in
+//   disableVoice() turns the voice off and forgets the opt-in (the cached files stay until the browser drops them)
+// The opt-in is remembered in localStorage (VOICE_KEY) after prepareVoice(), the person's press: after a reload the
+// voice is on again and its files are fetched (normally from cache) once the model loads. Nothing else is stored,
+// and nothing downloads without that press.
 //   abort()   unload()   loaded() -> boolean
 // The worker (lfm3_worker.js) holds the model; a failed load or a crashed worker rejects every pending call.
 import { speechText } from "./speech.js";
@@ -27,6 +31,24 @@ let voiceOptIn = false;
 let prepareWanted = false; // prepareVoice() before the model loaded: start once it is ready
 let preparing = null; // the running prepare, once
 const voice = createVoiceStatus();
+export const VOICE_KEY = "pocagi.lfm3.voice";
+const store = (on) => {
+  try {
+    if (on) globalThis.localStorage?.setItem(VOICE_KEY, "1");
+    else globalThis.localStorage?.removeItem(VOICE_KEY);
+  } catch {
+    /* storage blocked: the opt-in lasts for this page only */
+  }
+};
+try {
+  if (globalThis.localStorage?.getItem(VOICE_KEY) === "1") {
+    voiceOptIn = true;
+    voice.optIn();
+    prepareWanted = true; // starts once the model loads
+  }
+} catch {
+  /* storage blocked */
+}
 const pending = new Map(); // id -> {resolve, reject, onToken, onPcm, onProgress}
 
 function failAll(message) {
@@ -108,7 +130,7 @@ function startPrepare() {
     pending.set(id, { resolve, reject, onProgress: (m) => voice.progress(m) });
     worker.postMessage({ type: "prepareVoice", id });
   })
-    .then(() => voice.done(), (e) => voice.fail(e))
+    .then(() => voiceOptIn && voice.done(), (e) => voiceOptIn && voice.fail(e))
     .finally(() => {
       preparing = null;
     });
@@ -116,6 +138,7 @@ function startPrepare() {
 
 function prepareVoice() {
   voiceOptIn = true;
+  store(true);
   voice.optIn();
   if (voice.snapshot().state === "ready") return; // already here
   if (ready && worker) startPrepare();
@@ -144,5 +167,11 @@ function unload() {
 globalThis.pocagiLfm3 = {
   load, generate, speak, abort, unload, loaded: () => ready,
   enableVoice: () => { voiceOptIn = true; voice.optIn(); }, voiceEnabled: () => voiceOptIn, voiceCached,
+  disableVoice: () => {
+    voiceOptIn = false;
+    prepareWanted = false;
+    store(false);
+    voice.off();
+  },
   prepareVoice, voiceStatus: () => JSON.stringify(voice.snapshot()), voiceFailed: () => voice.failed(),
 };
