@@ -39,3 +39,8 @@ test("nth counts from the top of the screen, and controls off screen do not coun
 test("a build that publishes nothing falls back to the fixed position", async () => {
   assert.deepEqual(await locate(page(null), UI.askSwarm), { at: UI.askSwarm.at, fixed: true });
 });
+
+test("an exact name wins over one that only contains it", async () => {
+  const all = [row("button", "💬 New chat", 10), row("button", "New chat", 50)];
+  assert.deepEqual((await locate(page(all), UI.newChat)).at, [58, 59]);
+});

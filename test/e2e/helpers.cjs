@@ -57,12 +57,15 @@ const UI = {
 /** What a test-hooks build says is on screen, or null when the build publishes nothing. */
 const controls = (page) => page.evaluate(() => (globalThis.__pocagiControls ? JSON.parse(globalThis.__pocagiControls) : null));
 
-/** The matches for a UI entry, top to bottom then left to right, leaving out what is off screen. */
+/** The matches for a UI entry, top to bottom then left to right, leaving out what is off screen. Controls named exactly
+ *  that win over ones that only contain it ("New chat" is also part of a menu button "💬 New chat"). */
 function findControls(all, { role, label }) {
-  return all
+  const hits = all
     .filter((c) => c.role === role && c.label.includes(label))
     .filter(({ rect: [x0, y0, x1, y1] }) => x1 > x0 && y1 > y0 && (x0 + x1) / 2 < VIEWPORT.width && (y0 + y1) / 2 < VIEWPORT.height && x0 >= 0 && y0 >= 0)
     .sort((p, q) => p.rect[1] - q.rect[1] || p.rect[0] - q.rect[0]);
+  const exact = hits.filter((c) => c.label === label);
+  return exact.length ? exact : hits;
 }
 
 let saidFixed = false;

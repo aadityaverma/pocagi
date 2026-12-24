@@ -12,13 +12,18 @@ fn controls(h: &Harness<'_, WrapApp>) -> Vec<serde_json::Value> {
     serde_json::from_str(&json).expect("valid JSON")
 }
 
-/// The one control whose label contains `text`, and its centre.
+/// The one control named `text` (or else containing it), and its centre, as `findControls` in the specs picks it.
 fn control(h: &Harness<'_, WrapApp>, role: &str, text: &str) -> (serde_json::Value, egui::Pos2) {
     let all = controls(h);
-    let hits: Vec<_> = all
-        .iter()
-        .filter(|c| c["role"] == role && c["label"].as_str().is_some_and(|l| l.contains(text)))
-        .collect();
+    let named = |test: &dyn Fn(&str) -> bool| -> Vec<&serde_json::Value> {
+        all.iter()
+            .filter(|c| c["role"] == role && c["label"].as_str().is_some_and(test))
+            .collect()
+    };
+    let mut hits = named(&|l| l == text);
+    if hits.is_empty() {
+        hits = named(&|l| l.contains(text));
+    }
     assert_eq!(hits.len(), 1, "{role} {text:?} in {all:#?}");
     let r = |i: usize| hits[0]["rect"][i].as_f64().expect("a number") as f32;
     let centre = egui::pos2((r(0) + r(2)) / 2.0, (r(1) + r(3)) / 2.0);
