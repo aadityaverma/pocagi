@@ -18,7 +18,7 @@ import { parseAndValidate } from "../ui/deterministic.js";
 import { strictParse, recordMetrics } from "../ui/eval/metrics.js";
 import { PROMPTS } from "../ui/eval/prompts.js";
 import { checkSchema } from "./schema_check.js";
-import { createPocagiTools } from "../agent/tools.js";
+import { createPocagiTools, renderWidgetTool } from "../agent/tools.js";
 import { validateArgs } from "../agent/core.js";
 import { PHONE_MODELS } from "../mobile_models.js";
 
@@ -59,11 +59,11 @@ export const DEVICE_TOOL_PROMPTS = [
   { id: "tool-price", text: "Look up the current price of a Raspberry Pi 5.", expectTool: "web_search" },
   { id: "tool-define", text: "Search for what 'WebGPU' means and summarise it.", expectTool: "web_search" },
   { id: "tool-hindi", text: "दिल्ली में आज का मौसम कैसा है? वेब पर खोजें।", expectTool: "web_search" },
-  { id: "tool-widget-list", text: "Show me a checklist widget for packing a gym bag.", expectTool: "render_widget" },
-  { id: "tool-widget-slider", text: "Give me a slider to pick a volume from 0 to 100.", expectTool: "render_widget" },
-  { id: "tool-widget-form", text: "Render a small RSVP form with a name input and a submit button.", expectTool: "render_widget" },
-  { id: "tool-widget-progress", text: "Render a progress bar showing 40% of my reading goal.", expectTool: "render_widget" },
-  { id: "tool-widget-combo", text: "Render a dropdown to choose a city: Mumbai, Pune or Delhi.", expectTool: "render_widget" },
+  { id: "tool-widget-list", text: "Show me a checklist widget for packing a gym bag.", expectTool: "render_widget", expectNodes: ["checklist"] },
+  { id: "tool-widget-slider", text: "Give me a slider to pick a volume from 0 to 100.", expectTool: "render_widget", expectNodes: ["slider"] },
+  { id: "tool-widget-form", text: "Render a small RSVP form with a name input and a submit button.", expectTool: "render_widget", expectNodes: ["input", "button"] },
+  { id: "tool-widget-progress", text: "Render a progress bar showing 40% of my reading goal.", expectTool: "render_widget", expectNodes: ["progress"] },
+  { id: "tool-widget-combo", text: "Render a dropdown to choose a city: Mumbai, Pune or Delhi.", expectTool: "render_widget", expectNodes: ["combo"] },
 ];
 
 /** Tool schemas the agent offers (all optional tools included, never executed here). */
@@ -110,10 +110,63 @@ export function scoreTool(rec, schemas = toolSchemas()) {
   else if (rec.expectTool && c.name !== rec.expectTool) issues.push(`called ${c.name}, expected ${rec.expectTool}`);
   if (c.argumentsError) issues.push(`arguments are not JSON: ${c.argumentsError}`);
   else if (c.name in schemas) issues.push(...validateArgs(schemas[c.name], c.arguments ?? {}));
-  return { pass: issues.length === 0, called: true, issues };
+  let renders = null;
+  if (c.name === "render_widget" && !c.argumentsError) {
+    const w = checkWidgetCall(c.arguments, expectedNodes(rec));
+    renders = w.renders;
+    issues.push(...w.issues);
+  }
+  return { pass: issues.length === 0, called: true, renders, issues: [...new Set(issues)] };
+}
+
+/** The node types a tool prompt asks for: the record's own, else the fixed prompt's. */
+function expectedNodes(rec) {
+  if (Array.isArray(rec.expectNodes)) return rec.expectNodes;
+  return DEVICE_TOOL_PROMPTS.find((p) => p.id === rec.promptId)?.expectNodes ?? [];
+}
+
+/**
+ * render_widget arguments, judged by the code that renders them: the agent's own render_widget
+ * tool (parseAndValidate, the 37-widget contract), with no repair beyond the ones it accepts
+ * as faithful. `{}`, nodes without a type, unknown types (`progress-bar`, `dropdown`), and a
+ * slider without its range all fail here. Then the widget the prompt asked for must be there.
+ */
+export function checkWidgetCall(args, expectNodes = []) {
+  const issues = [];
+  let shown = null;
+  const tool = renderWidgetTool({ onWidget: (nodes) => (shown = nodes) });
+  let res;
+  try {
+    res = tool.execute(args && typeof args === "object" ? args : {});
+  } catch (e) {
+    res = { isError: true, content: `Error: ${e.message}` };
+  }
+  if (res?.isError) {
+    issues.push(`does not render: ${String(res.content).replace(/^Error \(invalid_widget\): /, "").replace(/\. Fix these.*$/, "")}`);
+    return { renders: false, issues };
+  }
+  const types = new Set();
+  const walk = (ns) => ns?.forEach((n) => { types.add(n.type); walk(n.children); });
+  walk(shown);
+  const missing = expectNodes.filter((t) => !types.has(t));
+  if (missing.length) issues.push(`renders, but without the ${missing.join(" + ")} asked for`);
+  return { renders: true, issues };
 }
 
 const pct = (n, d) => (d ? n / d : null);
+
+/** Tool pass rate per expected tool (web_search vs render_widget), so one weak tool is visible. */
+function byTool(scored) {
+  const out = {};
+  for (const s of scored) {
+    const k = s.expectTool ?? "unspecified";
+    out[k] ??= { n: 0, pass: 0 };
+    out[k].n++;
+    if (s.pass) out[k].pass++;
+  }
+  for (const v of Object.values(out)) v.rate = v.pass / v.n;
+  return out;
+}
 
 /**
  * Group records by tier + model (+ device) and report pass rates and the on/off decision.
@@ -126,7 +179,7 @@ export function summarizeRecords(records, { threshold = PASS_THRESHOLD } = {}) {
     const key = [r.tier, r.model, r.device ?? ""].join("|");
     if (!groups.has(key)) groups.set(key, { tier: r.tier, model: r.model, device: r.device ?? null, ui: [], tool: [] });
     const g = groups.get(key);
-    if (r.kind === "tool") g.tool.push({ promptId: r.promptId, ...scoreTool(r, schemas) });
+    if (r.kind === "tool") g.tool.push({ promptId: r.promptId, expectTool: r.expectTool ?? DEVICE_TOOL_PROMPTS.find((p) => p.id === r.promptId)?.expectTool ?? null, ...scoreTool(r, schemas) });
     else g.ui.push({ promptId: r.promptId, ...scoreUi(r), elapsedMs: r.elapsedMs, tokens: r.tokens });
   }
   const out = [];
@@ -143,7 +196,7 @@ export function summarizeRecords(records, { threshold = PASS_THRESHOLD } = {}) {
       family: familyOf(g.model),
       device: g.device,
       ui: { n, pass: uiPass, strictJson: pct(count(g.ui, "strictJson"), n), usable: pct(count(g.ui, "usable"), n), cutOff: pct(count(g.ui, "cutOff"), n) },
-      tool: { n: t, pass: toolPass },
+      tool: { n: t, pass: toolPass, byTool: byTool(g.tool) },
       tokPerSec: tps.length ? tps.reduce((a, b) => a + b, 0) / tps.length : null,
       // Not measured (n = 0) is not a failure: the feature stays as it is, flagged as unmeasured.
       generativeUi: n ? uiPass >= threshold : null,
@@ -198,6 +251,8 @@ export function renderSummary({ threshold, groups }) {
       `| ${g.tier} | ${g.model} | ${g.device ?? "–"} | ${g.ui.n} | ${fmt(g.ui.pass)} | ${fmt(g.ui.strictJson)} | ${fmt(g.ui.usable)} | ${fmt(g.ui.cutOff)} | ${g.tool.n} | ${fmt(g.tool.pass)} | ${g.tokPerSec === null ? "–" : g.tokPerSec.toFixed(1)} | ${onOff(g.generativeUi)} | ${onOff(g.agent)} |`,
     );
   }
+  const perTool = groups.filter((g) => g.tool.n).map((g) => `- ${g.tier} ${g.model}${g.device ? ` (${g.device})` : ""}: ${Object.entries(g.tool.byTool).map(([k, v]) => `${k} ${v.pass}/${v.n}`).join(", ")}`);
+  if (perTool.length) rows.push("", "Tool calls by tool:", ...perTool);
   const fams = compareFamilies({ groups });
   if (fams.length) {
     rows.push("", "| Model | T1 UI pass | T1 tool pass | T1 tok/s | T2 UI pass | T2 tool pass | T2 tok/s |", "|---|---|---|---|---|---|---|");

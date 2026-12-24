@@ -106,10 +106,72 @@ test("wllama assets: a file is copied only when its sha256 and size match the pi
   assert.ok(verifyAsset("x.wasm", Buffer.from("abc"), pins));
   assert.throws(() => verifyAsset("x.wasm", Buffer.from("abd"), pins), /does not match the pin .*; refusing to copy/);
   assert.throws(() => verifyAsset("y.wasm", Buffer.from("abc"), pins), /no pin/);
-  // Not installed here: the script fetches, the bytes are wrong, nothing is written.
+  // Independent of what npm installed: the installed copy is stubbed in every case.
+  const notInstalled = () => { throw new Error("Cannot find module"); };
   const dest = mkdtempSync(join(tmpdir(), "wllama-assets-"));
+  // Not installed: the script fetches, the bytes are wrong, nothing is written.
   const fetchImpl = async () => ({ ok: true, arrayBuffer: async () => new TextEncoder().encode("tampered").buffer });
-  await assert.rejects(copyWllamaAssets(dest, { fetchImpl }), /refusing to copy/);
+  await assert.rejects(copyWllamaAssets(dest, { fetchImpl, readLocal: notInstalled }), /refusing to copy/);
   assert.equal(existsSync(join(dest, "wllama.wasm")), false);
-  await assert.rejects(copyWllamaAssets(dest, { allowFetch: false }), /fetching is off/);
+  await assert.rejects(copyWllamaAssets(dest, { allowFetch: false, readLocal: notInstalled }), /fetching is off/);
+  // Installed, but the installed file is not the pinned one: refused too, and nothing is fetched.
+  let fetched = 0;
+  const tamperedInstall = () => Buffer.from("not the pinned wasm");
+  await assert.rejects(
+    copyWllamaAssets(dest, { readLocal: tamperedInstall, fetchImpl: async () => { fetched++; throw new Error("no"); } }),
+    /does not match the pin .*; refusing to copy/,
+  );
+  assert.equal(fetched, 0);
+  assert.equal(existsSync(join(dest, "wllama.wasm")), false);
+  // Installed and matching (a small injected pin set): copied, byte for byte.
+  const small = { version: "0.0.0", assets: { "w.wasm": { from: "@x/y/w.wasm", bytes: 3, sha256: sha256(Buffer.from("abc")) } } };
+  const out = await copyWllamaAssets(dest, { pins: small, readLocal: () => Buffer.from("abc") });
+  assert.deepEqual(out, [join(dest, "w.wasm")]);
+  assert.equal(readFileSync(join(dest, "w.wasm"), "utf8"), "abc");
+});
+
+test("render_widget calls are scored by the renderer's own tool: the Air run's bad shapes all fail", async () => {
+  const { checkWidgetCall } = await import("../src/mobile/validate_outputs.js");
+  const call = (promptId, args) => scoreTool({ promptId, expectTool: "render_widget", toolCalls: [{ id: "c", name: "render_widget", arguments: args }] });
+  // Shapes seen on the MacBook Air T2 run (2026-12-25), reduced:
+  const bad = {
+    "empty arguments": call("tool-widget-form", {}),
+    "nodes without a type": call("tool-widget-slider", { nodes: [{ text: "Volume" }] }),
+    "text node with `text` instead of `md`": call("tool-widget-list", { nodes: [{ type: "text", text: "Check all items" }] }),
+    "slider with no range": call("tool-widget-slider", { nodes: [{ type: "slider", description: "Pick a volume from 0 to 100" }] }),
+    "unknown type progress-bar": call("tool-widget-progress", { nodes: [{ type: "progress-bar", value: 0.4 }] }),
+    "unknown type dropdown": call("tool-widget-combo", { nodes: [{ type: "dropdown", label: "Choose a city" }] }),
+  };
+  for (const [what, r] of Object.entries(bad)) {
+    assert.equal(r.pass, false, what);
+    assert.equal(r.renders, false, what);
+    assert.ok(r.issues.some((i) => /does not render/.test(i)), `${what}: ${r.issues}`);
+  }
+  assert.match(bad["unknown type progress-bar"].issues.join(), /unknown_type/);
+
+  const slider = call("tool-widget-slider", { nodes: [{ type: "text", md: "Pick a volume" }, { type: "slider", label: "Volume", min: 0, max: 100, value: 50 }] });
+  assert.deepEqual([slider.pass, slider.renders], [true, true]);
+  // It renders, but is not what the prompt asked for.
+  const wrong = call("tool-widget-slider", { nodes: [{ type: "text", md: "Volume is 50" }] });
+  assert.equal(wrong.renders, true);
+  assert.equal(wrong.pass, false);
+  assert.match(wrong.issues[0], /without the slider asked for/);
+  // A form needs both an input and a button; a node inside a section counts.
+  const form = checkWidgetCall(
+    { nodes: [{ type: "text", md: "RSVP" }, { type: "section", title: "Form", open: true, children: [{ type: "input", label: "Name", kind: "text", value: "", hint: "Your name" }, { type: "button", label: "Send" }] }] },
+    ["input", "button"],
+  );
+  assert.deepEqual(form.issues, [], JSON.stringify(form));
+  // A record may name its own expected nodes.
+  assert.equal(scoreTool({ promptId: "custom", expectNodes: ["progress"], toolCalls: [{ name: "render_widget", arguments: { nodes: [{ type: "text", md: "40%" }, { type: "progress", label: "Reading", value: 0.4 }] } }] }).pass, true);
+});
+
+test("the summary splits tool pass rates by tool", () => {
+  const recs = [
+    { tier: "T2", model: "m", promptId: "tool-weather", kind: "tool", toolCalls: [{ name: "web_search", arguments: { query: "pune" } }] },
+    { tier: "T2", model: "m", promptId: "tool-widget-progress", kind: "tool", toolCalls: [{ name: "render_widget", arguments: { nodes: [{ type: "progress-bar", value: 0.4 }] } }] },
+  ];
+  const s = summarizeRecords(recs);
+  assert.deepEqual(s.groups[0].tool.byTool, { web_search: { n: 1, pass: 1, rate: 1 }, render_widget: { n: 1, pass: 0, rate: 0 } });
+  assert.match(renderSummary(s), /T2 m: web_search 1\/1, render_widget 0\/1/);
 });

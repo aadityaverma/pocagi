@@ -1,0 +1,150 @@
+{
+  "generated": "2026-12-24T21:19:53.642Z",
+  "files": [
+    "bench/mobile-runs/2026-12-25-t2-macbook-air.jsonl"
+  ],
+  "threshold": 0.9,
+  "groups": [
+    {
+      "tier": "T2",
+      "model": "lfm2.5-350m",
+      "family": "lfm2.5-350m",
+      "device": "macbook-air-m1-8gb-chrome-headless",
+      "ui": {
+        "n": 20,
+        "pass": 1,
+        "strictJson": 1,
+        "usable": 0.95,
+        "cutOff": 0
+      },
+      "tool": {
+        "n": 10,
+        "pass": 0.3,
+        "byTool": {
+          "web_search": {
+            "n": 5,
+            "pass": 3,
+            "rate": 0.6
+          },
+          "render_widget": {
+            "n": 5,
+            "pass": 0,
+            "rate": 0
+          }
+        }
+      },
+      "tokPerSec": 19.568224912818703,
+      "generativeUi": true,
+      "agent": false,
+      "failures": [
+        {
+          "promptId": "tool-price",
+          "issues": [
+            "no tool call"
+          ]
+        },
+        {
+          "promptId": "tool-hindi",
+          "issues": [
+            "no tool call"
+          ]
+        },
+        {
+          "promptId": "tool-widget-list",
+          "issues": [
+            "does not render: dropped_empty, parse_failed"
+          ]
+        },
+        {
+          "promptId": "tool-widget-slider",
+          "issues": [
+            "does not render: parse_failed, unknown_type"
+          ]
+        },
+        {
+          "promptId": "tool-widget-form",
+          "issues": [
+            "arguments.nodes is required",
+            "does not render: no usable node"
+          ]
+        },
+        {
+          "promptId": "tool-widget-progress",
+          "issues": [
+            "no tool call"
+          ]
+        },
+        {
+          "promptId": "tool-widget-combo",
+          "issues": [
+            "does not render: parse_failed, unknown_type"
+          ]
+        }
+      ]
+    },
+    {
+      "tier": "T2",
+      "model": "qwen3-0.6b",
+      "family": "qwen3-0.6b",
+      "device": "macbook-air-m1-8gb-chrome-headless",
+      "ui": {
+        "n": 20,
+        "pass": 1,
+        "strictJson": 1,
+        "usable": 1,
+        "cutOff": 0
+      },
+      "tool": {
+        "n": 10,
+        "pass": 0.5,
+        "byTool": {
+          "web_search": {
+            "n": 5,
+            "pass": 5,
+            "rate": 1
+          },
+          "render_widget": {
+            "n": 5,
+            "pass": 0,
+            "rate": 0
+          }
+        }
+      },
+      "tokPerSec": 7.135414538231656,
+      "generativeUi": true,
+      "agent": false,
+      "failures": [
+        {
+          "promptId": "tool-widget-list",
+          "issues": [
+            "does not render: dropped_empty, parse_failed"
+          ]
+        },
+        {
+          "promptId": "tool-widget-slider",
+          "issues": [
+            "does not render: dropped_empty, parse_failed"
+          ]
+        },
+        {
+          "promptId": "tool-widget-form",
+          "issues": [
+            "does not render: dropped_empty, parse_failed"
+          ]
+        },
+        {
+          "promptId": "tool-widget-progress",
+          "issues": [
+            "does not render: parse_failed, unknown_type"
+          ]
+        },
+        {
+          "promptId": "tool-widget-combo",
+          "issues": [
+            "does not render: parse_failed, unknown_type"
+          ]
+        }
+      ]
+    }
+  ]
+}

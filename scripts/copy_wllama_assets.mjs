@@ -32,23 +32,26 @@ const cdnUrl = (from, version) => {
   return `https://cdn.jsdelivr.net/npm/${scope}/${pkg}@${version}/${rest.join("/")}`;
 };
 
-async function readAsset(pin, { fetchImpl, allowFetch }) {
+/** The installed copy of a pinned file (throws when the package is not installed). */
+export const readInstalled = (from) => readFileSync(req.resolve(from));
+
+async function readAsset(pin, { fetchImpl, allowFetch, readLocal, version }) {
   try {
-    return readFileSync(req.resolve(pin.from));
+    return readLocal(pin.from);
   } catch {
     if (!allowFetch) throw new Error(`${pin.from} is not installed and fetching is off`);
-    const url = cdnUrl(pin.from, WLLAMA_PINS.version);
+    const url = cdnUrl(pin.from, version);
     const res = await fetchImpl(url);
     if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
     return Buffer.from(await res.arrayBuffer());
   }
 }
 
-export async function copyWllamaAssets(dest = join(root, "web_demo", "wllama"), { fetchImpl = globalThis.fetch, allowFetch = true } = {}) {
+export async function copyWllamaAssets(dest = join(root, "web_demo", "wllama"), { fetchImpl = globalThis.fetch, allowFetch = true, readLocal = readInstalled, pins = WLLAMA_PINS } = {}) {
   const written = [];
-  for (const [name, pin] of Object.entries(WLLAMA_PINS.assets)) {
-    const buf = await readAsset(pin, { fetchImpl, allowFetch });
-    verifyAsset(name, buf);
+  for (const [name, pin] of Object.entries(pins.assets)) {
+    const buf = await readAsset(pin, { fetchImpl, allowFetch, readLocal, version: pins.version });
+    verifyAsset(name, buf, pins);
     const dst = join(dest, name);
     mkdirSync(dirname(dst), { recursive: true });
     writeFileSync(dst, buf);
