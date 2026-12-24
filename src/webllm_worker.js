@@ -5,6 +5,7 @@ import { createWebLLMEngine } from "./ui/engines/webllm.js";
 import { prepareUiRequest, warmUp } from "./ui/harness.js";
 import { assertEngine } from "./ui/engine.js";
 import { chooseEngine, isGpuCapabilityError, probeWebGPU } from "./ui/engines/select.js";
+import { stepDown } from "./device_tier.js";
 import { buildCatalog, cpuEquivalent, CPU_MODELS } from "./ui/catalog_models.js";
 import { contextPlan, trimToBudget } from "./ui/context.js";
 import { prepareGrammarRequest, warmDocsGrammar } from "./ui/docs_grammar.js";
@@ -46,6 +47,11 @@ async function createEngine(name, cfg = {}) {
   if (name === "transformers") {
     const { createTransformersEngine } = await import("./ui/engines/transformers.js");
     return assertEngine(createTransformersEngine());
+  }
+  if (name === "wllama") {
+    // M1 T2: llama.cpp WASM. Lazy: its bundle (web_demo/wllama/) is fetched only now.
+    const { createWllamaEngine } = await import("./ui/engines/wllama.js");
+    return assertEngine(createWllamaEngine());
   }
   return assertEngine(createWebLLMEngine());
 }
@@ -113,6 +119,7 @@ async function handleMessage(event) {
       const modelCtxFor = (engName, c) => {
         if (engName === "openai") return Number(c.contextWindow) > 0 ? Number(c.contextWindow) : 8192;
         if (engName === "transformers") return CPU_MODELS.find((m) => m.id === c.modelId)?.ctx ?? 4096;
+        if (engName === "wllama") return Number(c.contextWindow) > 0 ? Number(c.contextWindow) : 2048;
         const id = resolveMlcModelId(c);
         return prebuiltAppConfig.model_list.find((m) => m.model_id === id)?.overrides?.context_window_size ?? 4096;
       };
@@ -139,6 +146,24 @@ async function handleMessage(event) {
           delete cfg.fallback;
           delete currentConfig.fallback;
         }
+        // M1 step-down: a phone on T1 that runs out of memory or loses its GPU moves to T2
+        // (wllama), when the page asked for it with cfg.tierFallback = { ggufUrl, ... }. Desktop
+        // never sets it, so its behaviour is unchanged.
+        const step = engine.name === "webllm" && cfg.tierFallback?.ggufUrl ? stepDown("T1", e) : null;
+        if (step) {
+          console.warn(step.message, e);
+          postProgress({ text: step.message, progress: 0 });
+          try {
+            await engine.unload();
+          } catch {
+            /* engine never finished starting */
+          }
+          engine = await createEngine("wllama");
+          const t2 = { ...cfg, ...cfg.tierFallback };
+          plan = contextPlan({ modelCtx: modelCtxFor("wllama", t2), engine: "wllama", deviceMemoryGB });
+          loaded = await engine.load({ ...t2, contextWindow: plan.loadCtx }, postProgress);
+          self.postMessage({ type: "tier_step", data: { from: "T1", to: step.tier, kind: step.kind, message: step.message } });
+        } else {
         // A limit the probe did not cover can still fail at device creation.
         if (engine.name !== "webllm" || !isGpuCapabilityError(e)) throw e;
         console.warn("WebLLM cannot run on this GPU; falling back to the CPU engine.", e);
@@ -152,6 +177,7 @@ async function handleMessage(event) {
         const cpuCfg = { ...cfg, modelId: cpuEquivalent(cfg.mlcModelId ?? cfg.modelId) };
         plan = contextPlan({ modelCtx: modelCtxFor("transformers", cpuCfg), engine: "transformers", deviceMemoryGB });
         loaded = await engine.load(cpuCfg, postProgress);
+        }
       }
       console.log(`Model initialized: ${loaded} on ${engine.name}`);
       // Compile the output grammar now so the first message is not a 10 s wait.
