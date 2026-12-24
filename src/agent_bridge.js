@@ -7,7 +7,8 @@
 //   available() -> bool          the loaded engine can call tools (server engines)
 //   run(messagesJson, optionsJson, onEvent) -> Promise<string>
 //       messages: [{role, content}] (user/assistant), newest last
-//       options:  { search: bool (opt-in), searchSettings: {...}, maxTurns, targets: [ids] }
+//       options:  { search: bool (opt-in), searchSettings: {...}, maxTurns, targets: [ids],
+//                   widgets: bool (offer render_widget; off by default: the chat shows text) }
 //       onEvent(json): {t:"text", text} | {t:"tool", name, phase:"start"|"end", ok}
 //                      | {t:"widget", node} | {t:"sources", items}
 //       resolves to JSON { text, stopReason, turns, error?: {code, message, retryAfterMs} }
@@ -22,12 +23,12 @@ import { createPocagiTools } from "./agent/tools.js";
 
 const MAX_TURNS_CAP = 12;
 
-function systemPrompt(targets) {
+function systemPrompt(targets, widgets) {
   const lines = [
     "You are the pocagi assistant inside a web app. Answer briefly.",
     "Use web_search only when the question needs current or outside facts; cite sources by number.",
-    "Use render_widget only when a small widget clearly helps.",
   ];
+  if (widgets) lines.push("Use render_widget only when a small widget clearly helps.");
   if (targets.length) {
     lines.push(
       `You can point at parts of the app with highlight({selector, note}) and, when the user asks you to do something, click({selector}). selector must be one of: ${targets.join(", ")}. note is a short sentence the helper says aloud.`,
@@ -35,6 +36,19 @@ function systemPrompt(targets) {
     );
   }
   return lines.join("\n");
+}
+
+/** The tool with `selector` limited to the listed targets, so a constrained server can only name one. */
+export function withTargets(tool, targets) {
+  const params = tool.parameters ?? {};
+  const props = params.properties ?? {};
+  return {
+    ...tool,
+    parameters: {
+      ...params,
+      properties: { ...props, selector: { ...(props.selector ?? { type: "string" }), enum: [...targets] } },
+    },
+  };
 }
 
 /**
@@ -112,11 +126,21 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
       const hooks = targets.length && h?.agentTools ? h.agentTools() : {};
       // The agent tools name the element `selector` (and the spoken line `note`); the helper wants target/say.
       const known = (sel) => targets.includes(String(sel ?? ""));
+      const unknown = (verb) => `not ${verb}: unknown element; selector must be one of ${targets.join(", ")}`;
       const guide = {
-        onHighlight: hooks.onHighlight && ((a) => (known(a?.selector) ? hooks.onHighlight({ target: a.selector, say: a.note }) : "not highlighted: unknown element")),
-        onClick: hooks.onClick && ((a) => (known(a?.selector) ? hooks.onClick({ target: a.selector }) : "not clicked: unknown element")),
+        // A short result that tells a small model it is done, or it keeps pointing.
+        onHighlight:
+          hooks.onHighlight &&
+          (async (a) => {
+            if (!known(a?.selector)) return unknown("highlighted");
+            await hooks.onHighlight({ target: a.selector, say: a.note });
+            return `Pointed at ${a.selector} for the user. Now answer in one short sentence; do not point again.`;
+          }),
+        onClick: hooks.onClick && ((a) => (known(a?.selector) ? hooks.onClick({ target: a.selector }) : unknown("clicked"))),
       };
       const search = opts.search === true && createSearch ? createSearch({ settings: opts.searchSettings ?? {} }) : undefined;
+      const widgets = opts.widgets === true;
+      // render_widget only when the caller shows widgets: offered anyway, a small model keeps calling it.
       const tools = createPocagiTools({
         search,
         fetch: { enabled: false },
@@ -124,7 +148,9 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
         onSources: (items) => send({ t: "sources", items }),
         onHighlight: guide.onHighlight,
         onClick: guide.onClick,
-      });
+      })
+        .filter((t) => widgets || t.name !== "render_widget")
+        .map((t) => (t.name === "highlight" || t.name === "click" ? withTargets(t, targets) : t));
       const maxTurns = Math.max(1, Math.min(MAX_TURNS_CAP, Number(opts.maxTurns) || 6));
 
       const ac = new AbortController();
@@ -137,7 +163,7 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
           approve: async ({ tool }) => tool === "click" && !!guide.onClick,
           limits: { maxTurns },
           eventContent: true,
-          system: systemPrompt(targets),
+          system: systemPrompt(targets, widgets),
           onEvent: (e) => {
             if (e?.type === "text_delta" && typeof e.text === "string") send({ t: "text", text: e.text });
             else if (e?.type === "tool_start") send({ t: "tool", name: e.name, phase: "start" });

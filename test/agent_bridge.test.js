@@ -41,7 +41,7 @@ test("not available without a tool-calling engine", async () => {
 
 test("plain answer streams text and sends tool specs to the worker", async () => {
   const { bridge, sent } = rig({ replies: [{ text: "Hello" }] });
-  const { out, events } = await run(bridge, [{ role: "user", content: "hi" }]);
+  const { out, events } = await run(bridge, [{ role: "user", content: "hi" }], { widgets: true });
   assert.equal(out.text, "Hello");
   assert.equal(out.stopReason, "stop");
   assert.equal(events.filter((e) => e.t === "text").map((e) => e.text).join(""), "Hello");
@@ -72,14 +72,14 @@ test("click goes to the helper, whose 'Click it' decides; without targets no cli
 
   const r2 = rig({ helper, replies: [{ text: "ok" }] });
   await run(r2.bridge, [{ role: "user", content: "x" }]);
-  const names = r2.sent[0].options.tools.map((t) => t.function?.name ?? t.name);
+  const names = (r2.sent[0].options.tools ?? []).map((t) => t.function?.name ?? t.name);
   assert.ok(!names.includes("click") && !names.includes("highlight"));
 });
 
 test("search is off unless asked", async () => {
   const { bridge, sent } = rig({ replies: [{ text: "ok" }] });
   await run(bridge, [{ role: "user", content: "x" }], { search: true }); // no createSearch given
-  const names = sent[0].options.tools.map((t) => t.function?.name ?? t.name);
+  const names = (sent[0].options.tools ?? []).map((t) => t.function?.name ?? t.name);
   assert.ok(!names.includes("web_search"));
 });
 
@@ -109,9 +109,20 @@ test("bad messages are refused, system/tool roles from the page are dropped", as
 test("a limit error comes back as JSON, not a throw", async () => {
   const many = Array.from({ length: 5 }, () => ({ toolCalls: [call("render_widget", "{}")] }));
   const { bridge } = rig({ replies: many });
-  const { out } = await run(bridge, [{ role: "user", content: "x" }], { maxTurns: 2 });
+  const { out } = await run(bridge, [{ role: "user", content: "x" }], { maxTurns: 2, widgets: true });
   assert.equal(out.stopReason, "error");
   assert.equal(out.error.code, "max_turns");
+});
+
+test("render_widget is offered only when the caller shows widgets", async () => {
+  const names = (sent) => (sent[0].options.tools ?? []).map((t) => t.function?.name ?? t.name);
+  const plain = rig({ replies: [{ text: "ok" }] });
+  await run(plain.bridge, [{ role: "user", content: "x" }], { targets: ["send"] });
+  assert.ok(!names(plain.sent).includes("render_widget"), names(plain.sent).join());
+  assert.ok(!plain.sent[0].messages[0].content.includes("render_widget"));
+  const withWidgets = rig({ replies: [{ text: "ok" }] });
+  await run(withWidgets.bridge, [{ role: "user", content: "x" }], { widgets: true });
+  assert.ok(names(withWidgets.sent).includes("render_widget"));
 });
 
 test("the worker passes tools through and returns tool calls only in agent mode", () => {
@@ -127,5 +138,17 @@ test("an element that is not a listed target is never handed to the helper", asy
   const { bridge, sent } = rig({ helper, replies: [{ toolCalls: [call("click", '{"selector":"delete_account"}')] }, { text: "no" }] });
   await run(bridge, [{ role: "user", content: "x" }], { targets: ["send"] });
   assert.equal(seen.length, 0);
-  assert.ok(JSON.stringify(sent[1].messages).includes("unknown element"));
+  // refused by the schema (enum) before the bridge, or by the bridge: either way never handed over
+  assert.match(JSON.stringify(sent[1].messages), /unknown element|must be one of/);
+});
+
+test("highlight and click name only listed targets (enum), and a highlight tells the model it is done", async () => {
+  const helper = { agentTools: () => ({ onHighlight: async () => "shown", onClick: async () => "clicked" }) };
+  const { bridge, sent } = rig({ helper, replies: [{ toolCalls: [call("highlight", '{"selector":"send"}')] }, { text: "There." }] });
+  await run(bridge, [{ role: "user", content: "where is send?" }], { targets: ["send", "talk"] });
+  const spec = (name) => sent[0].options.tools.find((t) => (t.function?.name ?? t.name) === name);
+  const sel = (name) => (spec(name).function?.parameters ?? spec(name).parameters).properties.selector;
+  assert.deepEqual(sel("highlight").enum, ["send", "talk"]);
+  assert.deepEqual(sel("click").enum, ["send", "talk"]);
+  assert.match(JSON.stringify(sent[1].messages), /do not point again/);
 });
