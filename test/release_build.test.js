@@ -406,3 +406,18 @@ test("a manifest from before sw.sha256 still verifies, but is not published or d
   assert.deepEqual(await R.verifyDir(dir, signed, keys), []);
   await assert.rejects(publish(), /no sw\.sha256/);
 });
+
+test("a test run never reads the macOS Keychain, whatever the CLI is told", () => {
+  const seen = [];
+  const darwin = { platform: "darwin", run: (c, a) => { seen.push(c); return { status: 0, stdout: "ab".repeat(32) }; } };
+  // Inside node --test (NODE_TEST_CONTEXT, which children inherit) and with POCAGI_NO_KEYCHAIN=1: no `security` call.
+  assert.equal(R.readSeed({ seedEnv: "S" }, { ...darwin, env: { NODE_TEST_CONTEXT: "child-v8", S: "ef".repeat(32) } }), "ef".repeat(32));
+  assert.equal(R.readSeed({}, { ...darwin, env: { POCAGI_NO_KEYCHAIN: "1" } }), null);
+  assert.deepEqual(seen, []);
+  // A real run on the release Mac still uses it.
+  assert.equal(R.readSeed({}, { ...darwin, env: {} }), "ab".repeat(32));
+  assert.deepEqual(seen, ["security"]);
+  assert.equal(R.keychainBlocked({ POCAGI_NO_KEYCHAIN: "0" }), false);
+  // This very process is a test run.
+  assert.equal(R.keychainBlocked(), true);
+});

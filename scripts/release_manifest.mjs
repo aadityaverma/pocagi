@@ -323,6 +323,9 @@ export async function checkBeforeSign(dir, m, { now = Date.now() } = {}) {
 // ---- seeds ---------------------------------------------------------------------------------------------------
 const SEED_RE = /^[0-9a-fA-F]{64}$/;
 
+/** True inside a test run (node --test, or POCAGI_NO_KEYCHAIN=1), where the Keychain must not be read. */
+export const keychainBlocked = (env = process.env) => Boolean(env.NODE_TEST_CONTEXT) || env.POCAGI_NO_KEYCHAIN === "1";
+
 /**
  * Seed hex, or null when no source is available. Order: macOS Keychain, stdin (only with seedStdin), env var named by
  * seedEnv. Seeds are never taken from a file or an argument. `deps` is for tests.
@@ -337,7 +340,10 @@ export function readSeed({ seedStdin = false, seedEnv, keychain = true, service 
     if (!SEED_RE.test(t)) fail(`seed from ${from} is not 64 hex characters`);
     return t.toLowerCase();
   };
-  if (keychain && platform === "darwin") {
+  // Never the real release key inside a test run: the Keychain item exists only on the release Mac, and a test that
+  // starts this CLI without --no-keychain would otherwise pick it up there. node --test sets NODE_TEST_CONTEXT and
+  // passes it to every child; Playwright's config sets POCAGI_NO_KEYCHAIN.
+  if (keychain && platform === "darwin" && !keychainBlocked(env)) {
     const r = run("security", ["find-generic-password", "-s", service, "-a", "release", "-w"]);
     if (r && r.status === 0 && r.stdout && r.stdout.trim()) return clean(r.stdout, "the Keychain");
   }
