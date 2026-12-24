@@ -132,9 +132,10 @@ test("the user can always override; impossible picks fall to the nearest possibl
 test("tierLabel says tier, reason, cap and threads", () => {
   assert.equal(
     tierLabel(chooseTier(phone({ gpu: { available: false }, deviceMemoryGB: 4 }))),
-    "T2 Phone CPU: no WebGPU adapter; 4 GB RAM, models up to 400 MB, 4 threads",
+    "T2 CPU: no WebGPU adapter; 4 GB RAM, models up to 400 MB, 4 threads",
   );
-  assert.match(tierLabel(chooseTier({ gpu: goodGpu, cores: 8, userAgent: UA.linux })), /^T1 Phone GPU: desktop/);
+  assert.match(tierLabel(chooseTier({ gpu: goodGpu, cores: 8, userAgent: UA.linux })), /^T1 GPU: desktop/);
+  assert.ok(!/Phone/.test(tierLabel(chooseTier({ gpu: goodGpu, cores: 8, userAgent: UA.linux }))), "no 'Phone' on a desktop");
 });
 
 test("probeDevice reads a faked navigator and never throws", async () => {
@@ -229,7 +230,7 @@ test("pocagiDevice bridge: probes once, lazily; label + default model; override"
   assert.equal(probes, 0, "nothing runs on creation");
   const c = await b.choose();
   assert.equal(c.tier, "T2");
-  assert.match(c.label, /^T2 Phone CPU/);
+  assert.match(c.label, /^T2 CPU/);
   assert.equal(c.model.build.engine, "wllama");
   const o = JSON.parse(await b.chooseJson("T3"));
   assert.equal(o.tier, "T3");

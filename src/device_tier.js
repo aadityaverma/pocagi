@@ -158,7 +158,8 @@ export function chooseTier(f = {}, opts = {}) {
 
 /** One-line label for the model picker. */
 export function tierLabel(choice) {
-  const name = { T1: "Phone GPU", T2: "Phone CPU", T3: "Nearby device" }[choice.tier];
+  // Neutral names: the same tiers apply on a desktop (no WebGPU -> T2), so no "Phone" here.
+  const name = { T1: "GPU", T2: "CPU", T3: "Nearby device" }[choice.tier];
   const cap = choice.capMB ? `, models up to ${choice.capMB} MB` : "";
   const thr = choice.tier === "T2" ? `, ${choice.threads} thread${choice.threads === 1 ? "" : "s"}` : "";
   return `${choice.tier} ${name}: ${choice.reason}${cap}${thr}`;
