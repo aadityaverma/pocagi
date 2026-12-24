@@ -201,12 +201,25 @@ async function scenario(browser, { seeding, consent }) {
   b.downAt = origin.hits(b.host).length;
 
   const room = `e2e-${crypto.randomBytes(6).toString("hex")}`;
+  // Linking starts the transfer by itself, and B may refuse a bad chunk and drop A (closing the link) before both tabs
+  // have been checked. So record in each page that the bundle link opened, instead of expecting it to be open still.
+  const recordLinks = (t) => t.page.evaluate(() => {
+    window.__linked = [];
+    const add = pocagiBundle.addPeer;
+    pocagiBundle.addPeer = function (id, ch) {
+      const up = () => window.__linked.push(id.split(":")[0]);
+      if (ch.readyState === "open") up();
+      else ch.addEventListener("open", up, { once: true });
+      return add.call(this, id, ch);
+    };
+  });
   const link = async () => {
+    for (const t of [a, b]) await recordLinks(t);
     await startSignal(a, "tab-a", room);
     await startSignal(b, "tab-b", room);
     for (const t of [a, b]) {
-      await t.page.waitForFunction(() => window.__signal.peers().length === 1 && [...pocagiBundle.peers.values()].some((l) => l.ch.isOpen()), null, { timeout: 60_000 });
-      expect(await t.page.evaluate(() => [...pocagiBundle.peers.keys()].map((k) => k.split(":")[0]))).toEqual(["nostr"]);
+      await t.page.waitForFunction(() => window.__signal.peers().length === 1 && window.__linked.length > 0, null, { timeout: 60_000 });
+      expect(await t.page.evaluate(() => window.__linked)).toEqual(["nostr"]);
     }
     expect(signalling.seen.delivered, "the tabs met through the local relay").toBeGreaterThan(0);
   };
