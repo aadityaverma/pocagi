@@ -11,11 +11,16 @@ use crate::apps::docs_bridge::Source;
 use crate::apps::docs_chat::{self, DocsIo, DocsRun, Events, Limits, Outcome, Step};
 use crate::apps::docs_panel::DocsPanel;
 use crate::apps::agent_turn;
+use crate::apps::{chat_export, chat_layout, chat_store::ChatStore, tool_steps};
 use crate::apps::helper_ui::{HelperAction, HelperUi};
 use crate::apps::share_ui::SharePanel;
 use crate::apps::shared_widgets::{self, SharedBoard, Spec};
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, collections::VecDeque, rc::Rc};
+
+/// Lane L6: conversations menu, export/import, narrow layout (methods on `ChatApp`).
+#[path = "chat_ux.rs"]
+mod ux;
 
 #[derive(Debug)]
 #[cfg_attr(not(target_arch = "wasm32"), expect(dead_code))]
@@ -41,6 +46,8 @@ enum LlmEvent {
     Searched(WebSources),
     /// The agent turn in flight is using a tool (the status line), or "" when it's done.
     AgentStatus(String),
+    /// A tool step of the agent turn in flight, for the transcript.
+    AgentStep(tool_steps::StepEvent),
     Token(String),
     Finished {
         /// `webllm.lastContextInfo()` for the request that just finished.
@@ -60,7 +67,7 @@ const MODEL_LABEL: &str = "SmolLM2-360M-Instruct";
 const COMPOSER_HEIGHT: f32 = 150.0;
 
 /// Turns kept in browser storage across a reload (localStorage holds ~5 MB).
-const PERSIST_TURNS: usize = 60;
+pub(crate) const PERSIST_TURNS: usize = 60;
 
 /// A turn that was still generating when the page went away.
 const INTERRUPTED: &str = "Interrupted: the page was reloaded before this reply finished.";
@@ -154,7 +161,7 @@ impl Turn {
     }
 
     /// The copy kept in browser storage: large attachment content is dropped.
-    fn persisted(&self) -> Self {
+    pub(crate) fn persisted(&self) -> Self {
         let mut t = self.clone();
         t.attachments = t.attachments.iter().map(Attachment::persisted).collect();
         t
@@ -201,6 +208,8 @@ pub struct Reply {
     pub web: Option<WebSources>,
     /// "switched to <host>" when the fallback list took over.
     pub switched: Option<String>,
+    /// The agent's tool steps for this answer, shown above it (see `tool_steps`).
+    pub steps: Vec<tool_steps::ToolStep>,
 }
 
 impl Reply {
@@ -221,6 +230,7 @@ impl Reply {
             share_query: None,
             web: None,
             switched: None,
+            steps: Vec::new(),
         }
     }
 
@@ -393,6 +403,13 @@ pub struct ChatApp {
     /// The "Share this analysis" dialog (see `share_ui`).
     #[serde(skip)]
     share: SharePanel,
+    /// The other saved conversations (on this device only; see `chat_store`).
+    chats: ChatStore,
+    #[serde(skip)]
+    layout: chat_layout::Layout,
+    /// A JSON file picked for import, once read.
+    #[serde(skip)]
+    import_slot: chat_export::io::Picked,
     #[cfg(test)]
     #[serde(skip)]
     docs_test_ready: Option<Vec<String>>,
@@ -450,6 +467,9 @@ impl Default for ChatApp {
             applied: None,
             stop: Rc::default(),
             helper: HelperUi::default(),
+            chats: ChatStore::default(),
+            layout: chat_layout::Layout::default(),
+            import_slot: Rc::default(),
             #[cfg(test)]
             docs_test_ready: None,
         }
@@ -542,6 +562,11 @@ impl ChatApp {
                         turn.reply.status = status;
                     }
                 }
+                LlmEvent::AgentStep(step) => {
+                    if let Some(turn) = self.transcript.last_mut() {
+                        tool_steps::apply(&mut turn.reply.steps, step);
+                    }
+                }
                 LlmEvent::Searched(web) => {
                     if let Some(turn) = self.transcript.last_mut() {
                         turn.reply.status.clear();
@@ -591,6 +616,7 @@ impl ChatApp {
         self.pump_helper(ui.ctx());
         self.pump_docs(ui.ctx());
         self.poll_share_hook(ui.ctx());
+        self.poll_import(ui.ctx());
         self.share.ui(ui.ctx());
         self.settle_interrupted();
         // Documents first; what is left (.txt, .md ...) are text attachments.
@@ -603,10 +629,20 @@ impl ChatApp {
             self.ask_docs = true;
         }
 
+        let narrow = self.begin_layout(ui);
         let panel = &mut self.docs_panel;
-        let shown = egui::Panel::right("docs_side_panel")
-            .default_size(300.0)
-            .show_collapsible(ui, &mut self.docs_open, |ui| panel.ui(ui));
+        let shown = if !narrow {
+            egui::Panel::right("docs_side_panel")
+                .default_size(300.0)
+                .show_collapsible(ui, &mut self.docs_open, |ui| panel.ui(ui))
+        } else if self.layout.docs_open {
+            // Narrow: the panel is a toggle that takes the whole screen.
+            chat_layout::docs_full(ui, &mut self.layout.docs_open, |ui| panel.ui(ui));
+            self.helper.end_frame(ui.ctx());
+            return;
+        } else {
+            None
+        };
         if shown.is_none() {
             // Collapsed: the panel still has to poll the bridge for progress.
             ui.scope_builder(
@@ -619,6 +655,57 @@ impl ChatApp {
 
         egui::CentralPanel::default().show(ui, |ui| {
             self.request_catalog(ui.ctx().clone());
+            if narrow {
+                // The composer is docked at the bottom; the controls scroll in a capped area.
+                egui::Panel::bottom("chat_composer_dock")
+                    .resizable(false)
+                    .show(ui, |ui| self.composer(ui));
+                self.narrow_bar(ui);
+                egui::ScrollArea::vertical()
+                    .id_salt("chat_top_narrow")
+                    .max_height(chat_layout::top_max_height(ui.available_height()))
+                    .show(ui, |ui| {
+                        self.top_controls(ui);
+                        self.shared_board_ui(ui);
+                    });
+            } else {
+                self.top_controls(ui);
+            }
+
+            ui.separator();
+
+            let height = if narrow {
+                ui.available_height().max(120.0)
+            } else {
+                (ui.available_height() - COMPOSER_HEIGHT).max(160.0)
+            };
+            let pressed = egui::ScrollArea::vertical()
+                .id_salt("chat_transcript")
+                .max_height(height)
+                .auto_shrink([false, true])
+                .stick_to_bottom(true)
+                .show(ui, |ui| self.show_transcript(ui))
+                .inner;
+
+            // A generated button is a turn of its own.
+            if let Some(label) = pressed {
+                if self.can_send() {
+                    self.send(ui.ctx(), &format!("Pressed \"{label}\"."));
+                }
+            }
+
+            if !narrow {
+                self.shared_board_ui(ui);
+                ui.separator();
+                self.composer(ui);
+            }
+        });
+        self.helper.end_frame(ui.ctx());
+    }
+
+    /// Heading, model row, toolbar and the generative-UI references above the transcript.
+    fn top_controls(&mut self, ui: &mut egui::Ui) {
+        {
             ui.heading(self.heading());
             ui.separator();
 
@@ -647,31 +734,7 @@ impl ChatApp {
                     );
                 });
             }
-
-            ui.separator();
-
-            let height = (ui.available_height() - COMPOSER_HEIGHT).max(160.0);
-            let pressed = egui::ScrollArea::vertical()
-                .id_salt("chat_transcript")
-                .max_height(height)
-                .auto_shrink([false, true])
-                .stick_to_bottom(true)
-                .show(ui, |ui| self.show_transcript(ui))
-                .inner;
-
-            // A generated button is a turn of its own.
-            if let Some(label) = pressed {
-                if self.can_send() {
-                    self.send(ui.ctx(), &format!("Pressed \"{label}\"."));
-                }
-            }
-
-            self.shared_board_ui(ui);
-
-            ui.separator();
-            self.composer(ui);
-        });
-        self.helper.end_frame(ui.ctx());
+        }
     }
 
     /// Advance the voice helper and run what it asks for: a spoken message, or a click the
@@ -750,7 +813,7 @@ impl ChatApp {
         if !self.helper.stt_supported() {
             return;
         }
-        ui.horizontal(|ui| {
+        chat_layout::row(ui, self.layout.narrow, |ui| {
             let mut on = self.helper.stt_consent();
             if ui
                 .checkbox(&mut on, "🎤 Voice input")
@@ -775,7 +838,7 @@ impl ChatApp {
     /// Toggles, New chat and Stop.
     /// Picker button, Load/Switch button, status and progress.
     fn model_row(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        chat_layout::row(ui, self.layout.narrow, |ui| {
             match self.picker_button_text() {
                 Some(text) => {
                     let picker = ui
@@ -1097,7 +1160,9 @@ impl ChatApp {
     }
 
     fn toolbar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        // Always wraps: an overflowing row would widen every row under it (and push Send under
+        // the Documents panel). On one line it looks the same as before.
+        ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(!self.generating, |ui| {
                 ui.checkbox(&mut self.ui_mode, "Generative UI")
                     .on_hover_text("Ask for structured output and render it as widgets");
@@ -1122,33 +1187,48 @@ impl ChatApp {
                         self.profile_changed = true;
                     }
                 });
-                ui.checkbox(&mut self.docs_open, "📄 Documents")
-                    .on_hover_text("Show the panel to add and manage your spreadsheets and documents");
-                if ui.button("New chat").clicked() {
-                    self.cancel_docs();
-                    // Clearing the field also clears what is persisted at the next save.
-                    self.transcript.clear();
-                    self.pending_files.clear();
-                    self.last_context = None;
+                // On a narrow screen these are in the bar that never scrolls away.
+                if !self.layout.narrow {
+                    self.conversation_buttons(ui);
                 }
             });
 
-            #[cfg(target_arch = "wasm32")]
-            if ui
-                .add_enabled(self.generating, egui::Button::new("Stop"))
-                .clicked()
-            {
-                self.stop.set(true);
-                crate::apps::browser_llm::interrupt_generation();
-                crate::apps::browser_llm::agent_stop();
-                // A "Click it" still on screen belongs to the stopped turn: it goes too.
-                self.helper.cancel();
-                self.cancel_docs();
+            if !self.layout.narrow {
+                self.stop_button(ui);
+                self.chats_menu(ui);
             }
         });
 
         if self.profile_changed && self.ui_mode {
             ui.weak("changing elements recompiles the output grammar (~10 s on the next message)");
+        }
+    }
+
+    /// The Documents toggle and New chat.
+    fn conversation_buttons(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(self.docs_toggle(), "📄 Documents")
+            .on_hover_text("Show the panel to add and manage your spreadsheets and documents");
+        if ui
+            .button("New chat")
+            .on_hover_text("Start a new conversation; this one stays in the 💬 menu")
+            .clicked()
+        {
+            self.new_chat(ui.ctx());
+        }
+    }
+
+    fn stop_button(&mut self, _ui: &mut egui::Ui) {
+        #[cfg(target_arch = "wasm32")]
+        if _ui
+            .add_enabled(self.generating, egui::Button::new("Stop"))
+            .clicked()
+        {
+            self.stop.set(true);
+            crate::apps::browser_llm::interrupt_generation();
+            crate::apps::browser_llm::agent_stop();
+            // A "Click it" still on screen belongs to the stopped turn: it goes too.
+            self.helper.cancel();
+            self.cancel_docs();
         }
     }
 
@@ -1172,6 +1252,7 @@ impl ChatApp {
             ui.push_id(("turn", i), |ui| {
                 user_bubble(ui, turn);
                 ui.add_space(4.0);
+                tool_steps::ui(ui, &turn.reply.steps, turn.reply.done);
                 if let Some(label) = assistant_reply(ui, &mut turn.reply) {
                     pressed = Some(label);
                 }
@@ -1283,7 +1364,7 @@ impl ChatApp {
     fn composer(&mut self, ui: &mut egui::Ui) {
         let pending = self.pending_changes();
         if !pending.is_empty() {
-            ui.horizontal(|ui| {
+            chat_layout::row(ui, self.layout.narrow, |ui| {
                 let n = pending.len();
                 ui.label(
                     egui::RichText::new(format!(
@@ -1336,13 +1417,13 @@ impl ChatApp {
         let enter = ui.memory(|m| m.has_focus(id))
             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
 
-        ui.horizontal(|ui| {
+        chat_layout::row(ui, self.layout.narrow, |ui| {
             let send_width = 120.0;
             let composer = ui.add(
                 egui::TextEdit::multiline(&mut self.prompt)
                     .id(id)
                     .desired_rows(2)
-                    .desired_width(ui.available_width() - send_width)
+                    .desired_width(chat_layout::composer_width(ui.available_width(), self.layout.narrow, send_width))
                     .hint_text("Reply, or change the widgets above and press Send"),
             );
             self.helper.target("composer", "Message box", composer.rect);
@@ -1359,7 +1440,7 @@ impl ChatApp {
         });
         self.voice_row(ui, now);
 
-        ui.horizontal(|ui| {
+        chat_layout::row(ui, self.layout.narrow, |ui| {
             let swarm = ui
                 .checkbox(&mut self.ask_swarm, "🐝 Ask the swarm")
                 .on_hover_text(
@@ -1424,7 +1505,7 @@ impl ChatApp {
 
         let docs_summary = self.docs_panel.summary();
         if !docs_summary.is_empty() || self.ask_docs {
-            ui.horizontal(|ui| {
+            chat_layout::row(ui, self.layout.narrow, |ui| {
                 ui.add_enabled_ui(!self.generating, |ui| {
                     ui.checkbox(&mut self.ask_docs, "📄 Ask my documents").on_hover_text(
                         "Answer from the files in the Documents panel, with citations. \
@@ -2136,11 +2217,15 @@ impl ChatApp {
                     Some(agent_turn::AgentEvent::ToolStart(name)) => {
                         Some(LlmEvent::AgentStatus(agent_turn::tool_status(&name)))
                     }
+                    Some(agent_turn::AgentEvent::ToolDetail { .. }) => None,
                     Some(agent_turn::AgentEvent::ToolEnd { .. }) => {
                         Some(LlmEvent::AgentStatus(String::new()))
                     }
                     None => None,
                 };
+                if let Some(step) = agent_turn::parse_event(&json).and_then(|e| e.step()) {
+                    ev.borrow_mut().push_back(LlmEvent::AgentStep(step));
+                }
                 if let Some(e) = push {
                     ev.borrow_mut().push_back(e);
                     ev_ctx.request_repaint();

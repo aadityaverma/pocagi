@@ -48,7 +48,29 @@ pub fn options_json(search_settings: Option<&str>, targets: &[String]) -> String
 pub enum AgentEvent {
     Text(String),
     ToolStart(String),
+    /// A short summary of what the running tool works on (a search query, an app element).
+    /// Never raw arguments; `tool_steps::redact` masks anything key-like before it is shown.
+    ToolDetail { name: String, detail: String },
     ToolEnd { name: String, ok: bool },
+}
+
+impl AgentEvent {
+    /// The transcript step this event updates, if it is a tool event.
+    pub fn step(&self) -> Option<super::tool_steps::StepEvent> {
+        use super::tool_steps::StepEvent;
+        match self {
+            Self::Text(_) => None,
+            Self::ToolStart(n) => Some(StepEvent::Start(n.clone())),
+            Self::ToolDetail { name, detail } => Some(StepEvent::Detail {
+                name: name.clone(),
+                detail: detail.clone(),
+            }),
+            Self::ToolEnd { name, ok } => Some(StepEvent::End {
+                name: name.clone(),
+                ok: *ok,
+            }),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -62,6 +84,8 @@ struct RawEvent {
     phase: String,
     #[serde(default)]
     ok: bool,
+    #[serde(default)]
+    detail: String,
 }
 
 /// One event from the loop, or `None` for kinds the chat doesn't show.
@@ -70,6 +94,10 @@ pub fn parse_event(json: &str) -> Option<AgentEvent> {
     match (e.t.as_str(), e.phase.as_str()) {
         ("text", _) => Some(AgentEvent::Text(e.text)),
         ("tool", "start") => Some(AgentEvent::ToolStart(e.name)),
+        ("tool", "detail") => Some(AgentEvent::ToolDetail {
+            name: e.name,
+            detail: e.detail,
+        }),
         ("tool", "end") => Some(AgentEvent::ToolEnd {
             name: e.name,
             ok: e.ok,
@@ -197,6 +225,19 @@ mod tests {
                 ok: false
             })
         );
+        let d = parse_event(r#"{"t":"tool","name":"web_search","phase":"detail","detail":"egui"}"#);
+        assert_eq!(
+            d,
+            Some(AgentEvent::ToolDetail {
+                name: "web_search".into(),
+                detail: "egui".into()
+            })
+        );
+        assert!(matches!(
+            d.unwrap().step(),
+            Some(crate::apps::tool_steps::StepEvent::Detail { .. })
+        ));
+        assert_eq!(AgentEvent::Text("x".into()).step(), None);
         assert_eq!(parse_event(r#"{"t":"widget","node":{}}"#), None);
         assert_eq!(parse_event("{"), None);
     }
