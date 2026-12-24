@@ -67,6 +67,8 @@ pub mod shared_widgets;
 pub mod model_picker;
 /// In-browser LFM3-Omni in the chat (lane L3): its picker section and texts.
 pub mod lfm3_choice;
+/// The live LFM3 voice: speak new replies, mute, and the voice download's progress.
+pub mod live_voice;
 pub mod providers;
 pub mod llm_errors;
 pub mod web_search;

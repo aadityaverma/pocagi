@@ -21,6 +21,9 @@ use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 /// Lane L6: conversations menu, export/import, narrow layout (methods on `ChatApp`).
 #[path = "chat_ux.rs"]
 mod ux;
+/// Lane L3/L4: the live LFM3 voice (speak new replies, Stop/mute, download progress).
+#[path = "chat_voice.rs"]
+mod voice;
 
 #[derive(Debug)]
 #[cfg_attr(not(target_arch = "wasm32"), expect(dead_code))]
@@ -591,6 +594,7 @@ impl ChatApp {
                             turn.reply.finish();
                         }
                     }
+                    self.speak_finished_reply();
                 }
                 LlmEvent::Error(error) => {
                     let error = llm_errors::describe(&error, &self.providers.secrets());
@@ -877,6 +881,7 @@ impl ChatApp {
             self.upgrade_chip(ui);
         });
         ui.label(&self.status);
+        self.voice_status_row(ui);
         self.provider_row(ui);
         if self.picker.borrowing {
             ui.weak("Chat runs on the chosen room peer's GPU (end-to-end encrypted, sent to that peer only). Your documents and attached files stay on this device.");
@@ -1229,6 +1234,7 @@ impl ChatApp {
             // A "Click it" still on screen belongs to the stopped turn: it goes too.
             self.helper.cancel();
             self.cancel_docs();
+            self.silence_voice();
         }
     }
 
@@ -1811,6 +1817,7 @@ impl ChatApp {
         }
         let request_json = request::messages_json(&messages);
         self.stop.set(false);
+        self.silence_voice();
         if let Some((borrow_json, doc_bytes)) = borrow_req {
             self.start_borrowed(ctx, request_json, borrow_json, doc_bytes, ui_mode);
         } else if self.ask_swarm {

@@ -10,11 +10,14 @@
 //! Two sizes: q4f16s (our shrunken decoder, 1.1 GB, fits 8 GB machines) is the default;
 //! q4f16 (the official weights, 1.4 GB) is for machines with more memory.
 //!
-//! Voice (lane L4): the helper speaks with LFM3-Omni's own voice when the model is loaded
-//! and the speech files (~515 MB) are cached or allowed. They download only after the person
-//! presses "Use LFM3 voice" here ([`voice_control`]), which calls `pocagiLfm3.enableVoice()`;
-//! the download then starts with the next spoken reply. Never automatic.
+//! Voice (lane L4): the speech files (~515 MB) download only after the person presses
+//! "Use LFM3 voice" here ([`voice_control`]). The press calls `pocagiLfm3.prepareVoice()`,
+//! which starts the download at once (or right after the model loads) with a progress bar
+//! here and next to the chat status, and resumes the page's audio output so later replies
+//! may play without another click. From then on new replies are spoken (`live_voice`).
+//! Never automatic.
 
+use super::live_voice::VoiceStatus;
 use super::model_picker::{Catalog, CatalogModel, Selection, disabled_reason, format_size};
 
 /// The catalogue engine of the in-browser LFM3-Omni rows.
@@ -88,33 +91,68 @@ pub fn section(
             };
         });
     }
-    if lfm3_chosen && voice_available() && voice_control(ui, voice_enabled()) {
-        enable_voice();
+    if lfm3_chosen && voice_available() && voice_control(ui, &voice_status()) {
+        prepare_voice();
     }
     changed
 }
 
-/// The voice opt-in, under the LFM3 rows when an LFM3 size is chosen. `enabled` is
-/// `pocagiLfm3.voiceEnabled()`. Returns true when the person pressed "Use LFM3 voice".
-pub fn voice_control(ui: &mut egui::Ui, enabled: bool) -> bool {
-    if enabled {
-        ui.weak(VOICE_ON);
-        return false;
+/// The voice opt-in, under the LFM3 rows when an LFM3 size is chosen: the button while off
+/// (or after a failure, to retry), a progress bar while the files download, a note once on.
+/// Returns true when the person pressed "Use LFM3 voice".
+pub fn voice_control(ui: &mut egui::Ui, status: &VoiceStatus) -> bool {
+    match status.state.as_str() {
+        "waiting" | "ready" => {
+            ui.weak(status.line());
+            false
+        }
+        "downloading" => {
+            ui.add(egui::ProgressBar::new(status.fraction()).text(status.line()));
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(250));
+            false
+        }
+        _ => {
+            if status.failed() {
+                ui.colored_label(ui.visuals().warn_fg_color, status.line());
+            }
+            ui.button(VOICE_BUTTON)
+                .on_hover_text(
+                    "Downloads LFM3-Omni's voice once (then it stays cached) and reads new replies aloud \
+                     with it, on your GPU. Output only: no microphone. Mute it next to the chat status. \
+                     Without this, the helper uses your browser's voice.",
+                )
+                .clicked()
+        }
     }
-    ui.button(VOICE_BUTTON)
-        .on_hover_text(
-            "The helper reads replies aloud with LFM3-Omni's own voice, on your GPU. \
-             The speech files download once, with the next spoken reply, then stay cached. \
-             Without this, it uses your browser's voice.",
-        )
-        .clicked()
 }
 
 /// The opt-in button's text.
 pub const VOICE_BUTTON: &str = "🔊 Use LFM3 voice (downloads ~515 MB)";
-/// Shown once the opt-in is given.
-pub const VOICE_ON: &str =
-    "🔊 LFM3 voice on: the speech files download with the next spoken reply, unless cached.";
+
+/// `pocagiLfm3.voiceStatus()`; off on a page without it.
+pub fn voice_status() -> VoiceStatus {
+    #[cfg(target_arch = "wasm32")]
+    {
+        VoiceStatus::from_json(
+            &call_bridge("voiceStatus")
+                .and_then(|v| v.as_string())
+                .unwrap_or_default(),
+        )
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    VoiceStatus::default()
+}
+
+/// The press: resume the audio output inside the click, then opt in and start the download
+/// (`prepareVoice`; an older bridge only has `enableVoice`).
+pub fn prepare_voice() {
+    super::live_voice::unlock_audio();
+    #[cfg(target_arch = "wasm32")]
+    if call_bridge("prepareVoice").is_none() {
+        let _ = call_bridge("enableVoice");
+    }
+}
 
 /// The page's `pocagiLfm3`, if it is an object.
 #[cfg(target_arch = "wasm32")]
@@ -152,12 +190,6 @@ pub fn voice_enabled() -> bool {
     call_bridge("voiceEnabled").is_some_and(|v| v.as_bool() == Some(true))
 }
 
-/// `pocagiLfm3.enableVoice()`: the opt-in. Downloads nothing by itself.
-#[cfg(target_arch = "wasm32")]
-pub fn enable_voice() {
-    let _ = call_bridge("enableVoice");
-}
-
 /// No page, no voice.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn voice_available() -> bool {
@@ -168,9 +200,6 @@ pub fn voice_available() -> bool {
 pub fn voice_enabled() -> bool {
     false
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-pub fn enable_voice() {}
 
 #[cfg(test)]
 mod tests {
@@ -249,27 +278,55 @@ mod tests {
     }
 
     #[test]
-    fn voice_control_asks_first_then_says_it_is_on() {
+    fn voice_control_asks_first_shows_the_download_then_says_it_is_on() {
         use egui_kittest::kittest::Queryable as _;
-        for enabled in [false, true] {
+        for json in [
+            r#"{"state":"off"}"#,
+            r#"{"state":"error","error":"HTTP 503"}"#,
+            r#"{"state":"downloading","loaded":200000000,"total":515000000}"#,
+            r#"{"state":"ready"}"#,
+        ] {
+            let status = VoiceStatus::from_json(json);
             let pressed = std::rc::Rc::new(std::cell::Cell::new(false));
             let out = pressed.clone();
+            let shown = status.clone();
             let mut harness = egui_kittest::Harness::builder()
                 .with_size(egui::vec2(700.0, 200.0))
                 .build_ui(move |ui| {
-                    if voice_control(ui, enabled) {
+                    if voice_control(ui, &shown) {
                         out.set(true);
                     }
                 });
-            harness.run();
-            if enabled {
-                assert!(harness.query_by_label_contains("515 MB)").is_none());
-                assert!(harness.query_by_label_contains("LFM3 voice on").is_some());
-            } else {
-                assert!(harness.query_by_label_contains("LFM3 voice on").is_none());
-                harness.get_by_label_contains("Use LFM3 voice").click();
-                harness.run();
-                assert!(pressed.get(), "pressing the button is the opt-in");
+            harness.run_steps(2);
+            let button = harness
+                .query_by_label_contains("(downloads ~515 MB)")
+                .is_some();
+            match status.state.as_str() {
+                "off" | "error" => {
+                    assert!(button, "{json}: the opt-in (or retry) button");
+                    if status.failed() {
+                        assert!(harness.query_by_label_contains("HTTP 503").is_some());
+                    }
+                    harness.get_by_label_contains("(downloads ~515 MB)").click();
+                    harness.run_steps(2);
+                    assert!(pressed.get(), "pressing the button is the opt-in");
+                }
+                "downloading" => {
+                    assert!(!button);
+                    assert!(
+                        harness
+                            .query_by_label_contains("Downloading LFM3 voice · 200 / 515 MB")
+                            .is_some()
+                    );
+                }
+                _ => {
+                    assert!(!button);
+                    assert!(
+                        harness
+                            .query_by_label_contains("new replies are spoken")
+                            .is_some()
+                    );
+                }
             }
         }
     }
