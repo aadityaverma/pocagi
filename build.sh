@@ -66,6 +66,15 @@ echo "=== Building WASM binary (app/) ==="
 # getrandom 0.3 (pulled in by egui_graphs via rand 0.9) has no wasm backend unless this cfg is set;
 # without it the first random number panics at runtime, not at build time.
 export RUSTFLAGS="-C link-arg=--initial-memory=67108864 -C link-arg=--max-memory=2147483648 -C link-arg=--export-table --cfg getrandom_backend=\"wasm_js\""
+# egui's demo windows link to their own source with file!(). As a git dependency that is an absolute path in cargo's
+# checkout, so the links broke and named this machine's home folder. Make those paths relative to the egui repo, and
+# drop the home folder from the rest. rustc uses the last mapping that matches.
+cargo fetch --locked --target wasm32-unknown-unknown
+CARGO_HOME_DIR="${CARGO_HOME:-$HOME/.cargo}"
+EGUI_SRC="$(cargo metadata --locked --format-version 1 --filter-platform wasm32-unknown-unknown \
+  | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{const p=JSON.parse(s).packages.find((p)=>p.name==="egui_demo_lib");console.log(p.manifest_path.replace(/crates\/egui_demo_lib\/Cargo\.toml$/,""))})')"
+[ -f "${EGUI_SRC}crates/egui_demo_lib/Cargo.toml" ] || { echo "ERROR: egui's source folder not found ('$EGUI_SRC')" >&2; exit 1; }
+RUSTFLAGS="$RUSTFLAGS --remap-path-prefix=$HOME/=/ --remap-path-prefix=$CARGO_HOME_DIR/=cargo/ --remap-path-prefix=$EGUI_SRC="
 
 # `persistence` saves the app state (conversation, pins, chosen model) to localStorage.
 # Without it nothing survives a reload -- the unit tests run with default features,
@@ -89,6 +98,10 @@ cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --n
 FP_DIR="$TARGET_DIR/wasm32-unknown-unknown/release/.fingerprint"
 if ! ls -d "$FP_DIR"/egui_demo_app-* >/dev/null 2>&1; then
   echo "ERROR: $TARGET_DIR has no egui_demo_app build fingerprint; refusing to package $WASM_IN" >&2; exit 1
+fi
+
+if grep -aq 'blob/main//' "$WASM_IN"; then
+  echo "ERROR: the demos' source links hold absolute paths; check --remap-path-prefix above" >&2; exit 1
 fi
 
 echo "=== Copying index.html (stamping the build version) ==="
