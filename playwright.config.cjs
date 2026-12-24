@@ -7,6 +7,9 @@ require("./test/e2e/helpers.cjs"); // picks this run's signalling room (E2E_ROOM
 const root =
   process.env.POCAGI_ROOT ||
   path.join(os.homedir(), "pocagi", "web_demo");
+// Release-signing CLIs started by specs must never read the real key from the macOS Keychain
+// (scripts/release_manifest.mjs, keychainBlocked). Set here so every worker and child inherits it.
+process.env.POCAGI_NO_KEYCHAIN = "1";
 const port = Number(process.env.E2E_PORT || 8787);
 
 module.exports = defineConfig({
