@@ -65,6 +65,10 @@ Byte strings are lowercase hex.
 
 The order is pinned by `ProposedApproval.verify` in Swift tests.
 
+0. The wire form is well formed. Every hex field is lowercase hex of exactly the right length: `agent_key`,
+   `approver` and `action` 32 bytes, `nonce` 16 bytes, `sig` 64 bytes. `verdict` is `"approve"` or `"deny"`, and the
+   byte it signs is `0x01` or `0x00`; any other value is refused. `v` is 1, and the numbers fit in a u64.
+   (`ProposedApproval.WireDecision.parse` in Swift.)
 1. The signature is valid over the signed bytes, using the `approver` key.
 2. `agent_key` is this agent.
 3. `session` is this agent's current session.
@@ -98,8 +102,7 @@ same values, and ed25519-dalek must produce the same signature.
 - Results:
   - action = `e35515fb976d652f6c6a5ed62160fe87e025f7c29611a128e44e09e452669d17`
   - signed = `706f636167692d617070726f76616c2d76312bc2800b3316e009209ffd757dab19ccf0ae84bc7ae90654e1e81712d270f6538a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5ce35515fb976d652f6c6a5ed62160fe87e025f7c29611a128e44e09e452669d1701090909090909090909090909090909090000018bcfe568000000018bcfe73cc000000003732d31`
-  - sig = `706f636167692d617070726f76616c2d76312bc2800b3316e009209ffd757dab19ccf0ae84bc7ae90654e1e81712d270f6538a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5ce35515fb976d652f6c6a5ed62160fe87e025f7c29611a128e44e09e452669d1701090909090909090909090909090909090000018bcfe568000000018bcfe73cc000000003732d31
-4015e95555bca58cda3e885ec69198aa521624bee4d1d9d1afa8150e26bade8ab6ce63b0a930ca92f7163d534a667c373d3e7c20c346ad34c7f4fdb57ac0920d`
+  - sig = `4015e95555bca58cda3e885ec69198aa521624bee4d1d9d1afa8150e26bade8ab6ce63b0a930ca92f7163d534a667c373d3e7c20c346ad34c7f4fdb57ac0920d`
 
 ## Out of scope here
 

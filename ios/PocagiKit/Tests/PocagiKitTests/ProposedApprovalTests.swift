@@ -70,4 +70,32 @@ final class ProposedApprovalTests: XCTestCase {
         let own = try PA.decide(r, .approve, key: selfKey, pairedAgent: V.agent, nowMs: now)
         XCTAssertEqual(check(own, owners: [requester]), .failure(.approverIsRequester))
     }
+
+    func testWireRoundTripAndStrictParsing() throws {
+        let d = try PA.decide(request(), .approve, key: V.joiner, pairedAgent: V.agent, nowMs: now)
+        let json = PA.WireDecision.encode(d)
+        XCTAssertEqual(try PA.WireDecision.parse(json), d)
+        func mutate(_ k: String, _ v: Any?) -> String {
+            var o = try! JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
+            o[k] = v
+            return String(decoding: try! JSONSerialization.data(withJSONObject: o), as: UTF8.self)
+        }
+        let sigHex = Hex.encode(d.signature)
+        let cases: [(String, Any?, PA.WireError)] = [
+            ("verdict", "maybe", .badVerdict), ("verdict", 2, .badVerdict), ("verdict", nil, .badVerdict),
+            ("v", 2, .badVersion),
+            ("agent_key", String(Hex.encode(d.agentKey).dropLast(2)), .badField("agent_key")),
+            ("approver", Hex.encode(d.approver) + "00", .badField("approver")),
+            ("action", Hex.encode(d.action).uppercased(), .badField("action")),
+            ("nonce", String(repeating: "0", count: 30), .badField("nonce")),
+            ("sig", String(sigHex.dropLast(2)), .badField("sig")),
+            ("sig", sigHex + "00", .badField("sig")),
+            ("deadline_ms", -1, .badField("deadline_ms")), ("deadline_ms", 1.5, .badField("deadline_ms")),
+            ("session", "", .badField("session")),
+        ]
+        for (k, v, e) in cases {
+            XCTAssertThrowsError(try PA.WireDecision.parse(mutate(k, v)), k) { XCTAssertEqual($0 as? PA.WireError, e, k) }
+        }
+        XCTAssertThrowsError(try PA.WireDecision.parse("not json"))
+    }
 }

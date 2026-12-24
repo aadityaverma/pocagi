@@ -157,3 +157,55 @@ extension Data {
         if let s { append(1); appendField(Data(s.utf8)) } else { append(0) }
     }
 }
+
+extension ProposedApproval {
+    public enum WireError: Error, Equatable {
+        case notJSON, badVersion, badField(String), badVerdict
+    }
+
+    /// The phone-to-agent JSON (PROPOSAL), parsed strictly: exact hex lengths, verdict "approve" or "deny" only.
+    public enum WireDecision {
+        public static func encode(_ d: Decision) -> String {
+            let o: [String: Any] = [
+                "v": 1, "agent_key": Hex.encode(d.agentKey), "approver": Hex.encode(d.approver), "id": d.requestId,
+                "action": Hex.encode(d.action), "verdict": d.verdict == .approve ? "approve" : "deny",
+                "nonce": Hex.encode(d.nonce), "issued_at_ms": d.issuedAtMs, "deadline_ms": d.deadlineMs,
+                "session": d.session, "sig": Hex.encode(d.signature),
+            ]
+            let data = (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys])) ?? Data()
+            return String(decoding: data, as: UTF8.self)
+        }
+
+        public static func parse(_ json: String) throws -> Decision {
+            guard let o = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else {
+                throw WireError.notJSON
+            }
+            guard let v = o["v"] as? NSNumber, !isBool(v), v.intValue == 1, v.doubleValue == 1 else { throw WireError.badVersion }
+            func hex(_ k: String, _ n: Int) throws -> Data {
+                guard let s = o[k] as? String, s.count == 2 * n, s == s.lowercased(), let d = Hex.decode(s), d.count == n
+                else { throw WireError.badField(k) }
+                return d
+            }
+            func str(_ k: String) throws -> String {
+                guard let s = o[k] as? String, !s.isEmpty else { throw WireError.badField(k) }
+                return s
+            }
+            func u64(_ k: String) throws -> UInt64 {
+                guard let n = o[k] as? NSNumber, !isBool(n), let v = UInt64(exactly: n.doubleValue),
+                      n.doubleValue == n.doubleValue.rounded() else { throw WireError.badField(k) }
+                return v
+            }
+            func isBool(_ n: NSNumber) -> Bool { CFGetTypeID(n) == CFBooleanGetTypeID() }
+            let verdict: Verdict
+            switch o["verdict"] as? String {
+            case "approve": verdict = .approve
+            case "deny": verdict = .deny
+            default: throw WireError.badVerdict
+            }
+            return Decision(agentKey: try hex("agent_key", 32), approver: try hex("approver", 32), requestId: try str("id"),
+                            action: try hex("action", 32), verdict: verdict, nonce: try hex("nonce", 16),
+                            issuedAtMs: try u64("issued_at_ms"), deadlineMs: try u64("deadline_ms"),
+                            session: try str("session"), signature: try hex("sig", 64))
+        }
+    }
+}
