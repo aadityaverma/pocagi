@@ -649,7 +649,9 @@ export function bootRelease(g = globalThis, { pinned = PINNED, build } = {}) {
     // late import keeps this module free of store.js side effects when inert
     return (async () => {
       const { createChunkStore } = await import("./store.js");
-      const store = createChunkStore();
+      // The service worker keys its store by its registration scope (sw.js); read the same keys, or the page never
+      // sees what the worker committed and advertises nothing to peers.
+      const store = createChunkStore({ scope: await storeScope(g) });
       const u = new Updater({
         peerFetch: () => u.peers?.caps?.enabled === true || g.localStorage?.getItem(PEER_FETCH_KEY) === "1",
         storage: (() => { try { return g.localStorage; } catch { return null; } })(),
@@ -672,3 +674,13 @@ export function bootRelease(g = globalThis, { pinned = PINNED, build } = {}) {
     return null;
   }
 }
+
+/** The scope the service worker's chunk store uses (sw.js passes `self.registration.scope`), seen from a page. */
+export async function storeScope(g = globalThis) {
+  try {
+    const reg = await g.navigator?.serviceWorker?.getRegistration?.();
+    if (reg?.scope) return reg.scope;
+  } catch { /* fall through */ }
+  return new URL("./", g.location.href).href;
+}
+
