@@ -9,7 +9,7 @@
 // for the public backends (transports.spec, helia.spec). The chat tabs are plain egui canvases:
 // helpers.cjs drives them by position and reads the rendered state from the app's autosave.
 const { test, expect } = require("@playwright/test");
-const { ROOM, sleep, DocsPage, SwarmPeer, PORT } = require("./helpers.cjs");
+const { ROOM, sleep, DocsPage, SwarmPeer, PORT, POS } = require("./helpers.cjs");
 
 // Recent Chrome gates page -> 127.0.0.1 sockets behind Local Network Access checks; test (e) talks to a
 // local libp2p node (as helia.spec.cjs does), so turn them off (test-only flag).
@@ -67,7 +67,7 @@ test("b chat 'Ask the swarm': a question typed in tab A is answered by tab B", a
   test.setTimeout(300_000);
   const b = track(await SwarmPeer.open(browser, "p2", FAST));
   const a = track(await DocsPage.open(browser, { host: "p1", params: CHAT }));
-  await a.click(15, 250); // tick "Ask the swarm": the chat joins the tab's swarm session
+  await a.click(...POS.askSwarm); // tick "Ask the swarm": the chat joins the tab's swarm session
   const s0 = await b.waitSnap((s) => s.peers.some((p) => p.nickname === "chat"), 45_000, "the chat tab joined");
   expect(s0.peers.find((p) => p.nickname === "chat").model_ready, "the chat tab only asks, it never answers").toBe(false);
   await sleep(3_000); // B's canned model is announced to the newcomer
@@ -102,8 +102,8 @@ test("c shared poll: tab A shares it, tab B sees it, votes from both tabs reach 
   test.setTimeout(300_000);
   const a = track(await DocsPage.open(browser, { host: "p1", params: CHAT, seed: POLL_SEED }));
   const b = track(await DocsPage.open(browser, { host: "p2", params: CHAT }));
-  await a.click(15, 325); // A: "Ask the swarm" (joins the session; shared widgets only sync while it is open)
-  await b.click(15, 250);
+  await a.click(15, 346); // A: "Ask the swarm" (joins the session; shared widgets only sync while it is open)
+  await b.click(...POS.askSwarm);
   await sleep(5_000);
   await a.click(75, 247); // A: "Share poll "Lunch?""
   await sleep(2_500);

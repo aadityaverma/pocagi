@@ -37,8 +37,8 @@ const POS = {
   addFiles: [944, 58],
   newChat: [575, 115],
   composer: [400, 216],
-  askSwarm: [15, 250], // checkbox, empty transcript
-  askDocs: [269, 250], // "use peers' documents" (after "Ask the swarm" is ticked; calibrated by screenshot)
+  askSwarm: [15, 271], // checkbox, empty transcript (the row under "Voice input")
+  askDocs: [269, 271], // "use peers' documents" (after "Ask the swarm" is ticked; calibrated by screenshot)
 };
 
 const INIT = () => {
