@@ -51,6 +51,37 @@ export function withTargets(tool, targets) {
   };
 }
 
+/** Failed web searches allowed in one agent turn before the tool stops searching. */
+export const SEARCH_FAILURE_CAP = 2;
+
+/**
+ * A search that stops after SEARCH_FAILURE_CAP failures (no results, or a throw) in one turn.
+ * Later calls fail at once with a message telling the model to answer without search, so a
+ * model that retries the same failing search doesn't spend every turn on it.
+ */
+export function capFailures(search, cap = SEARCH_FAILURE_CAP) {
+  if (!search?.search) return search;
+  let failures = 0;
+  return {
+    ...search,
+    async search(query) {
+      if (failures >= cap) {
+        const e = new Error(`Web search failed ${cap} times in this turn. Do not search again: answer without it and say web search was unavailable.`);
+        e.code = "not_available";
+        throw e;
+      }
+      try {
+        const out = await search.search(query);
+        if (!(out?.results?.length) && out?.errors?.length) failures += 1;
+        return out;
+      } catch (e) {
+        failures += 1;
+        throw e;
+      }
+    },
+  };
+}
+
 /**
  * @param {{ generate: Function, interrupt: Function, loaded: () => any, helper?: () => any,
  *           createSearch?: (o: object) => any }} deps
@@ -138,7 +169,7 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
           }),
         onClick: hooks.onClick && ((a) => (known(a?.selector) ? hooks.onClick({ target: a.selector }) : unknown("clicked"))),
       };
-      const search = opts.search === true && createSearch ? createSearch({ settings: opts.searchSettings ?? {} }) : undefined;
+      const search = opts.search === true && createSearch ? capFailures(createSearch({ settings: opts.searchSettings ?? {} })) : undefined;
       const widgets = opts.widgets === true;
       // render_widget only when the caller shows widgets: offered anyway, a small model keeps calling it.
       const tools = createPocagiTools({

@@ -152,3 +152,40 @@ test("highlight and click name only listed targets (enum), and a highlight tells
   assert.deepEqual(sel("click").enum, ["send", "talk"]);
   assert.match(JSON.stringify(sent[1].messages), /do not point again/);
 });
+
+test("after two failed searches the tool stops searching and tells the model to answer without it", async () => {
+  let searched = 0;
+  const failing = { search: async (q) => (searched++, { query: q, results: [], errors: [{ code: "transient", message: "search server down" }] }) };
+  const replies = [
+    ...Array.from({ length: 4 }, (_, i) => ({ toolCalls: [call("web_search", `{"query":"news ${i}"}`, `s${i}`)] })),
+    { text: "Search was unavailable." },
+  ];
+  const sent = [];
+  const queue = [...replies];
+  const bridge = createAgentBridge({
+    generate: async (m, onToken, o) => {
+      sent.push(JSON.parse(m));
+      const r = queue.shift() ?? { text: "x" };
+      return { text: r.text ?? "", toolCalls: r.toolCalls ?? [], finish: "stop" };
+    },
+    interrupt() {},
+    loaded: () => ({ tools: true }),
+    createSearch: () => failing,
+  });
+  const out = JSON.parse(await bridge.run(JSON.stringify([{ role: "user", content: "news?" }]), JSON.stringify({ search: true, maxTurns: 8 }), () => {}));
+  assert.equal(searched, 2, "the search server is asked twice, not four times");
+  assert.equal(out.text, "Search was unavailable.");
+  assert.ok(JSON.stringify(sent.at(-1)).includes("Do not search again"));
+});
+
+test("capFailures counts only failures, and a fresh turn starts at zero", async () => {
+  const { capFailures } = await import("../src/agent_bridge.js");
+  let n = 0;
+  const s = capFailures({ search: async () => (n++ % 2 ? { results: [{ title: "a" }], errors: [] } : { results: [], errors: [{ code: "x", message: "y" }] }) }, 2);
+  await s.search("1"); // fail 1
+  await s.search("2"); // ok
+  await s.search("3"); // fail 2
+  await assert.rejects(s.search("4"), (e) => e.code === "not_available");
+  const fresh = capFailures({ search: async () => ({ results: [{ title: "a" }], errors: [] }) }, 2);
+  assert.equal((await fresh.search("q")).results.length, 1);
+});
