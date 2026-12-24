@@ -10,9 +10,10 @@
 //! Two sizes: q4f16s (our shrunken decoder, 1.1 GB, fits 8 GB machines) is the default;
 //! q4f16 (the official weights, 1.4 GB) is for machines with more memory.
 //!
-//! Voice comes later (lane L4, branch `l4-lfm3-voice`): its bridge adds
-//! `pocagiLfm3.enableVoice()`, which downloads the speech files only when called.
-//! [`voice_available`] is the hook for that; nothing calls it yet.
+//! Voice (lane L4): the helper speaks with LFM3-Omni's own voice when the model is loaded
+//! and the speech files (~515 MB) are cached or allowed. They download only after the person
+//! presses "Use LFM3 voice" here ([`voice_control`]), which calls `pocagiLfm3.enableVoice()`;
+//! the download then starts with the next spoken reply. Never automatic.
 
 use super::model_picker::{Catalog, CatalogModel, Selection, disabled_reason, format_size};
 
@@ -58,6 +59,7 @@ pub fn section(
         return false;
     }
     let mut changed = false;
+    let lfm3_chosen = selection.as_ref().is_some_and(|s| is_lfm3(&s.engine));
     ui.add_space(4.0);
     ui.strong("LFM3-Omni in this browser");
     ui.weak("Runs on your GPU (WebGPU); nothing leaves the browser. Can call tools, so the 🛠 Agent switch works.");
@@ -86,27 +88,89 @@ pub fn section(
             };
         });
     }
+    if lfm3_chosen && voice_available() && voice_control(ui, voice_enabled()) {
+        enable_voice();
+    }
     changed
 }
 
-/// Lane L4 hook: true once the page's LFM3 bridge can turn on speech (`enableVoice` exists).
-/// Unused until the voice branch lands.
+/// The voice opt-in, under the LFM3 rows when an LFM3 size is chosen. `enabled` is
+/// `pocagiLfm3.voiceEnabled()`. Returns true when the person pressed "Use LFM3 voice".
+pub fn voice_control(ui: &mut egui::Ui, enabled: bool) -> bool {
+    if enabled {
+        ui.weak(VOICE_ON);
+        return false;
+    }
+    ui.button(VOICE_BUTTON)
+        .on_hover_text(
+            "The helper reads replies aloud with LFM3-Omni's own voice, on your GPU. \
+             The speech files download once, with the next spoken reply, then stay cached. \
+             Without this, it uses your browser's voice.",
+        )
+        .clicked()
+}
+
+/// The opt-in button's text.
+pub const VOICE_BUTTON: &str = "🔊 Use LFM3 voice (downloads ~515 MB)";
+/// Shown once the opt-in is given.
+pub const VOICE_ON: &str =
+    "🔊 LFM3 voice on: the speech files download with the next spoken reply, unless cached.";
+
+/// The page's `pocagiLfm3`, if it is an object.
 #[cfg(target_arch = "wasm32")]
-#[allow(dead_code)]
-pub fn voice_available() -> bool {
+fn lfm3_bridge() -> Option<wasm_bindgen::JsValue> {
     use wasm_bindgen::JsValue;
     js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("pocagiLfm3"))
         .ok()
         .filter(|b| b.is_object())
+}
+
+/// Call `pocagiLfm3.<name>()` if it is a function; its result.
+#[cfg(target_arch = "wasm32")]
+fn call_bridge(name: &str) -> Option<wasm_bindgen::JsValue> {
+    use wasm_bindgen::{JsCast as _, JsValue};
+    let b = lfm3_bridge()?;
+    let f = js_sys::Reflect::get(&b, &JsValue::from_str(name))
+        .ok()?
+        .dyn_into::<js_sys::Function>()
+        .ok()?;
+    f.call0(&b).ok()
+}
+
+/// True when the page's LFM3 bridge has voice (`enableVoice` exists).
+#[cfg(target_arch = "wasm32")]
+pub fn voice_available() -> bool {
+    use wasm_bindgen::JsValue;
+    lfm3_bridge()
         .and_then(|b| js_sys::Reflect::get(&b, &JsValue::from_str("enableVoice")).ok())
         .is_some_and(|f| f.is_function())
 }
 
-/// Lane L4 hook: no page, no voice.
+/// `pocagiLfm3.voiceEnabled()`: the person opted in this page session.
+#[cfg(target_arch = "wasm32")]
+pub fn voice_enabled() -> bool {
+    call_bridge("voiceEnabled").is_some_and(|v| v.as_bool() == Some(true))
+}
+
+/// `pocagiLfm3.enableVoice()`: the opt-in. Downloads nothing by itself.
+#[cfg(target_arch = "wasm32")]
+pub fn enable_voice() {
+    let _ = call_bridge("enableVoice");
+}
+
+/// No page, no voice.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn voice_available() -> bool {
     false
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn voice_enabled() -> bool {
+    false
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn enable_voice() {}
 
 #[cfg(test)]
 mod tests {
@@ -179,7 +243,34 @@ mod tests {
     }
 
     #[test]
-    fn voice_is_off_until_lane_l4() {
+    fn voice_is_off_without_a_page() {
         assert!(!voice_available());
+        assert!(!voice_enabled());
+    }
+
+    #[test]
+    fn voice_control_asks_first_then_says_it_is_on() {
+        use egui_kittest::kittest::Queryable as _;
+        for enabled in [false, true] {
+            let pressed = std::rc::Rc::new(std::cell::Cell::new(false));
+            let out = pressed.clone();
+            let mut harness = egui_kittest::Harness::builder()
+                .with_size(egui::vec2(700.0, 200.0))
+                .build_ui(move |ui| {
+                    if voice_control(ui, enabled) {
+                        out.set(true);
+                    }
+                });
+            harness.run();
+            if enabled {
+                assert!(harness.query_by_label_contains("515 MB)").is_none());
+                assert!(harness.query_by_label_contains("LFM3 voice on").is_some());
+            } else {
+                assert!(harness.query_by_label_contains("LFM3 voice on").is_none());
+                harness.get_by_label_contains("Use LFM3 voice").click();
+                harness.run();
+                assert!(pressed.get(), "pressing the button is the opt-in");
+            }
+        }
     }
 }

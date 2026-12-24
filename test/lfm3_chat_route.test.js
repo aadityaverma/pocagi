@@ -192,3 +192,27 @@ test("voice hook: available only when the page bridge has enableVoice (lane L4)"
   f.enableVoice = async () => {};
   assert.equal(createLfm3Route({ lfm3: () => f }).voiceAvailable(), true);
 });
+
+test("route: a chat turn while the helper is speaking stops the speech and retries", async () => {
+  const f = fakeLfm3();
+  let busyFor = 2;
+  const real = f.generate;
+  f.generate = async (m, o) => {
+    if (busyFor-- > 0) throw new Error("Already generating.");
+    return real(m, o);
+  };
+  const r = createLfm3Route({ lfm3: () => f, sleep: async () => {} });
+  await r.load(JSON.stringify({ engine: "lfm3" }));
+  let out = "";
+  await r.generate(JSON.stringify([{ role: "user", content: "x" }]), (t) => (out += t), "");
+  assert.equal(out, "hi");
+  assert.equal(f.aborted, 1, "the speech was stopped once");
+
+  const g = fakeLfm3();
+  g.generate = async () => {
+    throw new Error("Already generating.");
+  };
+  const r2 = createLfm3Route({ lfm3: () => g, sleep: async () => {} });
+  await r2.load(JSON.stringify({ engine: "lfm3" }));
+  await assert.rejects(r2.generate("[]", null, ""), /Already generating/, "gives up after a while");
+});

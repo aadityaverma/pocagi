@@ -16,8 +16,10 @@
 // decoding here the reply is free text that the app parses, as on the CPU engine. A named grammar (docs)
 // is not applied either: those messages go through as plain chat.
 //
-// Voice (later, lane L4): the bridge on branch l4-lfm3-voice adds pocagiLfm3.enableVoice(), which downloads
-// the speech files only when called. voiceAvailable() is the hook the app can check; nothing here calls it.
+// Voice (lane L4): pocagiLfm3.speak() shares the model's worker, which runs one job at a time. The helper may still
+// be speaking the last reply when the next chat turn starts: generate() then stops the speech and retries
+// (the user has moved on). The speech files (515 MB) download only after pocagiLfm3.enableVoice(), which the app
+// calls from its "Use LFM3 voice" control; voiceAvailable() says whether this page's bridge has voice at all.
 import { MODELS } from "./files.js";
 import { prepareUiRequest } from "../ui/harness.js";
 import { trimToBudget } from "../ui/context.js";
@@ -127,10 +129,19 @@ export function prepareRequest(messages, options = {}) {
   };
 }
 
+/** How long generate() waits for a running speech job to stop, in tries of BUSY_WAIT_MS. */
+export const BUSY_TRIES = 30;
+export const BUSY_WAIT_MS = 100;
+const isBusy = (e) => /already generating/i.test(String(e?.message ?? e));
+
 /**
- * @param {{ lfm3?: () => any, now?: () => number }} [deps]
+ * @param {{ lfm3?: () => any, now?: () => number, sleep?: (ms: number) => Promise<void> }} [deps]
  */
-export function createLfm3Route({ lfm3 = () => globalThis.pocagiLfm3, now = () => performance.now() } = {}) {
+export function createLfm3Route({
+  lfm3 = () => globalThis.pocagiLfm3,
+  now = () => performance.now(),
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+} = {}) {
   let model = null; // the id loaded (or loading)
   let lastContext = null;
   let chain = Promise.resolve(); // one generation at a time, like the bridge's queue
@@ -195,7 +206,19 @@ export function createLfm3Route({ lfm3 = () => globalThis.pocagiLfm3, now = () =
           }
         };
         try {
-          const r = await b.generate(req.messages, { maxTokens: req.maxTokens, onToken: tok, ...(req.agent ? { tools: req.tools } : {}) });
+          const opts = { maxTokens: req.maxTokens, onToken: tok, ...(req.agent ? { tools: req.tools } : {}) };
+          let r;
+          for (let tries = 0; ; tries += 1) {
+            try {
+              r = await b.generate(req.messages, opts);
+              break;
+            } catch (e) {
+              // Our own generations are chained, so a busy worker is speaking (the helper): stop it, then retry.
+              if (!isBusy(e) || tries >= BUSY_TRIES) throw e;
+              if (tries === 0) b.abort?.();
+              await sleep(BUSY_WAIT_MS);
+            }
+          }
           // text always: the agent loop reads it even when it offered no tools (then this is plain chat).
           const out = { elapsedMs: now() - started, tokens: r?.tokens ?? streamed, context: req.context, text: r?.text ?? "" };
           if (req.agent) {
