@@ -1,29 +1,63 @@
-// globalThis.pocagiDevice (M1): the device tier for the model picker. Nothing runs on import;
-// the first call probes (WebGPU adapter, memory, cores, isolation), so desktop pages that never
-// ask behave exactly as before.
-//   await pocagiDevice.choose()           -> { tier, engine, reason, capMB, threads, label, model }
-//   await pocagiDevice.choose("T2")       -> the user's override (always honoured where possible)
-//   pocagiDevice.stepDown(tier, error)    -> next tier + message after OOM / device lost, or null
+// globalThis.pocagiDevice (M1): the device tier and phone model for the model picker. Nothing
+// runs on import; the first call probes (WebGPU adapter, memory, cores, isolation), so desktop
+// pages that never ask behave exactly as before.
+//   await pocagiDevice.choose()        -> { tier, reason, label, capMB, gpuBudgetMB, threads,
+//                                           model: {id, tier, reason, licence, build}, models: [...] }
+//   await pocagiDevice.choose("T2")    -> the user's tier override (honoured where possible)
+//   pocagiDevice.setModel("qwen3-0.6b") remembers the user's model (null clears it)
+//   pocagiDevice.stepDown(tier, error) -> next tier + message after OOM / device lost, or null
 import { probeDevice, chooseTier, tierLabel, stepDown } from "./device_tier.js";
-import { defaultModelFor } from "./mobile_models.js";
+import { defaultModelFor, modelOptions, modelById } from "./mobile_models.js";
 
-export function createDeviceBridge({ probe = () => probeDevice() } = {}) {
+export const MODEL_PREF_KEY = "pocagi.phoneModel";
+
+const defaultStorage = () => {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null; // storage blocked (private mode, sandboxed frame)
+  }
+};
+
+export function createDeviceBridge({ probe = () => probeDevice(), storage = defaultStorage() } = {}) {
   let facts = null;
+  const read = () => {
+    try {
+      const id = storage?.getItem(MODEL_PREF_KEY) ?? null;
+      return id && modelById(id) ? id : null;
+    } catch {
+      return null;
+    }
+  };
   const api = {
     last: null,
     async probe() {
       facts ??= await probe();
       return facts;
     },
-    async choose(override) {
+    /** The remembered model id, or null. */
+    model: read,
+    /** Remember the user's model (an id from the shortlist), or forget it with null. */
+    setModel(id) {
+      if (id !== null && !modelById(id)) throw new Error(`Unknown phone model "${id}".`);
+      try {
+        if (id === null) storage?.removeItem(MODEL_PREF_KEY);
+        else storage?.setItem(MODEL_PREF_KEY, id);
+      } catch {
+        /* not remembered, but still used for this choose() */
+      }
+      return id;
+    },
+    async choose(override, { model } = {}) {
       const f = await api.probe();
       const c = chooseTier(f, override && override !== "auto" ? { override } : {});
-      api.last = { ...c, label: tierLabel(c), model: defaultModelFor(c) };
+      const preferred = model ?? read();
+      api.last = { ...c, label: tierLabel(c), preferred, model: defaultModelFor(c, { preferred }), models: modelOptions(c) };
       return api.last;
     },
     /** JSON for the Rust side (the picker hook reads a string). */
-    async chooseJson(override) {
-      return JSON.stringify(await api.choose(override));
+    async chooseJson(override, opts) {
+      return JSON.stringify(await api.choose(override, opts));
     },
     stepDown,
   };

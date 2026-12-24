@@ -225,12 +225,12 @@ test("unloadOnPagehide unloads the current engine once per pagehide and can be r
 test("pocagiDevice bridge: probes once, lazily; label + default model; override", async () => {
   const { createDeviceBridge } = await import("../src/device_bridge.js");
   let probes = 0;
-  const b = createDeviceBridge({ probe: async () => { probes++; return phone({ gpu: { available: false }, deviceMemoryGB: 4 }); } });
+  const b = createDeviceBridge({ storage: null, probe: async () => { probes++; return phone({ gpu: { available: false }, deviceMemoryGB: 4 }); } });
   assert.equal(probes, 0, "nothing runs on creation");
   const c = await b.choose();
   assert.equal(c.tier, "T2");
   assert.match(c.label, /^T2 Phone CPU/);
-  assert.equal(c.model.engine, "wllama");
+  assert.equal(c.model.build.engine, "wllama");
   const o = JSON.parse(await b.chooseJson("T3"));
   assert.equal(o.tier, "T3");
   assert.equal(o.model, null);

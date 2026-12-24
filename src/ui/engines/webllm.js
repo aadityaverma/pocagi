@@ -4,12 +4,14 @@ import { resolveMlcModelId } from "../models.js";
 /** WebGPU engine with xgrammar-backed constrained decoding (JSON schema / EBNF). */
 export function createWebLLMEngine() {
   let engine = null;
+  let extraBody = null; // e.g. { enable_thinking: false } for Qwen3 (M1 phone models)
   return {
     name: "webllm",
     capabilities: { constrained: true },
 
     async load(cfg, onProgress) {
       const modelId = resolveMlcModelId(cfg);
+      extraBody = cfg.extraBody ?? null;
       engine = await webllm.CreateMLCEngine(
         modelId,
         { initProgressCallback: (r) => onProgress?.({ text: r.text, progress: r.progress }) },
@@ -34,6 +36,7 @@ export function createWebLLMEngine() {
         ...(req.seed !== undefined ? { seed: req.seed } : {}),
         ...(req.sampling ?? {}), // e.g. frequency_penalty, repetition_penalty, top_p
         ...(req.responseFormat ? { response_format: req.responseFormat } : {}),
+        ...(extraBody ? { extra_body: extraBody } : {}),
       });
       let text = "";
       let tokens;

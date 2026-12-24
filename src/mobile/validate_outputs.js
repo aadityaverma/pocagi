@@ -20,6 +20,22 @@ import { PROMPTS } from "../ui/eval/prompts.js";
 import { checkSchema } from "./schema_check.js";
 import { createPocagiTools } from "../agent/tools.js";
 import { validateArgs } from "../agent/core.js";
+import { PHONE_MODELS } from "../mobile_models.js";
+
+/**
+ * The shortlist model a recorded model id belongs to (its MLC builds and GGUF file all map to
+ * one id), so LFM2.5-350M and Qwen3-0.6B can be compared across T1 and T2. Unknown ids map to
+ * themselves.
+ */
+export function familyOf(modelId, models = PHONE_MODELS) {
+  const id = String(modelId ?? "");
+  const lc = id.toLowerCase();
+  for (const m of models) {
+    const names = [m.id, m.mlc?.f16, m.mlc?.f32, m.gguf?.file, m.gguf && `${m.gguf.repo}/${m.gguf.file}`].filter(Boolean).map((x) => x.toLowerCase());
+    if (names.includes(lc) || (m.gguf && lc.endsWith(`/${m.gguf.file.toLowerCase()}`))) return m.id;
+  }
+  return id;
+}
 
 export const PASS_THRESHOLD = 0.9;
 
@@ -124,6 +140,7 @@ export function summarizeRecords(records, { threshold = PASS_THRESHOLD } = {}) {
     out.push({
       tier: g.tier,
       model: g.model,
+      family: familyOf(g.model),
       device: g.device,
       ui: { n, pass: uiPass, strictJson: pct(count(g.ui, "strictJson"), n), usable: pct(count(g.ui, "usable"), n), cutOff: pct(count(g.ui, "cutOff"), n) },
       tool: { n: t, pass: toolPass },
@@ -136,6 +153,35 @@ export function summarizeRecords(records, { threshold = PASS_THRESHOLD } = {}) {
   }
   out.sort((a, b) => `${a.tier}${a.model}${a.device}`.localeCompare(`${b.tier}${b.model}${b.device}`));
   return { threshold, groups: out };
+}
+
+/**
+ * One row per model family with its T1 and T2 results side by side (devices pooled by
+ * averaging their groups' rates), so the two first-class models can be compared.
+ */
+export function compareFamilies({ groups }) {
+  const fams = new Map();
+  for (const g of groups) {
+    if (!fams.has(g.family)) fams.set(g.family, {});
+    const f = fams.get(g.family);
+    (f[g.tier] ??= []).push(g);
+  }
+  const avg = (xs) => {
+    const v = xs.filter((x) => x !== null && x !== undefined);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const tierRow = (gs) =>
+    gs
+      ? {
+          uiPass: avg(gs.map((g) => g.ui.pass)),
+          toolPass: avg(gs.map((g) => g.tool.pass)),
+          tokPerSec: avg(gs.map((g) => g.tokPerSec)),
+          generativeUi: gs.every((g) => g.generativeUi !== false) ? (gs.some((g) => g.generativeUi === true) ? true : null) : false,
+          agent: gs.every((g) => g.agent !== false) ? (gs.some((g) => g.agent === true) ? true : null) : false,
+          devices: gs.map((g) => g.device).filter(Boolean),
+        }
+      : null;
+  return [...fams.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([family, f]) => ({ family, T1: tierRow(f.T1), T2: tierRow(f.T2) }));
 }
 
 const fmt = (x) => (x === null || x === undefined ? "–" : `${Math.round(x * 100)}%`);
@@ -151,6 +197,14 @@ export function renderSummary({ threshold, groups }) {
     rows.push(
       `| ${g.tier} | ${g.model} | ${g.device ?? "–"} | ${g.ui.n} | ${fmt(g.ui.pass)} | ${fmt(g.ui.strictJson)} | ${fmt(g.ui.usable)} | ${fmt(g.ui.cutOff)} | ${g.tool.n} | ${fmt(g.tool.pass)} | ${g.tokPerSec === null ? "–" : g.tokPerSec.toFixed(1)} | ${onOff(g.generativeUi)} | ${onOff(g.agent)} |`,
     );
+  }
+  const fams = compareFamilies({ groups });
+  if (fams.length) {
+    rows.push("", "| Model | T1 UI pass | T1 tool pass | T1 tok/s | T2 UI pass | T2 tool pass | T2 tok/s |", "|---|---|---|---|---|---|---|");
+    const tps = (x) => (x === null || x === undefined ? "–" : x.toFixed(1));
+    for (const f of fams) {
+      rows.push(`| ${f.family} | ${fmt(f.T1?.uiPass)} | ${fmt(f.T1?.toolPass)} | ${tps(f.T1?.tokPerSec)} | ${fmt(f.T2?.uiPass)} | ${fmt(f.T2?.toolPass)} | ${tps(f.T2?.tokPerSec)} |`);
+    }
   }
   rows.push("", `Pass threshold ${Math.round(threshold * 100)}%: below it, the feature is turned off for that tier/model.`);
   return rows.join("\n");

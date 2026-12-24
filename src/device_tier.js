@@ -32,6 +32,27 @@ export const T1_MIN_MEMORY_GB = 4;
 export const T2_MIN_MEMORY_GB = 2;
 /** WebGPU's spec minimum for maxStorageBufferBindingSize; WebLLM's small models need it. */
 export const T1_MIN_STORAGE_BINDING = 128 * 1024 * 1024;
+/**
+ * GPU memory (MB) a T1 model may need (WebLLM's vram_required_MB), per device class. Browsers do
+ * not report VRAM, so this is a budget, not a reading: phones share RAM with the GPU, and iOS
+ * kills a tab near 1.5 GB in total. Starting points, to be replaced by the device runs.
+ */
+export const GPU_BUDGET_MB = {
+  ios: 1000,
+  androidUnknown: 1000,
+  androidPerGB: 256, // deviceMemory GB x 256: 4 GB -> 1024, 6 GB -> 1536, 8 GB -> 2048
+  desktop: null, // no budget: desktop behaviour is unchanged
+};
+
+/** The T1 GPU memory budget for this platform and memory; null = no limit. */
+export function gpuBudgetMB({ os, mobile }, deviceMemoryGB) {
+  if (os === "ios") return GPU_BUDGET_MB.ios;
+  if (os === "android" || mobile) {
+    return typeof deviceMemoryGB === "number" ? deviceMemoryGB * GPU_BUDGET_MB.androidPerGB : GPU_BUDGET_MB.androidUnknown;
+  }
+  return GPU_BUDGET_MB.desktop;
+}
+
 /** Threads wllama may use on a phone: the big cores, never all of them (heat, UI jank). */
 export const PHONE_MAX_THREADS = 4;
 
@@ -93,7 +114,7 @@ const mb = (b) => Math.round(b / (1024 * 1024));
  *   { gpu: {available, limits?, f16?}, deviceMemoryGB?, cores?, userAgent?, maxTouchPoints?,
  *     uaMobile?, isolated?, wasm? }
  * @param {{override?: "T1"|"T2"|"T3"|"auto", preferOffload?: boolean}} [opts]
- * @returns {{tier, engine, reason, capMB, platform, threads, multiThread, f16, desktop, forced?}}
+ * @returns {{tier, engine, reason, capMB, gpuBudgetMB, platform, threads, multiThread, f16, desktop, forced?}}
  */
 export function chooseTier(f = {}, opts = {}) {
   const platform = classifyPlatform(f);
@@ -104,7 +125,8 @@ export function chooseTier(f = {}, opts = {}) {
   const wasmOk = f.wasm !== false;
   const gpu = gpuFits(f.gpu);
   const desktop = !platform.mobile;
-  const base = { capMB, platform, threads, multiThread: threads > 1, f16: f.gpu?.f16 === true, desktop };
+  const gpuMB = gpuBudgetMB(platform, dm);
+  const base = { capMB, gpuBudgetMB: gpuMB, platform, threads, multiThread: threads > 1, f16: f.gpu?.f16 === true, desktop };
   const out = (tier, reason, extra = {}) => ({ tier, engine: TIER_ENGINE[tier], reason, ...base, ...extra });
 
   // The user's pick wins, except where the device plainly cannot do it.

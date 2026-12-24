@@ -69,6 +69,7 @@ export function createWllamaEngine({
   let wl = null;
   let controller = null;
   let modelName = null;
+  let templateKwargs = null; // e.g. { enable_thinking: false } for Qwen3
   const eng = {
     name: "wllama",
     capabilities: { constrained: true, tools: true },
@@ -77,7 +78,7 @@ export function createWllamaEngine({
     threads: 1,
 
     /**
-     * cfg: { ggufUrl | modelUrl, modelId?, contextWindow?, threads?, useCache? }
+     * cfg: { ggufUrl | modelUrl, modelId?, contextWindow?, threads?, useCache?, chatTemplateKwargs? }
      * `threads` comes from device_tier.chooseTier (half the cores, capped on phones).
      */
     async load(cfg = {}, onProgress) {
@@ -99,6 +100,7 @@ export function createWllamaEngine({
         progressCallback: ({ loaded, total }) =>
           onProgress?.({ text: `Downloading model${total ? ` ${Math.round((loaded / total) * 100)}%` : ""}`, progress: total ? loaded / total : 0 }),
       });
+      templateKwargs = cfg.chatTemplateKwargs ?? null;
       eng.threads = typeof wl.isMultithread === "function" && wl.isMultithread() ? threads : 1;
       eng.loaded = true;
       modelName = cfg.modelId ?? url.split("/").pop();
@@ -131,6 +133,7 @@ export function createWllamaEngine({
           stream: true,
           abortSignal: ctl.signal,
           cache_prompt: false, // each request is independent, like WebLLM's resetChat()
+          ...(templateKwargs ? { chat_template_kwargs: templateKwargs } : {}),
           ...samplingFields(req),
           // A grammar and tool calls do not mix: tools win (the agent path), UI turns get the grammar.
           ...(tools ? { tools } : constraintFields(req.responseFormat)),

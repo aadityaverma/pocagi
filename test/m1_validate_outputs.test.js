@@ -86,11 +86,12 @@ test("parseJsonl skips comments/blank lines and reports bad lines with their pos
 
 test("model defaults: same model on T1 and T2, f32 build without shader-f16, caps respected, none on T3", () => {
   const android = (o) => chooseTier({ gpu: { available: true, f16: true }, deviceMemoryGB: 8, cores: 8, userAgent: "Android", isolated: true, ...o });
-  const t1 = defaultModelFor(android());
+  const t1 = defaultModelFor(android()).build;
   assert.equal(t1.mlcModelId, "LFM2.5-350M-q4f16_1-MLC");
   assert.equal(t1.contextWindow, 1024);
-  assert.equal(defaultModelFor(android({ gpu: { available: true, f16: false } })).mlcModelId, "LFM2.5-350M-q4f32_1-MLC");
-  const t2 = defaultModelFor(android({ gpu: { available: false }, deviceMemoryGB: 3 }));
+  assert.equal(t1.tierFallback.engine, "wllama", "a T1 load carries its T2 step-down");
+  assert.equal(defaultModelFor(android({ gpu: { available: true, f16: false } })).build.mlcModelId, "LFM2.5-350M-q4f32_1-MLC");
+  const t2 = defaultModelFor(android({ gpu: { available: false }, deviceMemoryGB: 3 })).build;
   assert.equal(t2.engine, "wllama");
   assert.equal(t2.ggufUrl, "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_K_M.gguf");
   assert.equal(t2.threads, 4);
