@@ -241,3 +241,10 @@ test("stop aborts the LFM3 stream and drops its late chunks", async () => {
   h.stop();
   assert.equal(tts.aborts, 1, "nothing to abort the second time");
 });
+
+test("speak with the LFM3 voice off (nothing cached, no opt-in) uses speech synthesis", async () => {
+  const tts = fakeTts({ fail: "The LFM3 voice is not switched on" });
+  mk({ tts }).speak("hello");
+  await tick();
+  assert.equal(FakeQueue.last.spoken[0].text, "hello");
+});

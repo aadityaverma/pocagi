@@ -247,3 +247,46 @@ test("prebufferFrames holds the first chunk, then chunks follow every chunkFrame
   assert.equal(at[0], 14, "first chunk only after 14 frames");
   assert.deepEqual(at.slice(1, 3), [20, 30]);
 });
+
+// The voice download gate (files.js fetchSpeechFiles): no opt-in and nothing cached means no request at all.
+function fakeCaches(entries = new Map()) {
+  return { open: async () => ({ match: async (url) => (entries.has(url) ? new Response(entries.get(url)) : undefined), put: async () => {}, delete: async () => {} }) };
+}
+
+test("speech files: with nothing cached and no opt-in, nothing is fetched and the error says voice-off", async () => {
+  const { fetchSpeechFiles } = await import("../src/lfm3/files.js");
+  let fetches = 0;
+  const fetch = async () => { fetches++; throw new Error("must not fetch"); };
+  await assert.rejects(fetchSpeechFiles({ caches: fakeCaches(), fetch }), { code: "voice-off" });
+  await assert.rejects(fetchSpeechFiles({ caches: undefined, fetch }), { code: "voice-off" }, "no Cache API: still nothing");
+  assert.equal(fetches, 0);
+});
+
+test("speech files: after the opt-in they are fetched; once all are cached no opt-in is needed", async () => {
+  const { fetchSpeechFiles, SPEECH } = await import("../src/lfm3/files.js");
+  // Small stand-ins with matching sizes and hashes, so the real checks run.
+  const { createHash } = await import("node:crypto");
+  const files = SPEECH.files.map((f, i) => ({ ...f, bytes: new Uint8Array(8).fill(i + 1) }));
+  const saved = SPEECH.files.map((f) => ({ ...f }));
+  files.forEach((f, i) => Object.assign(SPEECH.files[i], { size: 8, sha256: createHash("sha256").update(f.bytes).digest("hex") }));
+  try {
+    const urls = files.map((f) => new URL(f.path, SPEECH.base).href);
+    let fetched = [];
+    const fetch = async (url) => { fetched.push(url); return new Response(files[urls.indexOf(url)].bytes); };
+    const got = await fetchSpeechFiles({ allowDownload: true, caches: fakeCaches(), fetch, onProgress: () => {} });
+    assert.equal(got.size, 4);
+    assert.deepEqual(fetched, urls);
+
+    fetched = [];
+    const cached = new Map(files.map((f, i) => [urls[i], f.bytes]));
+    const again = await fetchSpeechFiles({ caches: fakeCaches(cached), fetch });
+    assert.equal(again.size, 4);
+    assert.equal(fetched.length, 0, "served from the cache, no opt-in needed");
+
+    const partial = new Map([[urls[0], files[0].bytes]]);
+    await assert.rejects(fetchSpeechFiles({ caches: fakeCaches(partial), fetch }), { code: "voice-off" }, "partly cached still needs the opt-in");
+    assert.equal(fetched.length, 0);
+  } finally {
+    saved.forEach((f, i) => Object.assign(SPEECH.files[i], f));
+  }
+});

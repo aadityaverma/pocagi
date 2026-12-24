@@ -101,6 +101,32 @@ export async function fetchFile(file, { base = DEFAULT_BASE, onBytes, signal, ca
   return bytes;
 }
 
+/**
+ * The speech files for speak(). Without `allowDownload` (the user's opt-in) it fetches nothing unless all of them are
+ * already cached, and throws a "voice-off" error instead, so a page never starts a 515 MB download on its own.
+ * @returns {Promise<Map<string, Uint8Array>>}
+ */
+export async function fetchSpeechFiles({ allowDownload = false, onProgress, caches: cs = globalThis.caches, fetch: f = globalThis.fetch } = {}) {
+  if (!allowDownload && !(await isCached({ base: SPEECH.base, caches: cs, files: SPEECH.files }))) {
+    throw Object.assign(new Error("The LFM3 voice is not switched on, and its files are not downloaded."), { code: "voice-off" });
+  }
+  const total = totalBytes(SPEECH.files);
+  const done = new Map();
+  let loaded = 0;
+  const got = new Map();
+  for (const file of SPEECH.files) {
+    got.set(file.path, await fetchFile(file, {
+      base: SPEECH.base, caches: cs, fetch: f,
+      onBytes: (n) => {
+        loaded += n - (done.get(file.path) ?? 0);
+        done.set(file.path, n);
+        onProgress?.({ loaded, total, file: file.path });
+      },
+    }));
+  }
+  return got;
+}
+
 /** True when every text file is already in the Cache API (no download needed). */
 export async function isCached({ base = DEFAULT_BASE, caches: cs = globalThis.caches, files = TEXT_FILES } = {}) {
   if (!cs) return false;

@@ -93,8 +93,13 @@ overlap-add, is 120 STFT frames, which is 20 codec frames.
 
 ## Files (pinned in `files.js` as `SPEECH`)
 
-From the same export and commit, fetched on the first `speak()` only, checked against sha256, and kept in the
-Cache API:
+From the same export and commit, checked against sha256 and kept in the Cache API. **Downloaded only after the
+user opts in** with `pocagiLfm3.enableVoice()`. The UI switch for it comes with L3. Without the opt-in:
+- `speak()` works only if all four files are already cached;
+- otherwise it rejects with code `voice-off` before any request, and the helper uses speech synthesis.
+
+`voiceCached()` tells the page which case it is in. Checked in the browser: with one file missing and no opt-in,
+there were zero requests; after `enableVoice()`, only the missing file was fetched.
 
 | file | bytes | sha256 |
 |---|---|---|
