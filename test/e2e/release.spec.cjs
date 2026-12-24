@@ -83,7 +83,14 @@ async function expectShows(page, build, what) {
   const marker = await page.evaluate(async () => { const { stamp, variant } = await (await fetch("./e2e-variant.json")).json(); return { stamp, variant }; });
   expect(marker, what).toEqual({ stamp: build.stamp, variant: build.variant });
 }
-const nonSwHits = (host, from) => origin.hits(host).slice(from).filter((h) => !/^\/(sw\.js|favicon\.ico)/.test(h.path));
+// What a page may still ask its origin for while it is down: the browser's own sw.js update probe, and (since R4-03,
+// ba6c4d3) the signed release records the page checks on every start: keyrot/revoke records and latest.json. Aditya
+// decided to keep those checks when the origin is unreachable (2026-12-24), so a revoked key is still looked for.
+// None of them carries build bytes; anything else reaching the origin is still a failure.
+const RECORD_PROBE = /^\/release\/((keyrot|revoke)-\d+|latest)\.json(\?.*)?$/;
+const nonSwHits = (host, from) => origin.hits(host).slice(from)
+  .filter((h) => !/^\/(sw\.js|favicon\.ico)/.test(h.path) && !RECORD_PROBE.test(h.path));
+const probeHits = (host, from) => origin.hits(host).slice(from).filter((h) => RECORD_PROBE.test(h.path));
 
 /** A seeder: origin serves `build`; the tab stages it from its own origin and commits it, so it holds a committed copy. */
 async function seeder(browser, build) {
@@ -142,8 +149,8 @@ test("B upgrades from A over peers with the origin down", async ({ browser }) =>
   expect(new Set(peer.served)).toEqual(distinct);
 
   // no origin contact for B, and A's origin was not asked for anything either: the bytes came from A's storage
-  expect(origin.hits(b.host).length, "B made no request to its (dead) origin while upgrading").toBe(b.downAt);
-  expect(origin.hits(a.host).length).toBe(aHits);
+  expect(nonSwHits(b.host, b.downAt), "B asked its (dead) origin for nothing but release records while upgrading").toEqual([]);
+  expect(nonSwHits(a.host, aHits), "A's origin was not asked for build bytes either").toEqual([]);
 
   const staged = await waitEvent(b, (e) => e && e.t === "staged" && e.build === fx.n2.stamp, "staged event");
   expect(staged).toMatchObject({ source: "peers", manifestHash: fx.n2.hash });
@@ -153,7 +160,9 @@ test("B upgrades from A over peers with the origin down", async ({ browser }) =>
   expect(await send(b, { t: "switch-build", build: fx.n2.stamp })).toMatchObject({ ok: true });
   await b.page.reload();
   await expectShows(b.page, fx.n2, "the page is now N+1");
-  expect(nonSwHits(b.host, b.downAt), "nothing but the browser's own sw.js update probe reached the origin").toEqual([]);
+  expect(nonSwHits(b.host, b.downAt), "nothing but sw.js and the release-record probes reached the origin").toEqual([]);
+  // The records are only ever fetched, never anything under release/chunks or the site files.
+  expect(probeHits(b.host, b.downAt).every((h) => !/chunk|\.wasm|\.js$/.test(h.path))).toBe(true);
   expect(b.errors).toEqual([]);
 });
 
