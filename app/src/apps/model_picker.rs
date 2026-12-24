@@ -623,8 +623,8 @@ fn badge(ui: &mut egui::Ui, text: &str) {
 mod tests {
     use super::*;
 
-    const CAPABLE: &str = include_str!("../../../../../pocagi/test/fixtures/catalog_capable.json");
-    const LIMITED: &str = include_str!("../../../../../pocagi/test/fixtures/catalog_limited.json");
+    const CAPABLE: &str = include_str!("../../../test/fixtures/catalog_capable.json");
+    const LIMITED: &str = include_str!("../../../test/fixtures/catalog_limited.json");
 
     fn capable() -> Catalog {
         Catalog::from_json(CAPABLE).expect("capable fixture parses")

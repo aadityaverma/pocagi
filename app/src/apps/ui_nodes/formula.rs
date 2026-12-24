@@ -9,9 +9,9 @@
 //! (arithmetic, comparisons, a dozen functions, four of them financial) is
 //! ~300 lines and testable natively. JS (`src/docs/formula/expr.js`, through the
 //! real engine) and this module implement the SAME rules and are held to the
-//! shared golden file `pocagi/test/fixtures/ui_formula_cases.json`.
+//! shared golden file `test/fixtures/ui_formula_cases.json`.
 //!
-//! Rules (also in `pocagi/src/docs/formula/expr_syntax.js`): at most 200 chars,
+//! Rules (also in `src/docs/formula/expr_syntax.js`): at most 200 chars,
 //! 120 tokens, nesting depth 8; numbers, `%`, `+ - * / ^`, comparisons,
 //! parentheses, whitelisted functions, input names. No strings, cell
 //! references, sheets, or volatile functions.

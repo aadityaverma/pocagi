@@ -117,7 +117,7 @@ pub mod signal_spec {
         /// Dev fallback: the Mac `signal/server.ts` WebSocket.
         Legacy(String),
         /// Decentralised: these backends, in preference order, via
-        /// `pocagi/src/signal_trystero.js`.
+        /// `src/signal_trystero.js`.
         Backends(Vec<&'static str>),
     }
 

@@ -1,4 +1,4 @@
-//! A gallery of every node type, rendered from `pocagi/test/fixtures/gallery.json`.
+//! A gallery of every node type, rendered from `test/fixtures/gallery.json`.
 //!
 //! It needs no model, so it works on the host (kittest) and in the browser
 //! before anything is downloaded: it is how a node's look is checked without
@@ -9,7 +9,7 @@ use super::render::{NodeInstance, show_nodes};
 use super::validate::parse_and_validate;
 
 /// The same file the JS harness and its tests read, so the two cannot drift.
-const GALLERY_JSON: &str = include_str!("../../../../../../pocagi/test/fixtures/gallery.json");
+const GALLERY_JSON: &str = include_str!("../../../../test/fixtures/gallery.json");
 
 pub struct GalleryPage {
     pub title: String,

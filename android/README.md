@@ -79,7 +79,7 @@ Losing Wi-Fi ends a fetch before its next request, so one request already in fli
 
 ## Build
 
-Needs JDK 17, the Android SDK (platform 35, build-tools 34), NDK 26.1.10909125, the repo's Rust toolchain (`rust-toolchain.toml`), and the sibling egui checkout that `agent/Cargo.toml` names (Cargo reads it even though Android does not build that crate).
+Needs JDK 17, the Android SDK (platform 35, build-tools 34), NDK 26.1.10909125, and the repo's Rust toolchain (`rust-toolchain.toml`).
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android   # run inside the repo

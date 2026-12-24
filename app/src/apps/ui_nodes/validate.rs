@@ -1,6 +1,6 @@
 //! The deterministic layer: raw model text in, validated nodes and issue codes out.
 //!
-//! Implements `pocagi/docs/ui-node-contract.md` rule for rule. The model is
+//! Implements `docs/ui-node-contract.md` rule for rule. The model is
 //! unreliable by nature, so everything it can get wrong is absorbed here and
 //! nothing downstream (renderer, state feedback) needs to defend itself.
 
@@ -49,7 +49,7 @@ const MAX_TREE_ITEMS: usize = 6;
 const MAX_TREE_CHILDREN: usize = 6;
 const MAX_TREE_TEXT: usize = 40;
 const MAX_CODE: usize = 300;
-// v3 visualisations (mirror LIMITS in pocagi/src/ui/catalog.js).
+// v3 visualisations (mirror LIMITS in src/ui/catalog.js).
 const MAX_VIZ_TITLE: usize = 40;
 const MAX_AXIS_LABEL: usize = 24;
 const MAX_CHART_SERIES: usize = 4;
@@ -151,7 +151,7 @@ fn check_formulas(n: &mut Node, names: &std::collections::HashSet<String>, ctx: 
 #[cfg(test)]
 pub(crate) fn fixture_text(name: &str) -> String {
     let dir = std::env::var("POCAGI_FIXTURES").unwrap_or_else(|_| {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../../pocagi/test/fixtures").to_owned()
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../test/fixtures").to_owned()
     });
     std::fs::read_to_string(format!("{dir}/{name}")).unwrap_or_else(|e| panic!("{dir}/{name}: {e}"))
 }

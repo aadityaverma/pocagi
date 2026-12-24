@@ -9,15 +9,18 @@ if ! rustup --version >/dev/null 2>&1 || ! command -v cargo >/dev/null 2>&1; the
 fi
 
 # Configuration (override from the environment)
-EGUI_DIR="${EGUI_DIR:-../egui}"
 OUT_DIR="${OUT_DIR:-web_demo}"
 
 cd "$(dirname "$0")"
 
+if [ -n "${EGUI_DIR:-}" ]; then
+  echo "ERROR: EGUI_DIR is no longer used: the app is in this repo (app/). Unset it." >&2
+  exit 1
+fi
+
 if [ -n "${BUILD_DRY_RUN:-}" ]; then
   echo "cargo:    $(command -v cargo || echo MISSING)"
   echo "rustup:   $(command -v rustup || echo MISSING)"
-  echo "EGUI_DIR: $EGUI_DIR"
   echo "OUT_DIR:  $OUT_DIR"
   exit 0
 fi
@@ -57,17 +60,13 @@ for f in ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm \
 done
 
 echo "=== Ensuring rustup target is installed ==="
-pushd "$EGUI_DIR" > /dev/null
 rustup target add wasm32-unknown-unknown
-popd > /dev/null
 
-echo "=== Building WASM binary in $EGUI_DIR ==="
+echo "=== Building WASM binary (app/) ==="
 # getrandom 0.3 (pulled in by egui_graphs via rand 0.9) has no wasm backend unless this cfg is set;
 # without it the first random number panics at runtime, not at build time.
 export RUSTFLAGS="-C link-arg=--initial-memory=67108864 -C link-arg=--max-memory=2147483648 -C link-arg=--export-table --cfg getrandom_backend=\"wasm_js\""
 
-# Build from the egui workspace
-pushd "$EGUI_DIR" > /dev/null
 # `persistence` saves the app state (conversation, pins, chosen model) to localStorage.
 # Without it nothing survives a reload -- the unit tests run with default features,
 # so they cannot catch this; the browser check did.
@@ -75,9 +74,9 @@ pushd "$EGUI_DIR" > /dev/null
 # expired attempts. Unit builds stay default-off so the legacy claim path can be
 # compared; this is the build that ships the mesh path.
 # Where cargo actually writes: CARGO_TARGET_DIR wins over the workspace's own
-# target/. Packaging "$EGUI_DIR/target" while cargo built elsewhere shipped a
+# target/. Packaging the default target/ while cargo built elsewhere shipped a
 # stale wasm to the VPS on 2026-12-18, so resolve it and check freshness below.
-TARGET_DIR="${CARGO_TARGET_DIR:-$EGUI_DIR/target}"
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 WASM_IN="$TARGET_DIR/wasm32-unknown-unknown/release/egui_demo_app.wasm"
 # URL test hooks (garbage=1, tok_per_s=...) are compiled in only for the browser suites:
 # POCAGI_TEST_HOOKS=1 bash build.sh. A deploy build leaves them out.
@@ -91,13 +90,12 @@ FP_DIR="$TARGET_DIR/wasm32-unknown-unknown/release/.fingerprint"
 if ! ls -d "$FP_DIR"/egui_demo_app-* >/dev/null 2>&1; then
   echo "ERROR: $TARGET_DIR has no egui_demo_app build fingerprint; refusing to package $WASM_IN" >&2; exit 1
 fi
-popd > /dev/null
 
 echo "=== Copying index.html (stamping the build version) ==="
 # Cloudflare overrides our no-cache with a 4-hour browser cache on JS, so every
 # script/wasm URL carries a per-build version; index.html itself is no-store.
 BUILD_ID="$(date +%Y%m%d%H%M%S)"
-sed "s/__BUILD__/$BUILD_ID/g" "$EGUI_DIR/web_demo/index.html" > "$OUT_DIR/index.html"
+sed "s/__BUILD__/$BUILD_ID/g" web/index.html > "$OUT_DIR/index.html"
 grep -q "__BUILD__" "$OUT_DIR/index.html" && { echo "ERROR: unstamped __BUILD__ left in index.html" >&2; exit 1; }
 echo "build $BUILD_ID"
 

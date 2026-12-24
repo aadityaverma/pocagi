@@ -1,6 +1,6 @@
 //! Majority vote over redundant replies to one task. Pure: no clock, no I/O.
 //!
-//! Port of `pocagi/src/ui/vote.js` so the offline eval and the live swarm agree.
+//! Port of `src/ui/vote.js` so the offline eval and the live swarm agree.
 //!
 //! Widget replies (a JSON array of UI nodes, each with a `type`):
 //! 1. pattern = sorted multiset of node `type`s over the whole tree;

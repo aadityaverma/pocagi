@@ -136,7 +136,7 @@
         delete WebAssembly.instantiateStreaming;
     </script>
 
-    <!-- ?v=__BUILD__ is stamped by pocagi/build.sh: Cloudflare caches JS in browsers for
+    <!-- ?v=__BUILD__ is stamped by build.sh: Cloudflare caches JS in browsers for
          hours, and a new version string is the only way a deploy reaches returning visitors. -->
     <!-- Privacy meter (src/privacy_meter.js): must load FIRST so it wraps fetch/WebSocket/
          RTCDataChannel before any bridge or the wasm uses them. Exposes globalThis.pocagiMeter. -->

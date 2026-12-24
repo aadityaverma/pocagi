@@ -15,6 +15,9 @@ web_demo/
 cv/private.json
 cv/out/
 
+# Rust build output for the app
+/target/
+
 # Rust build output for the relay
 relay/target/
 relay/target-linux/

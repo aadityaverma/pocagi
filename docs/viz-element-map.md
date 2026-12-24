@@ -2,14 +2,14 @@
 
 Sources: [`egui_plot`](https://github.com/emilk/egui_plot) (0.36, the release for egui 0.35),
 [`egui_graphs`](https://blitzarx1.github.io/egui_graphs/) (0.31), [`egui-cfg`](https://github.com/teabound/egui-cfg)
-(MIT, egui 0.33 only, so **vendored and ported** to this repo's egui 0.35 as `crates/egui_cfg`),
+(MIT, egui 0.33 only, so **vendored and ported** to egui 0.35 as `app/src/apps/ui_nodes/cfg_view.rs`),
 and Rerun's [`plots`](https://github.com/rerun-io/rerun/tree/main/examples/python/plots) and
 [`graphs`](https://github.com/rerun-io/rerun/tree/main/examples/python/graphs) examples as the
 checklist of visualisations worth supporting.
 
 Build: crates.io `egui_plot`/`egui_graphs` depend on the *registry* egui, so the workspace
-`[patch.crates-io]` points every egui crate at this checkout (one egui in the build; verified
-with `cargo tree -d`). `pocagi/build.sh` sets `--cfg getrandom_backend="wasm_js"` for
+`[patch.crates-io]` points every egui crate at the pinned upstream commit (one egui in the build; verified
+with `cargo tree -d`). `build.sh` sets `--cfg getrandom_backend="wasm_js"` for
 `egui_graphs` -> `rand` 0.9 -> `getrandom` 0.3 on wasm.
 
 ## Rerun plots example -> nodes

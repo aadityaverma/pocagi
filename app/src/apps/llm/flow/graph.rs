@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn every_shipped_example_loads() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../pocagi/docs/flows/examples");
+            .join("../docs/flows/examples");
         if !dir.exists() {
             eprintln!("corpus not found at {}, skipping", dir.display());
             return;

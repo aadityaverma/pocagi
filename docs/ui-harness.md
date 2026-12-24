@@ -43,7 +43,7 @@ python3 -m http.server 8801 &              # then open http://localhost:8801/eva
 #   uiEval.start({arms:[{name:"on",constraint:"schema"},{name:"off",constraint:"none"}]})
 #   read uiEval.state.result.table when state.status === "done"
 ./build.sh                                 # full egui web build -> web_demo/
-cd ../egui && cargo test -p egui_demo_app --lib   # 313 Rust tests
+cargo test -p egui_demo_app --lib   # 313 Rust tests
 ```
 
 ## Measured result (30 fixed prompts, T=0.3, seed 7, Apple M-series WebGPU)

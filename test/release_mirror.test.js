@@ -173,8 +173,8 @@ test("worker-side sources have no root-absolute same-origin URLs (they would esc
   }
 });
 
-test("the real egui index.html (when the sibling checkout exists) uses only relative URLs", { skip: !fs.existsSync(path.resolve(ROOT, "../../../../egui/web_demo/index.html")) && !process.env.EGUI_DIR }, () => {
-  const f = process.env.EGUI_DIR ? path.join(process.env.EGUI_DIR, "web_demo/index.html") : path.resolve(ROOT, "../../../../egui/web_demo/index.html");
+test("the real index.html uses only relative URLs", () => {
+  const f = path.join(ROOT, "web/index.html");
   const html = fs.readFileSync(f, "utf8");
   const refs = [...html.matchAll(/\b(?:src|href)="([^"#]+)"/g)].map((m) => m[1]).filter((u) => !/^(data:|https?:)/.test(u));
   assert.ok(refs.length > 5);

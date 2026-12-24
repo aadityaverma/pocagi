@@ -33,6 +33,9 @@ each design choice: [`docs/ui-harness.md`](docs/ui-harness.md).
 
 | path | what |
 |---|---|
+| `app/` | the Rust app (egui, compiled to WASM): chat, renderers, swarm, CV tab. Began as egui's `egui_demo_app` |
+| `crates/swarm-core/` | swarm wire types, identity and sealing, shared by the app and `agent/` |
+| `web/index.html` | the page `build.sh` stamps and ships |
 | `src/ui/` | model-agnostic harness: node catalog → JSON schema, prompt, router, deterministic validator, engines (WebLLM, transformers.js), eval |
 | `src/webllm_worker.js`, `src/webllm_bridge.js` | worker + the bridge the Rust app calls |
 | `test/` | `node --test` suites and the 60 golden fixtures shared with the Rust validator |
@@ -40,15 +43,14 @@ each design choice: [`docs/ui-harness.md`](docs/ui-harness.md).
 | `cv/` | single-source CV: `cv.json` → Word/PDF (`render.mjs`) and the egui CV tab |
 | `server/`, `signal/`, `relay/` | Bun web server, WebRTC signalling, libp2p relay (Rust) |
 
-The egui side (renderers, CV tab, chat app) lives in the
-[`pocagi` branch of aadityaverma/egui](https://github.com/aadityaverma/egui/tree/pocagi), which
-expects this repo checked out next to it as `../pocagi`.
+egui is an ordinary dependency, pinned to one upstream commit in `Cargo.toml`. Until December 2026 the app lived in a fork,
+`aadityaverma/egui`; older notes and commit ids refer to it.
 
 ## Build
 
 ```bash
 npm install && npm test          # JS harness tests
-./build.sh                       # JS bundles + egui WASM (needs ../egui, Rust 1.92, wasm-bindgen, wasm-opt)
+./build.sh                       # JS bundles + egui WASM (needs Rust 1.92, wasm-bindgen, wasm-opt)
 ```
 
 This repository is a sanitised public mirror: deployment details are replaced with placeholders

@@ -14,7 +14,7 @@
 //! from the `signal=` URL parameter / `signal_url` setting:
 //!
 //! - **Decentralised (default).** All negotiation is done in JS by
-//!   `pocagi/src/signal_trystero.js` (Trystero over Nostr, `BitTorrent` trackers
+//!   `src/signal_trystero.js` (Trystero over Nostr, `BitTorrent` trackers
 //!   and MQTT, plus our libp2p relay), reached through `globalThis.pocagiSignal`.
 //!   This file is then a thin wrapper: it hands JS the identity's sign/verify
 //!   hooks, receives envelopes through a callback, and calls `broadcast`.
@@ -414,7 +414,7 @@ fn handle_signal(shared: &Rc<RefCell<Shared>>, msg: serde_json::Value) {
 /// Model-weight sharing (backlog 2.9). If the page installed
 /// `globalThis.pocagiModelShare` (only when `share_model=1`), open a second,
 /// pre-negotiated data channel (id 1, label "model") on this connection and hand
-/// it to JS, which owns the shard protocol (`pocagi/src/model_share.js`). Both
+/// it to JS, which owns the shard protocol (`src/model_share.js`). Both
 /// sides create it with the same id, so no extra signalling is needed and the
 /// existing signalling path is untouched. Bytes never touch Rust or the hub.
 fn attach_model_channel(pc: &RtcPeerConnection, other: &str) {
@@ -423,7 +423,7 @@ fn attach_model_channel(pc: &RtcPeerConnection, other: &str) {
 
 /// Release-bundle sharing (p2p hosting, `specs/R0-release-v1.md` 9.1). Same
 /// shape as the model channel: if the page installed `globalThis.pocagiBundle`
-/// (`pocagi/src/release/peer.js`), open the pre-negotiated channel id 2, label
+/// (`src/release/peer.js`), open the pre-negotiated channel id 2, label
 /// "bundle", next to channel 1 and hand it to JS. Channels 1 and 2 share one
 /// SCTP association. No page hook, no channel.
 fn attach_bundle_channel(pc: &RtcPeerConnection, other: &str) {

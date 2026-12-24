@@ -3213,8 +3213,8 @@ mod tests {
         assert_eq!(app.transcript.len(), 3);
     }
 
-    const CAPABLE: &str = include_str!("../../../../../pocagi/test/fixtures/catalog_capable.json");
-    const LIMITED: &str = include_str!("../../../../../pocagi/test/fixtures/catalog_limited.json");
+    const CAPABLE: &str = include_str!("../../../test/fixtures/catalog_capable.json");
+    const LIMITED: &str = include_str!("../../../test/fixtures/catalog_limited.json");
 
     fn with_catalog(json: &str) -> ChatApp {
         let mut app = ChatApp::default();

@@ -1,4 +1,4 @@
-//! Aditya Verma's CV, rendered from `pocagi/cv/cv.json`.
+//! Aditya Verma's CV, rendered from `cv/cv.json`.
 //!
 //! The JSON is the single source of truth: the Word/PDF CV and this tab are both
 //! generated from it, so they cannot drift apart. The phone number lives in a
@@ -9,7 +9,7 @@ use egui::text::{LayoutJob, TextFormat};
 use egui::{Align, Color32, FontId, Layout, RichText, TextStyle, Ui};
 use serde::Deserialize;
 
-const CV_JSON: &str = include_str!("../../../../../pocagi/cv/cv.json");
+const CV_JSON: &str = include_str!("../../../cv/cv.json");
 
 /// Widest the résumé column gets, so lines stay readable on big screens.
 const MAX_WIDTH: f32 = 820.0;

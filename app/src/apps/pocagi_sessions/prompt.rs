@@ -5,7 +5,7 @@
 /// A first draft scored 3/10 clean over ten prompts; adding repetition
 /// penalties made it 1/10; this wording scored 5/10 with the same decoding.
 /// Every line suppresses a failure that was actually observed, so edit it only
-/// alongside fresh measurements -- see `pocagi/docs/flows/LINK-RELIABILITY.md`
+/// alongside fresh measurements -- see `docs/flows/LINK-RELIABILITY.md`
 /// for the method.
 ///
 /// It deliberately never mentions an id. Every reply that was asked for one

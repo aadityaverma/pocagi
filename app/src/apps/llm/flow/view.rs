@@ -341,7 +341,7 @@ mod tests {
     #[test]
     fn bundled_examples_match_the_canonical_corpus() {
         let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../pocagi/docs/flows/examples");
+            .join("../docs/flows/examples");
         if !corpus.exists() {
             eprintln!("corpus not found, skipping drift check");
             return;

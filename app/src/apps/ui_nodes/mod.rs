@@ -1,7 +1,7 @@
 //! Model-driven UI: a JSON array of nodes from the local LLM becomes egui widgets.
 //!
-//! The contract lives in `pocagi/docs/ui-node-contract.md`; the golden cases in
-//! `pocagi/test/fixtures/ui_nodes_cases.json` are shared with the JS harness, so
+//! The contract lives in `docs/ui-node-contract.md`; the golden cases in
+//! `test/fixtures/ui_nodes_cases.json` are shared with the JS harness, so
 //! both validators must agree. Everything here except [`render`] and
 //! [`markdown::to_layout_job`] is pure Rust and runs under plain `cargo test`.
 

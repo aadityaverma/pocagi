@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn the_shipped_hello_world_example_runs() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../pocagi/docs/flows/examples/basics/hello-world.json");
+            .join("../docs/flows/examples/basics/hello-world.json");
         if !path.exists() {
             eprintln!("corpus not found at {}, skipping", path.display());
             return;

@@ -56,14 +56,14 @@ wayland = ["eframe/wayland"]
 x11 = ["eframe/x11"]
 
 [dependencies]
-pocagi-swarm-core = { path = "../pocagi-swarm-core" }
+pocagi-swarm-core = { path = "../crates/swarm-core" }
 eframe = { workspace = true, default-features = false, features = ["web_screen_reader"] }
 egui = { workspace = true, features = ["callstack", "default"] }
 egui_demo_lib = { workspace = true, features = ["default", "jiff"] }
 # `serde` is required once egui_graphs/egui_plot turn on egui's `serde`: egui_extras' date-picker
 # state is then stored with `get_persisted`, which demands `Serialize`.
 egui_extras = { workspace = true, features = ["default", "image", "serde"] }
-# Charts and graphs for generated UI (see pocagi/docs/viz-element-map.md).
+# Charts and graphs for generated UI (see docs/viz-element-map.md).
 # egui_plot 0.36 and egui_graphs 0.31 are the releases that target egui 0.35.
 egui_plot = "0.36"
 egui_graphs = "0.31"

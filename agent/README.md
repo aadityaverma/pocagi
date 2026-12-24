@@ -7,10 +7,8 @@ carrier (R5-seed-carrier). The tray and approval UI (C3) come in another lane.
 
 ## Layout and toolchain
 
-The wire protocol, identity and sealing come from `pocagi-swarm-core`, which lives in the egui repo.
-The dependency is the relative path `../../egui/crates/pocagi-swarm-core`, so **the pocagi and egui
-checkouts must sit side by side** (`<dir>/pocagi`, `<dir>/egui`; for a worktree, put an `egui`
-symlink next to it). That crate needs rustc 1.92, which the repo's `rust-toolchain.toml` pins.
+The wire protocol, identity and sealing come from `pocagi-swarm-core`, in `../crates/swarm-core`,
+which the app uses too. That crate needs rustc 1.92, which the repo's `rust-toolchain.toml` pins.
 
 ## Run
 

@@ -8,7 +8,7 @@ server inference, no API key, nothing leaving the visitor's machine.
 - **Frontend**: `egui` (Rust) compiled to WASM (`wasm32-unknown-unknown`, Glow/WebGL2).
 - **Bridge**: `wasm-bindgen` interface between Rust and JS (`src/webllm_bridge.js`,
   bundled as an IIFE under the global `webllm`, which Rust binds via
-  `#[wasm_bindgen(js_namespace = webllm)]` in `crates/egui_demo_app/src/apps/browser_llm.rs`).
+  `#[wasm_bindgen(js_namespace = webllm)]` in `app/src/apps/browser_llm.rs`).
 - **Inference**: Transformers.js v3 in a dedicated Web Worker (`src/webllm_worker.js`).
 - **Acceleration**: ONNX Runtime threaded WASM. Requires `SharedArrayBuffer`, hence the
   COOP/COEP headers on the origin.

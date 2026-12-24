@@ -6,7 +6,7 @@
 // boundary as JSON strings (Rust uses serde), except `add`, which takes the
 // file bytes as a Uint8Array. Errors reject with an Error whose message is
 // shown to the user. Only the orchestrator edits this file and its Rust twin
-// `crates/egui_demo_app/src/apps/docs_bridge.rs` (egui repo).
+// `app/src/apps/docs_bridge.rs`.
 //
 //   ready()                 -> "true" once the worker is up (starts it lazily)
 //   add(name, bytes)        -> id               parse in the worker, store, index

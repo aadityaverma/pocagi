@@ -1,7 +1,7 @@
 //! Transport A's browser half: libp2p floodsub over a WebSocket relay.
 //!
 //! Browsers cannot dial one another over libp2p WebSockets, so every peer dials
-//! the relay (`pocagi/relay`) and floodsub forwards between them. Unlike the
+//! the relay (`relay`) and floodsub forwards between them. Unlike the
 //! hub, nothing here is a plain broadcast: floodsub is best-effort and may
 //! duplicate, which is exactly why [`super::proto`] is idempotent.
 //!
@@ -63,7 +63,7 @@ impl Libp2pRelay {
     /// Like [`Self::connect`], but also hands every floodsub message that carries
     /// the signalling discriminator (`"pocagi_sig"`) to `on_raw` instead of the
     /// envelope decoder. The relay forwards a single topic, so transport C's
-    /// signalling (backend `relay`, see `pocagi/src/signal_trystero.js`) rides
+    /// signalling (backend `relay`, see `src/signal_trystero.js`) rides
     /// the same topic as swarm traffic and is told apart by that field. Such
     /// messages are never treated as envelopes, with or without `on_raw`.
     pub fn connect_with_raw(relay_addr: &str, on_raw: Option<js_sys::Function>) -> Self {
