@@ -111,8 +111,12 @@ fn other(e: impl std::fmt::Display) -> Error {
     Error::other(e.to_string())
 }
 
-fn bundle_config() -> ChannelConfig {
-    ChannelConfig { label: BUNDLE_LABEL.into(), negotiated: Some(BUNDLE_STREAM), ..ChannelConfig::default() }
+/// A pre-negotiated channel: its label and stream id.
+pub type Negotiated = (&'static str, u16);
+const BUNDLE: Negotiated = (BUNDLE_LABEL, BUNDLE_STREAM);
+
+fn config((label, stream): Negotiated) -> ChannelConfig {
+    ChannelConfig { label: label.into(), negotiated: Some(stream), ..ChannelConfig::default() }
 }
 
 impl Conn {
@@ -129,20 +133,30 @@ impl Conn {
 
     /// Accept a peer's offer; returns the answer SDP.
     pub fn answer(offer: &str, ip: IpAddr, stun: Option<&str>) -> std::io::Result<(Conn, String)> {
+        Conn::answer_on(BUNDLE, offer, ip, stun)
+    }
+
+    /// [`Conn::answer`] with another channel in place of "bundle".
+    pub fn answer_on(channel: Negotiated, offer: &str, ip: IpAddr, stun: Option<&str>) -> std::io::Result<(Conn, String)> {
         let (mut rtc, socket, local, stun) = Conn::new(ip, stun)?;
         let offer = SdpOffer::from_sdp_string(offer).map_err(other)?;
         let answer = rtc.sdp_api().accept_offer(offer).map_err(other)?;
-        let bundle = rtc.direct_api().create_data_channel(bundle_config());
+        let bundle = rtc.direct_api().create_data_channel(config(channel));
         Ok((Conn::with(rtc, socket, local, bundle, None, stun), answer.to_sdp_string()))
     }
 
     /// Make an offer, with a `data` channel as Trystero does. A page is the
     /// offerer; the agent only uses this to test itself.
     pub fn offer(ip: IpAddr) -> std::io::Result<(Conn, String, SdpPendingOffer)> {
+        Conn::offer_on(BUNDLE, ip)
+    }
+
+    /// [`Conn::offer`] with another channel in place of "bundle".
+    pub fn offer_on(channel: Negotiated, ip: IpAddr) -> std::io::Result<(Conn, String, SdpPendingOffer)> {
         let (mut rtc, socket, local, stun) = Conn::new(ip, None)?;
         let mut changes = rtc.sdp_api();
         let data = changes.add_channel("data".into());
-        let bundle = changes.add_channel_with_config(bundle_config());
+        let bundle = changes.add_channel_with_config(config(channel));
         let (offer, pending) = changes.apply().ok_or_else(|| other("no offer"))?;
         Ok((Conn::with(rtc, socket, local, bundle, Some(data), stun), offer.to_sdp_string(), pending))
     }
@@ -280,6 +294,11 @@ impl Conn {
             at += 4 + len.div_ceil(4) * 4;
         }
         None
+    }
+
+    /// Hand queued messages to WebRTC now; the next [`Conn::drive`] sends them.
+    pub fn flush_channel(&mut self) {
+        self.flush();
     }
 
     /// Move packets, timers and queued messages; returns what happened.

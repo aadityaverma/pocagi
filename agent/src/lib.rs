@@ -19,6 +19,8 @@ pub mod agent;
 pub mod audit;
 pub mod authorizer;
 #[cfg(feature = "desktop")]
+pub mod board;
+#[cfg(feature = "desktop")]
 pub mod carrier;
 #[cfg(feature = "desktop")]
 pub mod exec;
