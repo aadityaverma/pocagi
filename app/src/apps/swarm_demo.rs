@@ -825,15 +825,30 @@ pub(crate) fn session_peer_id() -> String {
     })
 }
 
-/// Builds the rungs a requester-only session can use: the same-origin hub.
-struct HubOnly {
-    url: String,
+/// The rung a session starts on. A team room signals only over transport C, in its own derived
+/// room: the hub and the libp2p relay rungs are room-less broadcast media that would show members
+/// to outsiders. Every way of starting a session must go through here.
+fn start_rung(public: TransportKind) -> TransportKind {
+    if super::team_rooms::active_team().is_some() { TransportKind::WebRtcMesh } else { public }
 }
 
-impl TransportFactory for HubOnly {
+/// Builds the one rung a requester-only session can use: the same-origin hub, or in a team room
+/// the room's own mesh. Never the hub in a team room, whatever is asked for.
+struct RequesterRungs {
+    hub_url: String,
+    #[cfg_attr(not(target_arch = "wasm32"), expect(dead_code))]
+    peer_id: String,
+    team: bool,
+}
+
+impl TransportFactory for RequesterRungs {
     fn build(&mut self, kind: TransportKind) -> Box<dyn SwarmTransport> {
         match kind {
-            TransportKind::WsHub => Box::new(WsHub::connect(&self.url)),
+            TransportKind::WsHub if !self.team => Box::new(WsHub::connect(&self.hub_url)),
+            #[cfg(target_arch = "wasm32")]
+            TransportKind::WebRtcMesh if self.team => {
+                Box::new(super::swarm::webrtc_mesh::WebRtcMesh::connect("auto", &self.peer_id))
+            }
             other => Box::new(Unimplemented::new(other)),
         }
     }
@@ -875,20 +890,21 @@ impl Core {
         self.status = "connecting".to_owned();
     }
 
-    /// Connect as a requester-only peer on the same-origin hub (the chat, when
-    /// the demo window has not joined). Its model stays never-ready until the
+    /// Connect as a requester-only peer on the same-origin hub, or in a team room on
+    /// the room's own mesh (the chat, when the demo window has not joined). Its model stays never-ready until the
     /// demo window loads one into this same session.
     pub(crate) fn start_requester_only(&mut self, hub_url: String) {
+        let peer_id = session_peer_id();
         let agent = Agent::new(
-            session_peer_id(),
+            peer_id.clone(),
             "chat".to_owned(),
             super::llm::ModelConfig::default().model_id,
         );
         self.start(
             agent,
             requester_only_model(),
-            Box::new(HubOnly { url: hub_url }),
-            TransportKind::WsHub,
+            Box::new(RequesterRungs { hub_url, peer_id, team: super::team_rooms::active_team().is_some() }),
+            start_rung(TransportKind::WsHub),
             true,
         );
     }
@@ -1416,10 +1432,7 @@ impl SwarmDemo {
                 signal_url: self.signal_url.clone(),
                 peer_id: peer_id.clone(),
             };
-            // A team room signals only over transport C, in its own derived room: the hub and the
-            // libp2p relay rungs are room-less broadcast media that would show members to outsiders.
-            let kind = if super::team_rooms::active_team().is_some() { TransportKind::WebRtcMesh } else { self.start_kind };
-            core.start(agent, model, Box::new(rungs), kind, false);
+            core.start(agent, model, Box::new(rungs), start_rung(self.start_kind), false);
         }
         core.demo_joined = true;
     }
@@ -2655,6 +2668,33 @@ pub(crate) mod test_support {
 mod session_tests {
     use super::test_support::*;
     use super::*;
+
+    /// The hub has no rooms: anything sent there reaches every visitor. The chat opens a session by
+    /// itself, so it must not put a team room's member on it.
+    #[test]
+    fn the_chat_never_joins_the_public_hub_from_a_team_room() {
+        crate::apps::team_rooms::set_active(Some(crate::apps::team_rooms::generate()));
+        let mut core = Core::idle();
+        core.start_requester_only("ws://127.0.0.1:1/swarm".to_owned());
+        assert_eq!(core.chain.as_ref().map(Chain::kind), Some(TransportKind::WebRtcMesh));
+        assert_eq!(start_rung(TransportKind::Libp2pRelay), TransportKind::WebRtcMesh);
+        // Even asked for the hub, a team session's factory refuses to build it.
+        let mut rungs = RequesterRungs { hub_url: "ws://127.0.0.1:1/swarm".to_owned(), peer_id: "p".to_owned(), team: true };
+        assert_eq!(rungs.build(TransportKind::WsHub).name(), "ws-hub(unbuilt)");
+    }
+
+    #[test]
+    fn outside_a_team_room_the_chat_still_uses_the_hub() {
+        use crate::apps::team_rooms::{RoomSpec, set_active};
+        // No room, and a room without a secret (the test hook), behave as before.
+        for room in [None, Some(RoomSpec { name: "plain".to_owned(), secret: None })] {
+            set_active(room);
+            let mut core = Core::idle();
+            core.start_requester_only("ws://127.0.0.1:1/swarm".to_owned());
+            assert_eq!(core.chain.as_ref().map(Chain::kind), Some(TransportKind::WsHub));
+            assert_eq!(start_rung(TransportKind::Libp2pRelay), TransportKind::Libp2pRelay);
+        }
+    }
 
     #[test]
     fn the_registry_returns_one_session_per_tab() {
