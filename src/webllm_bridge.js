@@ -11,6 +11,7 @@ import { createAgentBridge } from "./agent_bridge.js"; // globalThis.pocagiAgent
 import { createSearch } from "./ui/search/index.js";
 import "./helper_bridge.js"; // defines globalThis.pocagiHelper (B5: voice in/out and guide steps for the egui helper)
 import { createLfm3Route, addToCatalog as addLfm3ToCatalog } from "./lfm3/chat_route.js"; // engine "lfm3": in-browser LFM3-Omni via globalThis.pocagiLfm3
+import "./device_bridge.js"; // defines globalThis.pocagiDevice (M1: phone tier + default model, probed only when asked)
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
 // the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
