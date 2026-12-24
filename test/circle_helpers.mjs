@@ -94,14 +94,28 @@ export { canon, listHash };
  * Intercept contributions: the FIRST contribution seen picks the victim (the combiner never sends one, so the victim is never
  * the combiner); `fn({from, to, env, msg})` returns the envelopes to deliver in its place, for the victim's contributions only.
  */
-export function tamperVictim(r, fn) {
+export function tamperVictim(r, fn, { holdOthers = false } = {}) {
   let victim = null;
+  // holdOthers: each member gets the victim's (tampered) vectors before any other member's, so no honest member can complete
+  // the round, and publish, before it has seen what the victim sent. Without it the victim's real vector may be the last one a
+  // member needs, and that member finishes before the extra vector arrives (test 5 was flaky for exactly that reason).
+  const released = new Map(); // recipient -> {promise, resolve}
+  const gate = (to) => {
+    if (!released.has(to)) { let resolve; const promise = new Promise((a) => (resolve = a)); released.set(to, { promise, resolve }); }
+    return released.get(to);
+  };
   r.intercept = async ({ from, to, env }) => {
     const m = await (async () => { const { openEnvelope } = await import("../src/docs/circle.js"); const id = await r.engines[to]._identity(); return openEnvelope(env, id.dh, id.dhPub); })();
     if (m?.type !== "contrib") return [env];
     if (victim === null) victim = from;
-    if (from !== victim) return [env];
-    return fn({ from, to, env, msg: m });
+    if (from !== victim) {
+      if (holdOthers) await gate(to).promise;
+      return [env];
+    }
+    const out = await fn({ from, to, env, msg: m });
+    // release only after these envelopes are handed to the recipient (the sender delivers them right after this returns)
+    if (holdOthers) setTimeout(() => gate(to).resolve(), 0);
+    return out;
   };
   return () => victim;
 }

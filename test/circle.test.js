@@ -132,7 +132,7 @@ test("4: wrong key, non-member key, stale epoch, replayed contribution, other ci
 
 test("5: two different contributions from one key in a round abort it", async () => {
   const r = await rig(5);
-  const victim = tamperVictim(r, async ({ to, env, msg }) => [env, await forge(r.engines[victim()], r.engines[to], { type: "contrib", circle: r.circle, epoch: msg.epoch, round: msg.round, v: ["0000000000000001", "0000000000000001"] })]);
+  const victim = tamperVictim(r, async ({ to, env, msg }) => [env, await forge(r.engines[victim()], r.engines[to], { type: "contrib", circle: r.circle, epoch: msg.epoch, round: msg.round, v: ["0000000000000001", "0000000000000001"] })], { holdOthers: true });
   await runRound(r, "gross_margin_pct", 0, { wait: false });
   await until(() => victim() !== null);
   const obs = other(r, victim());
