@@ -142,6 +142,10 @@
          RTCDataChannel before any bridge or the wasm uses them. Exposes globalThis.pocagiMeter. -->
     <script src="./privacy_meter.js?v=__BUILD__"></script>
     <script src="./webllm_bridge.js?v=__BUILD__"></script>
+    <!-- In-browser LFM3-Omni (pocagi src/lfm3/bridge.js): globalThis.pocagiLfm3. Its worker (lfm3_worker.js) and ORT
+         files (lfm3/) start only when the chat loads the "LFM3-Omni (in browser, WebGPU)" model; webllm_bridge.js
+         routes that model's generate/stop to it and offers it to pocagiAgent (it can call tools). -->
+    <script src="./lfm3_bridge.js?v=__BUILD__"></script>
     <!-- Share bridge (pocagi src/share_bridge.js): globalThis.pocagiShare, used by the chat's Share dialog and the
          `#share=` viewer. Needs pocagiDocs (webllm_bridge.js) and pocagiMeter at call time, not at load. -->
     <script src="./share_bridge.js?v=__BUILD__"></script>

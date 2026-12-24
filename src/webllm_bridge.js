@@ -9,6 +9,7 @@ import "./docs/client.js"; // defines globalThis.pocagiDocs (thin loader; the do
 import { createAgentBridge } from "./agent_bridge.js"; // globalThis.pocagiAgent (B7 agent loop for the egui chat), installed at the end
 import { createSearch } from "./ui/search/index.js";
 import "./helper_bridge.js"; // defines globalThis.pocagiHelper (B5: voice in/out and guide steps for the egui helper)
+import { createLfm3Route, addToCatalog as addLfm3ToCatalog } from "./lfm3/chat_route.js"; // engine "lfm3": in-browser LFM3-Omni via globalThis.pocagiLfm3
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
 // the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
@@ -123,6 +124,8 @@ let lastContext = null;
 let lastConfigJson = null;
 let lastProvider = "";
 let compiledProfile = "full";
+/** In-browser LFM3-Omni (lfm3_bridge.js): while it holds the GPU, generate/stop/loadedModel go to it. */
+const lfm3 = createLfm3Route();
 
 /** Waiting requests: {id, messages, options, onToken, resolve, reject}. */
 let queue = [];
@@ -355,6 +358,12 @@ function withUrlOverrides(configJson) {
 }
 
 export async function initModel(configJson, onProgress) {
+  if (lfm3.wants(configJson)) {
+    // One model on the GPU: drop the worker's (and any load still running) before LFM3 loads.
+    releaseWorkerModel();
+    return lfm3.load(configJson, onProgress);
+  }
+  lfm3.release();
   configJson = withUrlOverrides(configJson);
   lastConfigJson = configJson;
   lastProvider = "";
@@ -409,6 +418,7 @@ function whenIdle() {
  */
 export async function switchModel(configJson, onProgress, hintsJson) {
   if (switching) throw new Error("A model switch is already running");
+  if (lfm3.wants(configJson) || lfm3.active()) return initModel(configJson, onProgress);
   if (!worker || !loadedInfo) return initModel(configJson, onProgress);
   configJson = withUrlOverrides(configJson);
   const oldConfigJson = lastConfigJson;
@@ -534,6 +544,7 @@ async function recycleForProfile(profile) {
 // key so the worker can echo it on every token and completion. Without it the
 // bridge generates one internally, which still keeps attribution correct.
 export async function generate(messagesJson, onToken, optionsJson, reqId) {
+  if (lfm3.active()) return lfm3.generate(messagesJson, onToken, optionsJson);
   // While a model switch has released the old model (swap mode), wait for the new one.
   if (gate) await gate;
   const messages = JSON.parse(messagesJson);
@@ -559,10 +570,16 @@ export function uiSystemPrompt(profile) {
 }
 
 export function interruptGeneration() {
+  if (lfm3.active()) lfm3.interrupt();
   if (running && worker) worker.postMessage({ type: "interrupt", req: running.id });
 }
 
 export async function unloadModel() {
+  lfm3.release();
+  releaseWorkerModel();
+}
+
+function releaseWorkerModel() {
   if (queue.length > 0 || running) failAll("Model unload cancels queued generations");
   lastConfigJson = null; // it may hold an API key
   lastProvider = "";
@@ -581,19 +598,21 @@ export async function unloadModel() {
 export async function listModels() {
   const w = ensureWorker();
   return new Promise((resolve) => {
-    resolveCatalog = resolve;
+    resolveCatalog = (json) => resolve(addLfm3ToCatalog(json));
     w.postMessage({ type: "catalog" });
   });
 }
 
 // What actually loaded (the worker may fall back): JSON {engine, model} or "".
 export function loadedModel() {
+  if (lfm3.active()) return lfm3.info();
   return loadedInfo ? JSON.stringify(loadedInfo) : "";
 }
 
 // What the last request actually sent: JSON {used, budget, dropped, shortened}
 // (tokens are estimates), or "" before the first request.
 export function lastContextInfo() {
+  if (lfm3.active()) return lfm3.context();
   return lastContext ? JSON.stringify(lastContext) : "";
 }
 
@@ -636,7 +655,8 @@ if (!globalThis.pocagiAgent) {
   globalThis.pocagiAgent = createAgentBridge({
     generate: (messagesJson, onToken, optionsJson) => generate(messagesJson, onToken, optionsJson),
     interrupt: () => interruptGeneration(),
-    loaded: () => loadedInfo,
+    // LFM3-Omni calls tools too: with it loaded, available() is true and generate() above routes to it.
+    loaded: () => (lfm3.active() ? lfm3.loadedInfo() : loadedInfo),
     createSearch: ({ settings }) =>
       createSearch({
         settings,
