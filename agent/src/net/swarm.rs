@@ -19,11 +19,23 @@
 //! signing key holds a grant; deadline in the future but not by more than
 //! [`MAX_TTL_MS`]; current session id; not seen before; sealed and openable.
 //! Then the `Authorizer` decides each tool call as usual.
+//!
+//! **Approvals on the owner's phone** (lane R6-approval-protocol, off unless
+//! [`SwarmConfig::owner`] is set). Each pending approval is sent, sealed, to
+//! every paired key with an Owner grant except the requester, as
+//! `Payload::Raw { model_hint: "pocagi-approval/1" }` in a `Kind::Task` whose
+//! `task_id` is the approval id; the body is [`approval::request_wire`]. The
+//! phone answers with a signed decision (`docs/R6-approval-proposal.md`) in the
+//! same kind of envelope, which passes the checks above and then those in
+//! [`approval::RemoteApprovals`]; the decision's approver must be the key that
+//! signed the envelope. The agent replies with a `Kind::Result`
+//! `{"v":1,"id","ok"[,"error"]}`.
 
+use crate::approval::{self, RemoteApprovals};
 use crate::audit::now_ms;
 use crate::mcp::McpServer;
 use crate::net::link::{SwarmLink, MAX_FRAME_BYTES};
-use crate::policy::{peer_to_hex, role_allows, PeerKey, PolicyEngine, Tool};
+use crate::policy::{peer_to_hex, role_allows, OwnerConsole, PeerKey, PolicyEngine, Role, Tool};
 use crate::proto::{Envelope, Kind, Lane, Payload, Peer, PeerId};
 use pocagi_swarm_core::crypto;
 use pocagi_swarm_core::identity::{parse_and_verify_pk, peer_id_from_public_key, sign_envelope, Identity};
@@ -42,6 +54,10 @@ use std::time::{Duration, Instant};
 pub const EXEC_CAP: &str = "exec:mcp/1";
 /// `Raw.model_hint` of an MCP message.
 pub const MCP_HINT: &str = "mcp-jsonrpc/1";
+/// `Raw.model_hint` of an approval request or decision.
+pub const APPROVAL_HINT: &str = "pocagi-approval/1";
+/// How often the pending approvals are checked for new ones to send.
+const APPROVAL_POLL: Duration = Duration::from_millis(200);
 /// A request may not claim to live longer than this; replay memory is as long.
 pub const MAX_TTL_MS: u64 = 5 * 60_000;
 
@@ -59,11 +75,14 @@ pub struct SwarmConfig {
     /// Team-room seal secret, if the paired browser is in a team room.
     pub room_secret: Option<[u8; 32]>,
     pub hello_interval: Duration,
+    /// Send pending approvals to the owner's paired phones and accept their
+    /// signed decisions. `None`: approvals stay with the local window only.
+    pub owner: Option<OwnerConsole>,
 }
 
 impl SwarmConfig {
     pub fn new(seed: [u8; 32]) -> SwarmConfig {
-        SwarmConfig { seed, nickname: "pocagi-agent".into(), room_secret: None, hello_interval: Duration::from_millis(HELLO_INTERVAL_MS) }
+        SwarmConfig { seed, nickname: "pocagi-agent".into(), room_secret: None, hello_interval: Duration::from_millis(HELLO_INTERVAL_MS), owner: None }
     }
 
     /// The public key a device pairs with.
@@ -136,6 +155,9 @@ struct State {
     refusals: (Instant, u32),
     in_flight: usize,
     replies: Sender<Reply>,
+    remote: Option<RemoteApprovals>,
+    /// Approval ids already sent on this link.
+    announced: std::collections::HashSet<String>,
 }
 
 fn run<C>(cfg: SwarmConfig, server: McpServer, grants: Option<PolicyEngine>, mut connect: C, stop: &AtomicBool)
@@ -146,10 +168,12 @@ where
     crypto::set_room_secret(cfg.room_secret);
     let me = Identity::from_bytes(&cfg.seed);
     let (tx, rx) = std::sync::mpsc::channel();
+    let session = random_hex();
+    let remote = cfg.owner.map(|c| RemoteApprovals::new(me.public_key_bytes(), session.clone(), c));
     let mut st = State {
         my_id: me.peer_id(),
         me,
-        session: random_hex(),
+        session,
         nickname: cfg.nickname,
         server,
         grants,
@@ -157,6 +181,8 @@ where
         refusals: (Instant::now(), 0),
         in_flight: 0,
         replies: tx,
+        remote,
+        announced: Default::default(),
     };
     let mut backoff = Duration::from_millis(250);
     while !stop.load(Ordering::SeqCst) {
@@ -179,12 +205,21 @@ where
 
 fn serve(st: &mut State, link: &mut dyn SwarmLink, rx: &Receiver<Reply>, hello_every: Duration, stop: &AtomicBool) -> std::io::Result<()> {
     let mut next_hello = Instant::now();
+    let mut next_poll = Instant::now();
+    // A new link: the phone may have missed what was sent on the old one.
+    st.announced.clear();
     while !stop.load(Ordering::SeqCst) {
         if Instant::now() >= next_hello {
             for frame in st.hellos() {
                 link.send(&frame)?;
             }
             next_hello = Instant::now() + hello_every;
+        }
+        if st.remote.is_some() && Instant::now() >= next_poll {
+            for frame in st.announce() {
+                link.send(&frame)?;
+            }
+            next_poll = Instant::now() + APPROVAL_POLL;
         }
         while let Ok(reply) = rx.try_recv() {
             st.in_flight = st.in_flight.saturating_sub(1);
@@ -193,7 +228,9 @@ fn serve(st: &mut State, link: &mut dyn SwarmLink, rx: &Receiver<Reply>, hello_e
             }
         }
         if let Some(text) = link.recv()? {
-            st.receive(&text);
+            if let Some(frame) = st.receive(&text) {
+                link.send(&frame)?;
+            }
         }
     }
     Ok(())
@@ -265,45 +302,116 @@ impl State {
         }
     }
 
-    fn receive(&mut self, text: &str) {
+    /// Handle one frame; returns a frame to send back at once, if any.
+    fn receive(&mut self, text: &str) -> Option<String> {
         // Not an envelope (hub control frame) or not for us: ignore.
-        let Some((env, verified, pk)) = parse_and_verify_pk(text) else { return };
+        let (env, verified, pk) = parse_and_verify_pk(text)?;
         if env.target.as_deref() != Some(self.my_id.as_str()) || env.origin == self.my_id {
-            return;
+            return None;
         }
         let (Ok(_), Some(pk)) = (verified, pk) else {
-            return self.refuse(&env.origin, "unsigned or bad signature");
+            return self.refuse_none(&env.origin, "unsigned or bad signature");
         };
         if !self.paired().iter().any(|(k, _)| *k == pk) {
-            return self.refuse(&env.origin, "unpaired peer");
+            return self.refuse_none(&env.origin, "unpaired peer");
         }
         // A paired peer's own gossip is not a request.
         if env.kind != Kind::Task {
-            return;
+            return None;
         }
         let now = now_ms();
         if env.is_expired(now) || env.deadline > now + MAX_TTL_MS {
-            return self.refuse(&env.origin, "expired or over-long deadline");
+            return self.refuse_none(&env.origin, "expired or over-long deadline");
         }
         if env.root_id != self.session {
-            return self.refuse(&env.origin, "stale session id");
+            return self.refuse_none(&env.origin, "stale session id");
         }
         self.seen.retain(|_, deadline| *deadline > now);
         let key = (env.origin.clone(), env.msg_id.clone());
         if self.seen.contains_key(&key) {
-            return self.refuse(&env.origin, "replayed message");
+            return self.refuse_none(&env.origin, "replayed message");
         }
         if self.seen.len() >= MAX_SEEN {
-            return self.refuse(&env.origin, "replay memory full");
+            return self.refuse_none(&env.origin, "replay memory full");
         }
-        let body = match crypto::open(&[&self.me], &pk, &env) {
-            Ok(Payload::Raw { bytes, model_hint }) if model_hint.as_deref() == Some(MCP_HINT) => String::from_utf8(bytes).ok(),
-            Ok(_) => return self.refuse(&env.origin, "not an MCP message"),
-            Err(_) => return self.refuse(&env.origin, "payload not sealed to this agent"),
+        let (body, is_approval) = match crypto::open(&[&self.me], &pk, &env) {
+            Ok(Payload::Raw { bytes, model_hint }) if model_hint.as_deref() == Some(MCP_HINT) => (String::from_utf8(bytes).ok(), false),
+            Ok(Payload::Raw { bytes, model_hint }) if model_hint.as_deref() == Some(APPROVAL_HINT) && self.remote.is_some() => {
+                (String::from_utf8(bytes).ok(), true)
+            }
+            Ok(_) => return self.refuse_none(&env.origin, "not an MCP message"),
+            Err(_) => return self.refuse_none(&env.origin, "payload not sealed to this agent"),
         };
-        let Some(body) = body else { return self.refuse(&env.origin, "not UTF-8") };
+        let Some(body) = body else { return self.refuse_none(&env.origin, "not UTF-8") };
         self.seen.insert(key, env.deadline);
+        if is_approval {
+            return self.decide(pk, &env.origin, env.task_id, &body);
+        }
         self.dispatch(pk, env.task_id, body);
+        None
+    }
+
+    fn refuse_none(&mut self, origin: &str, reason: &str) -> Option<String> {
+        self.refuse(origin, reason);
+        None
+    }
+
+    /// A phone's signed decision. Replies with the outcome, sealed to it.
+    fn decide(&mut self, from: PeerKey, origin: &str, task_id: String, body: &str) -> Option<String> {
+        let parsed = approval::WireDecision::parse(body);
+        let id = parsed.as_ref().map(|d| d.id.clone()).unwrap_or_default();
+        let outcome = match parsed {
+            Err(e) => Err(e),
+            // The envelope was signed by `from`; the decision must be its own.
+            Ok(d) if d.approver != from => Err(approval::ApprovalError::Malformed("approver is not the sender")),
+            Ok(_) => self.remote.as_mut()?.handle(body, now_ms()),
+        };
+        let reply = match &outcome {
+            Ok(_) => json!({ "v": 1, "id": id, "ok": true }),
+            Err(e) => {
+                self.refuse(origin, &format!("phone approval refused: {e:?}"));
+                json!({ "v": 1, "id": id, "ok": false, "error": format!("{e:?}") })
+            }
+        };
+        Some(self.seal_to(from, Kind::Result, task_id, APPROVAL_HINT, &reply.to_string()))
+    }
+
+    fn seal_to(&self, key: PeerKey, kind: Kind, task_id: String, hint: &str, body: &str) -> String {
+        let to = peer_id_from_public_key(&key);
+        let raw = Payload::Raw { bytes: body.as_bytes().to_vec(), model_hint: Some(hint.into()) };
+        let env = self.envelope(kind, Some(to.clone()), task_id, raw);
+        let env = crypto::seal(&self.me, env, &[(to, key)]);
+        sign_envelope(&self.me, env).to_json()
+    }
+
+    /// New pending approvals, one sealed request per Owner key that is not the
+    /// requester. Nothing while paused.
+    fn announce(&mut self) -> Vec<String> {
+        let (Some(remote), Some(g)) = (&self.remote, &self.grants) else { return Vec::new() };
+        if g.is_paused() || self.server.agent().is_paused() {
+            return Vec::new();
+        }
+        let pending = remote.console().pending();
+        self.announced.retain(|id| pending.iter().any(|p| &p.id == id));
+        let owners: Vec<PeerKey> =
+            g.granted_peers().into_iter().filter(|(_, role, _)| *role == Role::Owner).map(|(k, _, _)| k).collect();
+        let me = self.me.public_key_bytes();
+        let mut out = Vec::new();
+        for p in pending {
+            if self.announced.contains(&p.id) {
+                continue;
+            }
+            self.announced.insert(p.id.clone());
+            // A non-UTF-8 path cannot be shown or signed: local window only.
+            let Some(body) = approval::request_wire(&p, &me, &self.session) else { continue };
+            for k in owners.iter().filter(|k| **k != p.peer) {
+                let frame = self.seal_to(*k, Kind::Task, p.id.clone(), APPROVAL_HINT, &body);
+                if frame.len() <= MAX_FRAME_BYTES {
+                    out.push(frame);
+                }
+            }
+        }
+        out
     }
 
     fn dispatch(&mut self, from: PeerKey, task_id: String, body: String) {

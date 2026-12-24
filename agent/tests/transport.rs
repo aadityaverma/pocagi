@@ -5,7 +5,8 @@ use pocagi_agent::mcp::McpServer;
 use pocagi_agent::net::browser::BrowserGate;
 use pocagi_agent::net::link::{HubLink, SwarmLink};
 use pocagi_agent::net::secret::Token;
-use pocagi_agent::net::swarm::{self, SwarmConfig, SwarmHandle, EXEC_CAP, MCP_HINT};
+use pocagi_agent::approval::{self, Verdict, WireDecision};
+use pocagi_agent::net::swarm::{self, SwarmConfig, SwarmHandle, APPROVAL_HINT, EXEC_CAP, MCP_HINT};
 use pocagi_agent::policy::{Approver, GrantSpec, OwnerConsole, Policy, PolicyConfig, PolicyEngine, Role, SystemClock};
 use pocagi_agent::proto::{AuditEntry, Decision, Envelope, Identity, Kind, Payload};
 use pocagi_agent::ws::{bind_loopback, serve};
@@ -41,6 +42,11 @@ impl Drop for Fix {
 /// `policy`: authorise through `PolicyAuthorizer` with an approving owner at
 /// the machine; otherwise the default `DenyAll`.
 fn fix(policy: bool) -> Fix {
+    fix_with(policy, true)
+}
+
+/// `local_owner`: an owner at the machine approves everything at once.
+fn fix_with(policy: bool, local_owner: bool) -> Fix {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("root");
     std::fs::create_dir(&root).unwrap();
@@ -55,7 +61,7 @@ fn fix(policy: bool) -> Fix {
     let stop = Arc::new(AtomicBool::new(false));
     let (c, s) = (console.clone(), stop.clone());
     std::thread::spawn(move || {
-        while !s.load(Ordering::SeqCst) {
+        while local_owner && !s.load(Ordering::SeqCst) {
             for p in c.pending() {
                 let _ = c.approve(&p.id, Approver::LocalWindow);
             }
@@ -287,7 +293,12 @@ fn hub() -> Hub {
 }
 
 fn start_agent(f: &Fix, hub: &Hub, grants: bool) -> (SwarmHandle, [u8; 32]) {
+    start_agent_with(f, hub, grants, false)
+}
+
+fn start_agent_with(f: &Fix, hub: &Hub, grants: bool, phone_approvals: bool) -> (SwarmHandle, [u8; 32]) {
     let mut cfg = SwarmConfig::new(Identity::generate().to_bytes());
+    cfg.owner = phone_approvals.then(|| f.console.clone());
     cfg.hello_interval = Duration::from_millis(50);
     let key = cfg.public_key();
     let url = hub.url.clone();
@@ -528,4 +539,177 @@ fn revocation_stops_the_peer() {
     c.send(&session, "m1", &echo_call(1));
     f.wait_refusal("unpaired peer");
     assert_eq!(f.runs(), 0);
+}
+
+// ------------------------------------------------- approvals on the phone
+
+impl Client {
+    /// The next approval request sealed to us.
+    fn approval_request(&mut self, wait: Duration) -> Option<Value> {
+        let end = Instant::now() + wait;
+        while Instant::now() < end {
+            let Some((env, pk)) = self.next(end.saturating_duration_since(Instant::now())) else { break };
+            if env.kind == Kind::Task && env.target == Some(self.id.peer_id()) {
+                if let Ok(Payload::Raw { bytes, model_hint }) = crypto::open(&[&self.id], &pk, &env) {
+                    if model_hint.as_deref() == Some(APPROVAL_HINT) {
+                        let v: Value = serde_json::from_slice(&bytes).unwrap();
+                        assert_eq!(v["id"], env.task_id.as_str());
+                        return Some(v);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn send_decision(&mut self, session: &str, msg_id: &str, d: &WireDecision) {
+        let mut env = self.request(session, msg_id, "");
+        env.task_id = d.id.clone();
+        env.payload = Payload::Raw { bytes: d.to_wire().into_bytes(), model_hint: Some(APPROVAL_HINT.into()) };
+        let f = self.frame(env);
+        self.link.send(&f).unwrap();
+    }
+}
+
+/// The phone's side: sign a decision about what the agent showed us. The
+/// action is recomputed from the agent's own record, as the phone would from
+/// the request's fields; the test checks those fields match.
+fn phone_decision(f: &Fix, signer: &Identity, approver: [u8; 32], req: &Value, verdict: Verdict, nonce: u8) -> WireDecision {
+    let p = f.console.pending().into_iter().find(|p| p.id == req["id"].as_str().unwrap()).expect("pending");
+    assert_eq!(req["tool"], p.tool.name());
+    assert_eq!(req["command"].as_str(), p.args.command.as_deref());
+    assert_eq!(req["requester"], pocagi_agent::policy::hex_encode(&p.peer));
+    assert_eq!(req["expires_at_ms"], p.expires_at * 1000);
+    assert!(req.get("why").is_none());
+    let now = pocagi_agent::audit::now_ms();
+    let mut d = WireDecision {
+        agent_key: pocagi_agent::policy::peer_from_hex(req["agent_key"].as_str().unwrap()).unwrap(),
+        approver,
+        id: p.id.clone(),
+        action: approval::action_digest(&p).unwrap(),
+        verdict,
+        nonce: [nonce; 16],
+        issued_at_ms: now,
+        deadline_ms: (now + 60_000).min(p.expires_at * 1000),
+        session: req["session"].as_str().unwrap().into(),
+        sig: [0; 64],
+    };
+    let sk = ed25519_dalek::SigningKey::from_bytes(&signer.to_bytes());
+    d.sig = ed25519_dalek::Signer::sign(&sk, &approval::signed_bytes(&d)).to_bytes();
+    d
+}
+
+#[test]
+fn owner_phone_approves_a_command_over_the_hub() {
+    let f = fix_with(true, false);
+    let hub = hub();
+    let (phone, member) = (Identity::generate(), Identity::generate());
+    let phone_key = phone.public_key_bytes();
+    f.grant(phone_key, Role::Owner);
+    f.grant(member.public_key_bytes(), Role::Operator);
+    let (_agent, key) = start_agent_with(&f, &hub, true, true);
+    let mut m = Client::new(member, &hub, key);
+    let mut p = Client::new(phone, &hub, key);
+    let session = m.hello().session;
+
+    m.send(&session, "m1", &echo_call(1));
+    let req = p.approval_request(LONG).expect("the phone got no approval request");
+    assert_eq!(req["session"], session.as_str());
+    assert_eq!(req["agent_key"], pocagi_agent::policy::hex_encode(&key));
+    let d = phone_decision(&f, &p.id, phone_key, &req, Verdict::Approve, 1);
+    p.send_decision(&session, "p1", &d);
+    let ack: Value = serde_json::from_str(&p.reply(LONG).expect("no ack")).unwrap();
+    assert_eq!(ack, json!({"v": 1, "id": d.id, "ok": true}));
+    assert_echoed(&m.reply(LONG).expect("the command never ran"));
+
+    // The hub saw neither the command nor the decision in the clear.
+    let seen = hub.log.lock().unwrap().join("\n");
+    for secret in [MARK, "run_command", "approve", "\"verdict\""] {
+        assert!(!seen.contains(secret), "hub saw {secret:?}");
+    }
+}
+
+#[test]
+fn phone_deny_and_forged_decisions() {
+    let f = fix_with(true, false);
+    let hub = hub();
+    let (phone, member, other) = (Identity::generate(), Identity::generate(), Identity::generate());
+    let phone_key = phone.public_key_bytes();
+    f.grant(phone_key, Role::Owner);
+    f.grant(member.public_key_bytes(), Role::Operator);
+    f.grant(other.public_key_bytes(), Role::Operator);
+    let (_agent, key) = start_agent_with(&f, &hub, true, true);
+    let mut m = Client::new(member, &hub, key);
+    let mut p = Client::new(phone, &hub, key);
+    let mut o = Client::new(other, &hub, key);
+    let session = m.hello().session;
+
+    m.send(&session, "m1", &echo_call(1));
+    let req = p.approval_request(LONG).expect("no approval request");
+    // Only Owner keys are asked.
+    assert!(o.approval_request(SHORT).is_none());
+
+    // Another paired peer forwards the phone's signed decision as its own.
+    let d = phone_decision(&f, &p.id, phone_key, &req, Verdict::Approve, 1);
+    o.send_decision(&session, "o1", &d);
+    let ack: Value = serde_json::from_str(&o.reply(LONG).expect("no ack")).unwrap();
+    assert_eq!(ack["ok"], false);
+    assert!(ack["error"].as_str().unwrap().contains("approver is not the sender"));
+    // An Operator signs for itself: not an Owner.
+    let d = phone_decision(&f, &o.id, o.id.public_key_bytes(), &req, Verdict::Approve, 2);
+    o.send_decision(&session, "o2", &d);
+    let ack: Value = serde_json::from_str(&o.reply(LONG).expect("no ack")).unwrap();
+    assert!(ack["error"].as_str().unwrap().contains("NotOwner"), "{ack}");
+
+    let d = phone_decision(&f, &p.id, phone_key, &req, Verdict::Deny, 3);
+    p.send_decision(&session, "p1", &d);
+    let ack: Value = serde_json::from_str(&p.reply(LONG).expect("no ack")).unwrap();
+    assert_eq!(ack["ok"], true);
+    let v: Value = serde_json::from_str(&m.reply(LONG).expect("no reply")).unwrap();
+    assert_ne!(v["result"]["isError"], false, "a denied command ran: {v}");
+    assert!(v["result"]["structuredContent"]["output"].is_null(), "a denied command ran: {v}");
+    // A second decision for the same request is refused.
+    let d = phone_decision_late(&p.id, phone_key, &d);
+    p.send_decision(&session, "p2", &d);
+    let ack: Value = serde_json::from_str(&p.reply(LONG).expect("no ack")).unwrap();
+    assert!(ack["error"].as_str().unwrap().contains("NotPending"), "{ack}");
+}
+
+/// The same decision with a fresh nonce and signature.
+fn phone_decision_late(signer: &Identity, approver: [u8; 32], d: &WireDecision) -> WireDecision {
+    let mut d = d.clone();
+    d.approver = approver;
+    d.nonce = [77; 16];
+    let sk = ed25519_dalek::SigningKey::from_bytes(&signer.to_bytes());
+    d.sig = ed25519_dalek::Signer::sign(&sk, &approval::signed_bytes(&d)).to_bytes();
+    d
+}
+
+#[test]
+fn without_phone_approvals_nothing_is_sent_and_decisions_are_refused() {
+    let f = fix_with(true, false);
+    let hub = hub();
+    let (phone, member) = (Identity::generate(), Identity::generate());
+    f.grant(phone.public_key_bytes(), Role::Owner);
+    f.grant(member.public_key_bytes(), Role::Operator);
+    let (_agent, key) = start_agent(&f, &hub, true);
+    let mut m = Client::new(member, &hub, key);
+    let mut p = Client::new(phone, &hub, key);
+    let session = m.hello().session;
+    m.send(&session, "m1", &echo_call(1));
+    assert!(p.approval_request(Duration::from_secs(1)).is_none());
+    let d = WireDecision {
+        agent_key: key,
+        approver: p.id.public_key_bytes(),
+        id: "x".into(),
+        action: [0; 32],
+        verdict: Verdict::Approve,
+        nonce: [1; 16],
+        issued_at_ms: 0,
+        deadline_ms: 0,
+        session: session.clone(),
+        sig: [0; 64],
+    };
+    p.send_decision(&session, "p1", &d);
+    f.wait_refusal("not an MCP message");
 }

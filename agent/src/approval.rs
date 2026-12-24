@@ -286,6 +286,11 @@ impl RemoteApprovals {
         RemoteApprovals { agent_key, session, console, seen: HashMap::new() }
     }
 
+    /// The policy console decisions are applied to.
+    pub fn console(&self) -> &OwnerConsole {
+        &self.console
+    }
+
     /// Parse, check (steps 0–10) and apply (step 11) one decision.
     pub fn handle(&mut self, text: &str, now_ms: u64) -> Result<Verdict, ApprovalError> {
         let d = WireDecision::parse(text)?;
