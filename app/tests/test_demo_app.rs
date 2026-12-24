@@ -49,6 +49,12 @@ fn test_demo_app() {
             Anchor::Rendering => {
                 continue;
             }
+            // The CV tab holds personal details and changes with every CV edit: open it (a crash still fails the
+            // test) but keep no image of it.
+            Anchor::Cv => {
+                harness.run_steps(4);
+                continue;
+            }
             // We don't want to rely on a network connection for tests
             #[cfg(feature = "http")]
             Anchor::Http => {
