@@ -1185,6 +1185,8 @@ impl ChatApp {
             // Each control is enabled on its own: a scope around several of them is placed as one
             // block in a wrapped row, so it took a whole line and pushed the rest down.
             let free = !self.generating;
+            #[cfg(all(feature = "market-test", target_arch = "wasm32"))]
+            ui.hyperlink_to("Account & wallet", "/market");
             ui.add_enabled(free, egui::Checkbox::new(&mut self.ui_mode, "Generative UI"))
                 .on_hover_text("Ask for structured output and render it as widgets");
             ui.add_enabled(
@@ -1352,7 +1354,11 @@ impl ChatApp {
         ui.selectable_value(&mut priority, false, "Free swarm")
             .on_hover_text("Peers answer for free, in the shared queue.");
         ui.selectable_value(&mut priority, true, "Priority")
-            .on_hover_text("Peers that sell their idle GPU answer first, for mock or test credits.");
+            .on_hover_text(if cfg!(feature = "market-live") {
+                "Priority uses your purchased credits for metered peer inference."
+            } else {
+                "Peers that sell their idle GPU answer first, for mock or test credits."
+            });
         ui.weak(format!("{} credits", crate::apps::swarm::paid::credits(v.balance_mc)));
         if priority != v.buying_priority {
             session.borrow_mut().set_priority(priority);

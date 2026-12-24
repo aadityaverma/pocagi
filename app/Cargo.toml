@@ -37,6 +37,8 @@ swarm-sealed = ["swarm-signed", "pocagi-swarm-core/swarm-sealed"]
 # Needs signatures for vouchers and receipts and leases for the Assign handshake.
 # Off: wire types still parse (fields default) and everything is served as Free.
 swarm-paid = ["swarm-leases", "swarm-signed"]
+market-test = ["swarm-paid"]
+market-live = ["market-test"]
 # URL test hooks that make a node misbehave or pace itself (`garbage=1`, `tok_per_s=`), each also needing
 # `test=1`. OFF in release builds: build.sh adds it only when POCAGI_TEST_HOOKS=1 (browser suites).
 test-hooks = []

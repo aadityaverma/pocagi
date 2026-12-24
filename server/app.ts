@@ -1,4 +1,6 @@
 import { serve } from "bun";
+import { stat as fileStat } from "node:fs/promises";
+import { marketServer } from "./market.js";
 import { join, normalize } from "path";
 import { handleShare } from "./share_api.ts";
 import { proxyDecision } from "../src/proxy_policy.js";
@@ -30,7 +32,7 @@ const POCAGI_HOSTS = [
 const ALLOW_LOCAL = process.env.POCAGI_ALLOW_LOCALHOST === "1";
 
 function isPocagiHost(host: string): boolean {
-  if (ALLOW_LOCAL && (host === "127.0.0.1" || host === "localhost" || host.startsWith("127.0.0.1:"))) {
+  if (ALLOW_LOCAL && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) {
     return true;
   }
   return POCAGI_HOSTS.some((candidate) => host.includes(candidate));
@@ -61,7 +63,7 @@ async function serveFile(req: Request, root: string, path: string): Promise<Resp
   const file = Bun.file(full);
   if (!(await file.exists())) return null;
 
-  const stat = await file.stat();
+  const stat = await fileStat(full);
   const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
   const lastModified = new Date(stat.mtimeMs).toUTCString();
 
@@ -113,11 +115,19 @@ const MAX_ENVELOPE_BYTES = 256 * 1024;
 
 let swarmMembers = 0;
 
+if (process.env.POCAGI_MARKET === "live") throw new Error("Use the isolated marketplace service");
+const market = process.env.POCAGI_MARKET ? marketServer() : null;
 const server = serve({
+  ...(market ? { hostname: "127.0.0.1", maxRequestBodySize: 65536 } : {}),
   port: Number(process.env.PORT ?? 80),
   async fetch(req, server) {
     const url = new URL(req.url);
     const host = req.headers.get("host") || "";
+    if (market) {
+      if (!["127.0.0.1:" + server.port, "localhost:" + server.port].includes(host)) return new Response(null, { status: 403 });
+      const response = await market(req, url);
+      if (response) return response;
+    }
 
     if (isPocagiHost(host) && url.pathname === "/swarm") {
       // Must be same-origin as the page: the page is HTTPS, so this rides the

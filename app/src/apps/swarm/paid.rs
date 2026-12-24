@@ -36,6 +36,16 @@ pub fn credits(mc: u64) -> String {
 /// The mock rail's name in vouchers, bids and `accepted_rails`.
 pub const MOCK_RAIL: &str = "mock";
 
+/// The rail used when no [`Rail`] is set: the mock rail, or in a market build its hosted
+/// wallet. Distinct names, so a test or mock peer cannot bid on a paid task.
+pub const WALLET_RAIL: &str = if cfg!(all(feature = "market-live", target_arch = "wasm32")) {
+    "pocagi-live"
+} else if cfg!(all(feature = "market-test", target_arch = "wasm32")) {
+    "pocagi-test"
+} else {
+    "mock"
+};
+
 // --------------------------------------------------------------------- rail
 
 /// A payment method that needs its own signatures (the mock rail has none). Calls are
@@ -62,7 +72,7 @@ pub trait Rail {
 pub enum WalletCall {
     Balance,
     /// Hold `amount_mc` for a channel the buyer just opened.
-    Reserve { channel_id: String, amount_mc: u64 },
+    Reserve { channel_id: String, amount_mc: u64, voucher: Option<Box<super::proto::Voucher>> },
     /// Buyer: debit the highest-seq receipt (`None`: nothing was signed) and
     /// release the rest of the hold. The rail adapter reads the receipt opaquely.
     Settle { channel_id: String, final_receipt_json: Option<String> },
@@ -139,7 +149,7 @@ impl Wallet for MockWallet {
     fn call(&mut self, c: WalletCall) -> WalletResult {
         match c {
             WalletCall::Balance => WalletResult::Balance(self.balance_mc.saturating_sub(self.held())),
-            WalletCall::Reserve { channel_id, amount_mc } => {
+            WalletCall::Reserve { channel_id, amount_mc, .. } => {
                 let free = self.balance_mc.saturating_sub(self.held());
                 let ok = free >= amount_mc && !self.holds.contains_key(&channel_id);
                 if ok {
@@ -397,7 +407,7 @@ impl Default for PaidState {
 impl PaidState {
     /// The one rail this peer trades on. Peers on another rail serve each other as Free.
     pub(crate) fn rail_id(&self) -> String {
-        self.rail.as_ref().map_or_else(|| MOCK_RAIL.to_owned(), |r| r.id())
+        self.rail.as_ref().map_or_else(|| WALLET_RAIL.to_owned(), |r| r.id())
     }
 
     /// The rail can move money for this peer (the mock always can).

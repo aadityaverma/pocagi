@@ -38,6 +38,10 @@ done
 cd "$(dirname "$0")"
 
 [ -f "$LOCAL_DIR/index.html" ] || { echo "ERROR: $LOCAL_DIR/index.html missing; run build.sh first" >&2; exit 1; }
+if grep -q 'pocagi-live' "$LOCAL_DIR/billing_bridge.js" && [ "${POCAGI_PUBLIC_MARKET:-0}" != 1 ]; then
+  echo "Public marketplace release disabled." >&2
+  exit 1
+fi
 BUILD=$(grep -o 'egui_demo_app\.js?v=[0-9]*' "$LOCAL_DIR/index.html" | head -1 | cut -d= -f2 || true)
 [ -n "$BUILD" ] || { echo "ERROR: no build version in $LOCAL_DIR/index.html" >&2; exit 1; }
 # A sw.js with release pins installs only if the origin serves that build's signed manifest (R0 10.6.1).

@@ -921,9 +921,10 @@ impl Core {
             return;
         };
         agent.enable_paid(super::swarm::identity::Identity::from_bytes(&seed));
-        #[cfg(target_arch = "wasm32")]
+        // A market build pays through its hosted wallet, never an on-chain tab.
+        #[cfg(all(target_arch = "wasm32", not(feature = "market-test")))]
         agent.set_rail(super::billing_bridge::host_rail());
-        if query_param(&search, "test").as_deref() == Some("1") {
+        if !cfg!(feature = "market-live") && query_param(&search, "test").as_deref() == Some("1") {
             if let Some(p) = query_param(&search, "sell") {
                 self.sell_price_mc = p.parse().ok().filter(|p| *p > 0).unwrap_or(DEFAULT_SELL_PRICE_MC);
                 agent.set_sell(Some(self.sell_price_mc));
@@ -1650,7 +1651,7 @@ impl SwarmDemo {
     }
 
     fn swarm_test_mode() -> bool {
-        query_param(&Self::swarm_search(), "test").as_deref() == Some("1")
+        !cfg!(feature = "market-live") && query_param(&Self::swarm_search(), "test").as_deref() == Some("1")
     }
 
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
@@ -1836,6 +1837,9 @@ impl SwarmDemo {
     /// harness with plain DOM reads. The app clears the action query after use.
     #[cfg(target_arch = "wasm32")]
     fn poll_test_ui(&mut self, ctx: &egui::Context) {
+        if cfg!(feature = "market-live") {
+            return;
+        }
         let Some(win) = web_sys::window() else {
             return;
         };
@@ -2130,7 +2134,13 @@ impl SwarmDemo {
                     }) / 1000.0;
                     let a = ui
                         .checkbox(&mut sell, "Sell idle GPU")
-                        .on_hover_text("Serve the Priority lane for mock or test credits: not money. Free requests are always served.");
+                        .on_hover_text(if cfg!(feature = "market-live") {
+                            "Serve Priority requests. Check settlement and payout availability in your compute wallet."
+                        } else if cfg!(feature = "market-test") {
+                            "Test only. View settled earnings and simulate withdrawals in the compute wallet."
+                        } else {
+                            "Serve the Priority lane for mock or test credits: not money. Free requests are always served."
+                        });
                     let b = ui
                         .add_enabled(
                             !sell,
@@ -2140,14 +2150,26 @@ impl SwarmDemo {
                     if a.changed() || b.changed() {
                         core.set_selling(sell, (price * 1000.0).round() as u32);
                     }
-                    let unit = if v.test_chain { "test credits (no value)" } else { "mock credits (reset per browser)" };
-                    ui.label(format!(
-                        "balance {} {unit} · answered {} priority, {} free · earned {}",
-                        super::swarm::paid::credits(v.balance_mc),
-                        v.served_priority,
-                        v.served_free,
-                        super::swarm::paid::credits(v.earned_mc),
-                    ));
+                    #[cfg(feature = "market-test")]
+                    {
+                        ui.label(format!("{} credits available", super::swarm::paid::credits(v.balance_mc)));
+                        ui.hyperlink_to("Compute wallet", if v.selling && Self::swarm_search().contains("wallet=provider") {
+                            "/market?wallet=provider"
+                        } else {
+                            "/market"
+                        });
+                    }
+                    #[cfg(not(feature = "market-test"))]
+                    {
+                        let unit = if v.test_chain { "test credits (no value)" } else { "mock credits (reset per browser)" };
+                        ui.label(format!(
+                            "balance {} {unit} · answered {} priority, {} free · earned {}",
+                            super::swarm::paid::credits(v.balance_mc),
+                            v.served_priority,
+                            v.served_free,
+                            super::swarm::paid::credits(v.earned_mc),
+                        ));
+                    }
                 }
                 if ui.button("+ session").clicked() {
                     let id = self.next_session_id;

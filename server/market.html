@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocagi | Compute wallet</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f0;color:#172e28;font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:24px clamp(16px,4vw,44px) 60px}
+header,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-bottom:22px;border-bottom:1px solid #cbd4cd}header strong{font-size:24px;letter-spacing:-1px}
+small,#mode{font:600 12px/1.5 monospace;letter-spacing:1px;text-transform:uppercase}
+#mode{background:#e2ebcd;padding:6px 12px;border-radius:20px}
+h1{font-size:clamp(30px,5vw,46px);letter-spacing:-1.8px;margin:26px 0 4px}
+h2{font-size:20px;margin:0}p{color:#55665f;margin:6px 0 18px}
+section{padding:24px 0;border-bottom:1px solid #cbd4cd}
+.summary,#packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.summary{padding:24px;background:#143e36;color:white;border-radius:14px}
+output{display:block;font-size:32px;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+button,a{font:inherit;font-weight:600;background:#164d41;color:white;border:0;border-radius:8px;padding:11px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,a:hover{filter:brightness(1.15)}button:focus-visible,a:focus-visible{outline:3px solid #ce9034}
+button:disabled{opacity:.5;cursor:default}#packs button{background:white;border:1px solid #cbd4cd;text-align:left;color:#143e36}
+#packs button:hover{background:#e7f4d5;border-color:#719e6c}#packs b{font-size:22px;display:block}
+#status{color:#8b3912;min-height:24px}#history div,#pending div{padding:12px 0;border-top:1px solid #dbe0da}
+#history time{color:#65746d;font-size:13px}#refresh{background:transparent;color:inherit;text-decoration:underline}
+#receipt{border:1px solid #cbd4cd;border-radius:14px;padding:clamp(14px,3vw,24px);background:white}
+#receipt h2{margin:6px 0;font-size:23px}#receipt p{margin-bottom:12px}
+#receipt-state{background:#fff0ce;color:#69440d;padding:5px 12px;border-radius:20px;font-weight:600;font-size:14px}
+#receipt-state[data-state=processed]{background:#dff2e5;color:#19573b}
+#receipt-state[data-state=failed]{background:#ffe1d9;color:#8b3912}
+#steps{list-style:none;padding:0;margin:16px 0;border-block:1px solid #e2e7e2}
+#steps li{padding:10px 0;gap:4px 15px}#steps li strong:before{content:"";display:inline-block;width:8px;height:8px;background:#287757;border-radius:50%;margin-right:10px}
+#steps time,#checked{font-size:13px;color:#54665d}summary{cursor:pointer;font-weight:600}
+#references{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px}
+#references dd{font-family:monospace;overflow-wrap:anywhere;margin:0}
+#receipt button,#history button{color:#185447;background:transparent;text-decoration:underline;padding:6px 0}
+#account{background:#fff;border:1px solid #cbd4cd;border-radius:14px;padding:18px;margin:18px 0}
+#account-copy{flex:1 1 280px;overflow-wrap:anywhere}
+#account p{font-size:14px;margin:4px 0;color:#465f55}
+#account h2{font-size:17px}
+#account button[hidden],[hidden]{display:none!important}
+#auth-actions button{font-size:14px}
+#auth-actions{max-width:100%}
+#consent{display:block;font-size:14px;margin:14px 0;max-width:560px}
+#consent input{accent-color:#164d41;vertical-align:middle}
+#auth-note{overflow-wrap:anywhere}
+.row>*{min-width:0}#totals{font-variant-numeric:tabular-nums}#receipt:focus{outline:2px solid #719e6c}
+</style>
+<main>
+<header><strong>pocagi / compute</strong><span id="mode">Connecting</span></header>
+<h1>Compute wallet</h1>
+<p id="notice">Checking wallet availability…</p>
+<section id="account" hidden>
+  <div class="row">
+    <div id="account-copy">
+      <h2 id="account-title">Guest wallet</h2>
+      <p id="account-description"></p>
+    </div>
+    <div id="auth-actions">
+      <button id="start-login" hidden>Sign in or create account</button>
+      <button id="logout" hidden>Sign out</button>
+    </div>
+  </div>
+  <div id="login-panel" hidden>
+    <p>First sign-in creates your Pocagi account. Only your verified identity is used. Chats, local models and files stay on this device.</p>
+    <label id="consent" hidden><input type="checkbox" id="attach"> Attach this guest wallet, including its private receipts and simulated activity, if I’m creating a new account. Existing accounts never merge.</label>
+    <div id="google-button"></div>
+    <p id="auth-note" role="status"></p>
+  </div>
+</section>
+<div id="wallet-content" hidden>
+<div class="summary">
+<div><small>Available credits</small><output id="balance"></output></div>
+<div><small>Reserved</small><output id="held"></output></div>
+<div><small>Provider earnings</small><output id="earned"></output></div>
+</div>
+<div id="status" role="status"></div>
+<section id="receipt" hidden tabindex="-1" aria-labelledby="receipt-title">
+  <div class="row"><small>Live payment · Razorpay</small><span id="receipt-state" role="status"></span></div>
+  <h2 id="receipt-title">₹1 payment verification</h2>
+  <p id="explain"></p>
+  <div id="totals" class="row"></div>
+  <ol id="steps"></ol>
+  <details><summary>Payment and refund references</summary>
+    <dl id="references"></dl>
+    <button type="button" id="copy">Copy references</button>
+  </details>
+  <div class="row"><span id="checked"></span><button type="button" id="recheck">Refresh receipt</button></div>
+</section>
+<section><h2>Buy inference credits</h2>
+<p>Peers set their own rates. At 40 millicredits per 1,000 tokens, 1 credit buys up to 25,000 billed tokens. Partial charges round up to a millicredit.</p>
+<div id="packs"></div></section>
+<section id="peer" hidden><h2 id="peer-title">Test a Priority request</h2>
+<p id="guide">Open the provider first, then join as a buyer and submit a prompt. This local room uses a stub model, not a live GPU.</p>
+<p><a id="second" style="display:none" href="/market?wallet=provider" target="_blank" rel="noopener">Open separate provider wallet</a></p>
+<div class="row"><a id="buyer" href="/?test=1&anchor=swarm&action=connect&paid=1&plan_first=0&room=e2e-72617a6f7270&priority=1&max_price=40">Join as buyer</a>
+<button id="join">Accept test terms &amp; enable provider</button>
+<a id="serve" hidden style="display:none" href="/?test=1&anchor=swarm&action=connect&paid=1&plan_first=0&room=e2e-72617a6f7270&sell=40">Serve at 40 mc / 1k</a></div>
+</section>
+<section><h2>Provider withdrawals</h2>
+<p id="rules">Only settled earnings qualify.</p>
+<button id="withdraw" disabled>Withdraw earnings</button><div id="pending"></div></section>
+<section><div class="row"><h2>Wallet activity</h2><button id="refresh">Refresh</button></div><div id="history"></div></section>
+</div>
+</main>
+<script type="module">
+const el = id => document.getElementById(id);
+const second = new URLSearchParams(location.search).get("wallet")==="provider";
+if(second){
+  document.querySelector("h1").textContent="Provider wallet";
+  el("serve").href+="&wallet=provider";
+  el("packs").closest("section").hidden=true;
+  el("buyer").style.display="none";
+}
+const credits = mc => (mc/1000).toLocaleString("en-IN",{maximumFractionDigits:3});
+const rupees = p => (p/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
+async function api(op, fields={}) {
+  const res = await fetch(second?"/api/market/provider":"/api/market",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...fields,op})});
+  if(res.status===401){el("wallet-content").hidden=true;throw new Error("Sign in again to access this wallet.");}
+  if(!res.ok) throw new Error("Wallet request declined. Refresh to check the balance.");
+  return res.json();
+}
+const accountChannel = typeof BroadcastChannel==="function" ? new BroadcastChannel("pocagi-account") : null;
+function changedAccount(){
+  el("wallet-content").hidden=true;
+  accountChannel?.postMessage("changed");
+  location.reload();
+}
+if(accountChannel&&!second) accountChannel.onmessage=()=>location.reload();
+async function setupAccount(){
+  if(second)return true;
+  const auth=await api("identity");
+  el("account").hidden=false;
+  const user=auth.account;
+  el("account-title").textContent=user?user.email:auth.required?"Sign in to Pocagi":"Guest wallet";
+  el("account-description").textContent=user?
+    "Pocagi ID "+user.id+" · Credits, earnings and receipts follow this account.":
+    auth.enabled?"Use Google to access one wallet across devices. Signing up does not issue credits.":
+    "Saved in this browser only. Google sign-in is awaiting configuration.";
+  el("logout").hidden=!user;
+  el("start-login").hidden=!!user||!auth.enabled;
+  el("logout").onclick=async()=>{
+    try{await api("logout");changedAccount();}
+    catch{el("account-description").textContent="Could not sign out. Please retry.";}
+  };
+  el("start-login").onclick=async()=>{
+    el("login-panel").hidden=false;
+    el("start-login").disabled=true;
+    el("auth-note").textContent="Preparing Google sign-in…";
+    const fail=()=>{
+      el("auth-note").textContent="Google sign-in could not be verified. Retry to get a fresh sign-in request.";
+      el("start-login").disabled=false;
+      el("start-login").textContent="Retry sign-in";
+    };
+    try{
+      const start=await api("googleStart");
+      el("consent").hidden=!auth.attachable;
+      if(!window.google?.accounts?.id)await new Promise((resolve,reject)=>{
+        const script=document.createElement("script");
+        script.src="https://accounts.google.com/gsi/client";
+        script.onload=resolve;script.onerror=reject;document.head.append(script);
+      });
+      google.accounts.id.initialize({client_id:start.clientId,nonce:start.nonce,auto_select:false,
+        callback:async response=>{
+          try{
+            el("auth-note").textContent="Verifying your account…";
+            await api("googleFinish",{credential:response.credential,attach:auth.attachable&&el("attach").checked});
+            changedAccount();
+          }catch{fail();}
+        }});
+      el("google-button").replaceChildren();
+      google.accounts.id.renderButton(el("google-button"),{theme:"outline",size:"large",text:"continue_with",type:"standard"});
+      el("auth-note").textContent="Choose your Google account to continue.";
+    }catch{fail();}
+  };
+  if(!user&&auth.required){
+    el("mode").textContent="Sign in required";
+    el("notice").textContent="Free chat is available without a wallet.";
+    return false;
+  }
+  return true;
+}
+let busy=false;
+async function run(fn) {
+  if(busy) return;
+  busy=true;
+  el("status").textContent="Working…";
+  try { const message=await fn(); await refresh(); el("status").textContent=message||""; }
+  catch(e) { el("status").textContent=e.message; }
+  finally { busy=false; }
+}
+async function buy(pack) {
+  const order=await api("order",{pack});
+  if(!order.key) {
+    await api("confirm",{id:order.id,simulate:true});
+    return "Simulated purchase complete. No payment was sent.";
+  }
+  if(!window.Razorpay) await new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src="https://checkout.razorpay.com/v1/checkout.js";
+    s.onload=resolve;s.onerror=()=>reject(new Error("Checkout could not load."));document.head.append(s);
+  });
+  const result=await new Promise((resolve,reject)=>{
+    const checkout=new Razorpay({key:order.key,order_id:order.id,amount:order.amount,currency:"INR",
+      name:"Pocagi",description:"Test inference credits",handler:resolve,
+      modal:{ondismiss:()=>reject(new Error("Checkout closed. Check activity before retrying."))}});
+    checkout.open();
+  });
+  await api("confirm",{...result,id:order.id});
+  return "Capture verified. Credits added.";
+}
+function button(label,fn) {
+  const b=document.createElement("button"); b.textContent=label;b.onclick=()=>run(fn);return b;
+}
+const when=ms=>new Date(ms).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"})+" IST";
+function renderReceipt(r){
+  el("receipt").hidden=!r;
+  if(!r)return;
+  const states={
+    created:["Awaiting payment","No payment has been confirmed."],
+    expired:["Expired","This checkout expired without a payment."],
+    cancelled:["Cancelled","This checkout was cancelled."],
+    captured:["Payment captured","Razorpay confirmed the payment. No refund has been recorded."],
+    pending:["Refund pending","Razorpay accepted the refund. Processing is not yet complete. Do not pay again."],
+    processed:["Refund processed","Razorpay processed the full refund to the original payment method. Check your bank statement to confirm receipt."],
+    failed:["Refund failed","The refund failed. Contact support with the references below. Do not pay again."]
+  };
+  const [label,message]=states[r.status]||["Checking status","Payment status is not confirmed."];
+  el("receipt-state").textContent=label;
+  el("receipt-state").dataset.state=r.status;
+  el("explain").textContent=message+" This was a verification, not a credit purchase. No tokens were issued.";
+  const returned=r.status==="processed"?r.amount:0;
+  const paid=r.paymentId?r.amount:0;
+  el("totals").replaceChildren(...[["Paid",paid],["Refunded",returned],["Net paid",paid-returned]].map(([name,amount])=>{
+    const b=document.createElement("strong");b.textContent=name+" "+rupees(amount);return b;
+  }));
+  el("steps").replaceChildren();
+  function step(label,ms){
+    const li=document.createElement("li");li.className="row";
+    const text=document.createElement("strong");text.textContent=label;
+    const time=document.createElement("time");time.dateTime=new Date(ms).toISOString();time.textContent=when(ms);
+    li.append(text,time);el("steps").append(li);
+  }
+  step("Checkout created",r.created*1000);
+  if(r.paymentId)step((r.method||"").toUpperCase()+" payment · captured",r.paid*1000);
+  if(r.refundId)step("Full refund requested",r.requested*1000);
+  if(["processed","failed"].includes(r.status))step(label+" · verified by",r.checked);
+  const refs=[["Reference",r.reference],["Order ID",r.orderId],["Payment ID",r.paymentId],["Refund ID",r.refundId]].filter(([,v])=>v);
+  el("references").replaceChildren();
+  for(const [name,value] of refs){
+    const dt=document.createElement("dt"),dd=document.createElement("dd");
+    dt.textContent=name;dd.textContent=value;el("references").append(dt,dd);
+  }
+  el("copy").onclick=async()=>{
+    try { await navigator.clipboard.writeText(refs.map(pair=>pair.join(": ")).join("\n"));el("copy").textContent="References copied"; }
+    catch { el("copy").textContent="Select the references above to copy"; }
+  };
+  el("checked").textContent="Last synced from Razorpay: "+when(r.checked);
+}
+el("recheck").onclick=()=>run(async()=>{});
+async function refresh(){
+  const s=await api("state");
+  el("wallet-content").hidden=false;
+  const sim=s.mode==="simulate";
+  if(sim&&!second) el("second").style.display="inline-block";
+  if(!sim) el("guide").textContent="Use another browser profile for the provider. The local room uses a stub model.";
+  const live=s.mode==="live";
+  el("mode").textContent=live?"Live wallet":sim?"Local simulation":"Razorpay test";
+  el("notice").textContent=live?"Real payments. Purchased credits can only be spent on inference.":"No real charges or payouts. Test credits have no cash value.";
+  if(s.verification&&!live)el("notice").textContent="Balances and packs are simulated. The separate ₹1 verification receipt shows a real payment.";
+  renderReceipt(s.verification);
+  el("peer").hidden=false;
+  if(live){
+    el("peer-title").textContent="Priority inference";
+    el("buyer").href="/?paid=1#llmchat";
+    el("serve").href="/?paid=1&anchor=swarm";
+    el("serve").textContent="Open provider settings";
+    el("join").textContent="Request provider approval";
+    el("guide").textContent="Select Priority in chat to spend credits. " +
+      (s.provider&&!s.approved ? "Provider approval pending. Wallet ID: "+s.walletId : "");
+    el("guide").style.overflowWrap="anywhere";
+  }
+  for(const k of ["balance","held","earned"]) el(k).textContent=credits(s[k+"_mc"]);
+  el("packs").replaceChildren(...s.packs.map((p,i)=>{
+    const b=button((live?"Pay ":sim?"Simulate ":"Test checkout · ")+rupees(p.amount),()=>buy(i));
+    const t=document.createElement("b");t.textContent=credits(p.mc)+" credits";b.prepend(t);return b;
+  }));
+  if(!s.packs.length) el("packs").textContent="Credit purchases are disabled.";
+  el("join").style.display=s.provider||(sim&&!second)?"none":"inline-block";
+  el("serve").hidden=!s.provider||!s.approved;
+  el("serve").style.display=s.provider&&s.approved?"inline-block":"none";
+  const mc=live?Math.floor(s.earned_mc/1000)*1000:s.earned_mc;
+  const paise=mc*s.payoutRate/1000;
+  el("rules").textContent=live?(s.payoutRate&&s.approved?
+    "Whole earned credits only. Rate: "+rupees(s.payoutRate)+" per credit. Minimum ₹1. Fractional credits stay in your wallet.":
+    "Payouts are unavailable for this wallet."):"Only settled earnings qualify. A failed simulation returns the full amount.";
+  el("withdraw").disabled=live?(!s.approved||!s.provider||paise<100):!mc;
+  if(live) el("withdraw").textContent=paise>=100?"Withdraw "+rupees(paise):"Withdraw earnings";
+  el("withdraw").onclick=()=>run(async()=>{
+    if(live&&!confirm("Send "+rupees(paise)+" to your approved payout account?"))return;
+    await api("withdraw",{id:crypto.randomUUID(),mc,paise});
+  });
+  el("pending").replaceChildren(...s.pending.map(id=>{
+    const row=document.createElement("div");row.className="row";
+    if(live){row.textContent="Withdrawal pending · "+id;return row;}
+    for(const status of ["paid","failed"]) row.append(button("Simulate "+status,async()=>{await api("resolve",{id,status})}));
+    return row;
+  }));
+  el("history").replaceChildren(...s.history.map(h=>{
+    const row=document.createElement("div");row.className="row";
+    const time=document.createElement("time");time.textContent=new Date(h.time).toLocaleString();
+    row.append(h.event,time,credits(h.mc)+" cr");return row;
+  }));
+  if(s.verification){
+    const row=document.createElement("div");row.className="row";
+    const link=document.createElement("button");link.textContent="₹1 verification · "+el("receipt-state").textContent;
+    link.onclick=()=>{el("receipt").focus();el("receipt").scrollIntoView({block:"center"})};
+    row.append(link,"0 credits");el("history").prepend(row);
+  } else if(!s.history.length) el("history").textContent="No activity yet.";
+}
+el("join").onclick=()=>run(async()=>{await api("onboard",{accept:true})});
+el("refresh").onclick=()=>run(async()=>{});
+window.addEventListener("pageshow",async event=>{
+  if(event.persisted){location.reload();return;}
+  try{
+    if(await setupAccount())await refresh();
+  }catch{
+    el("notice").textContent="Wallet unavailable. Reload to try again.";
+  }
+});
+</script></html>

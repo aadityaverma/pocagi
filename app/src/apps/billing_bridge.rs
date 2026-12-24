@@ -35,6 +35,20 @@ thread_local! {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HostWallet;
 
+#[cfg(all(feature = "market-test", target_arch = "wasm32"))]
+pub fn bind_market(id: &super::swarm::identity::Identity) {
+    let Ok(reply) = js::billing_call(r#"{"op":"challenge"}"#) else { return };
+    let Ok(nonce) = serde_json::from_str::<String>(&reply) else { return };
+    if nonce.len() != 64 || !nonce.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return;
+    }
+    let _ = js::billing_call(&serde_json::json!({
+        "op": "bind", "nonce": nonce,
+        "pk": super::swarm::identity::hex_encode(&id.public_key_bytes()),
+        "sig": id.sign_hex(format!("pocagi.market.bind.v1\0{nonce}").as_bytes()),
+    }).to_string());
+}
+
 impl Wallet for HostWallet {
     #[cfg(not(target_arch = "wasm32"))]
     fn call(&mut self, c: WalletCall) -> WalletResult {
@@ -105,8 +119,8 @@ fn request(c: &WalletCall) -> (serde_json::Value, WalletResult) {
     use serde_json::json;
     match c {
         WalletCall::Balance => (json!({"op": "balance"}), WalletResult::Balance(0)),
-        WalletCall::Reserve { channel_id, amount_mc } => (
-            json!({"op": "reserve", "channel_id": channel_id, "amount_mc": amount_mc}),
+        WalletCall::Reserve { channel_id, amount_mc, voucher } => (
+            json!({"op": "reserve", "channel_id": channel_id, "amount_mc": amount_mc, "voucher": voucher}),
             WalletResult::Reserved { channel_id: channel_id.clone(), hold_id: None, balance_mc: 0 },
         ),
         WalletCall::Settle { channel_id, final_receipt_json } => (
@@ -161,7 +175,7 @@ mod tests {
         assert_eq!(req["channel_id"], "c1");
         let ans = serde_json::json!({"debited_mc": 7, "balance_mc": 993});
         assert_eq!(parse(&call, &ans), Some(WalletResult::Settled { channel_id: "c1".into(), debited_mc: 7, balance_mc: 993 }));
-        let res = WalletCall::Reserve { channel_id: "c2".into(), amount_mc: 5 };
+        let res = WalletCall::Reserve { channel_id: "c2".into(), amount_mc: 5, voucher: None };
         assert_eq!(
             parse(&res, &serde_json::json!({"hold_id": null, "balance_mc": 3})),
             Some(WalletResult::Reserved { channel_id: "c2".into(), hold_id: None, balance_mc: 3 })
@@ -174,7 +188,7 @@ mod tests {
         let mut w = HostWallet;
         assert_eq!(w.call(WalletCall::Balance), WalletResult::Balance(STARTING_MC));
         assert!(matches!(
-            w.call(WalletCall::Reserve { channel_id: "t".into(), amount_mc: 10 }),
+            w.call(WalletCall::Reserve { channel_id: "t".into(), amount_mc: 10, voucher: None }),
             WalletResult::Reserved { hold_id: Some(_), .. }
         ));
     }

@@ -57,6 +57,7 @@
     "fast-formula-parser": "^1.0.19",
     "helia": "^7.2.1",
     "idb": "^8.0.4",
+    "jose": "6.3.1",
     "libp2p": "^3.5.6",
     "mammoth": "^1.13.1",
     "multiformats": "^14.0.8",

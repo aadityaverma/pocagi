@@ -60,6 +60,8 @@ impl Agent {
     /// id this agent uses (it signs vouchers and receipts). Until this is
     /// called the agent behaves exactly like a build without `swarm-paid`.
     pub fn enable_paid(&mut self, id: Identity) {
+        #[cfg(all(feature = "market-test", target_arch = "wasm32"))]
+        crate::apps::billing_bridge::bind_market(&id);
         self.paid.identity = Some(id);
         self.paid.enabled = true;
         self.paid.wallet_out.push(WalletCall::Balance);
@@ -345,6 +347,10 @@ impl Agent {
         let mut buy = self.paid.buy.clone().ok_or(())?;
         // A renewal outlives the hold a rail took for the first voucher; the running tab already spares it.
         buy.session &= self.paid.rail.is_none();
+        // A market build's hosted wallet holds a voucher for its fixed lifetime; renewals need a different hold.
+        if cfg!(all(feature = "market-test", target_arch = "wasm32")) && buy.session {
+            return Err(());
+        }
         let max_tokens = self.paid_affordable(price);
         if max_tokens == 0 {
             return Err(());
@@ -390,7 +396,10 @@ impl Agent {
             l.held_tokens = v.max_tokens;
         }
         self.paid.balance_mc = self.paid.balance_mc.saturating_sub(hold);
-        self.paid.wallet_out.push(WalletCall::Reserve { channel_id: v.channel_id.clone(), amount_mc: hold });
+        self.paid.wallet_out.push(WalletCall::Reserve {
+            channel_id: v.channel_id.clone(), amount_mc: hold,
+            voucher: cfg!(feature = "market-test").then(|| Box::new(v.clone())),
+        });
         Ok(Some(v))
     }
 

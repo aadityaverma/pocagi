@@ -105,6 +105,11 @@ WASM_IN="$TARGET_DIR/wasm32-unknown-unknown/release/egui_demo_app.wasm"
 # POCAGI_TEST_HOOKS=1 bash build.sh, and so is the list of controls the specs click by name (app/src/test_controls.rs).
 # A deploy build leaves them out.
 FEATURES="glow,persistence,swarm-leases,swarm-signed,swarm-sealed,swarm-paid"
+if [ "${POCAGI_MARKET_BUILD:-0}" = 1 ]; then
+  [ "${POCAGI_TEST_HOOKS:-0}" != 1 ] || { echo "Market build forbids test hooks"; exit 1; }
+  FEATURES="$FEATURES,market-live"
+  cp server/market-bridge.js "$OUT_DIR/billing_bridge.js"
+fi
 [ "${POCAGI_TEST_HOOKS:-0}" = "1" ] && FEATURES="$FEATURES,test-hooks"
 cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features "$FEATURES"
 # cargo leaves an up-to-date file untouched, so "older than this build" is
