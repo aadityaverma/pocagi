@@ -116,7 +116,7 @@ export class SpeechAudioQueue {
   }
 
   /** Zero-download fallback: browser speech synthesis with a synthetic lip-sync envelope. */
-  speakFallback(text) {
+  speakFallback(text, { voice = null } = {}) {
     this.stop();
     this.gen += 1;
     const gen = this.gen;
@@ -125,6 +125,7 @@ export class SpeechAudioQueue {
       return;
     }
     const utt = new this.Utterance(String(text ?? ""));
+    if (voice) utt.voice = voice; // a local voice keeps the text on this device
     const pulse = (t) => {
       if (gen !== this.gen) return;
       // A gentle syllable-like envelope, since the browser doesn't expose the PCM.

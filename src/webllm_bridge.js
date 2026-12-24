@@ -6,6 +6,7 @@ import { bootRelease } from "./release/update.js"; // p2p release updates: inert
 import "./release/hosting_settings.js"; // publishes globalThis.pocagiHosting for the egui "Help host pocagi" menu (browser only)
 import "./search_bridge.js"; // defines globalThis.pocagiSearch (web search for the egui chat)
 import "./docs/client.js"; // defines globalThis.pocagiDocs (thin loader; the docs worker is a separate bundle)
+import "./helper_bridge.js"; // defines globalThis.pocagiHelper (B5: voice in/out and guide steps for the egui helper)
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
 // the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
