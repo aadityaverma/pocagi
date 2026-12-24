@@ -31,6 +31,8 @@ fn test_demo_app() {
     let mut results = SnapshotResults::new();
 
     for (name, anchor) in apps {
+        // Let the last click land (a skipped tab runs no steps) so no stale menu is queried.
+        harness.run_steps(2);
         // Only Home, LLM Chat and Swarm sit in the top bar; every other tab is in the "Demos" menu.
         if harness.query_by_role_and_label(Role::Button, name).is_none() {
             harness.get_by_role_and_label(Role::Button, "Demos").click();
