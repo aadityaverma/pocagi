@@ -38,7 +38,22 @@ const POS = {
   newChat: [575, 115],
   composer: [400, 216],
   askSwarm: [15, 271], // checkbox, empty transcript (the row under "Voice input")
+  toolbarChat: [250, 13], // the "LLM Chat" tab in the top bar
+  toolbarSwarm: [328, 13], // the "Swarm" tab
+  loadModel: [321, 76],
+  // a saved conversation holding one poll (swarm_extra c)
+  pollAskSwarm: [15, 346], // "Ask the swarm" under that conversation
+  pollShare: [75, 247], // "Share poll" in tab A
+  pollVotePizza: [45, 319], // tab A (its own conversation above), first option
+  pollVoteSushi: [45, 265], // tab B (empty transcript), second option
   askDocs: [269, 271], // "use peers' documents" (after "Ask the swarm" is ticked; calibrated by screenshot)
+};
+
+/** The chat draws its "Voice input" row, which moves everything below it, only when the browser has speech
+ *  recognition. Pin it to present (an inert stand-in), so the positions above hold in every browser. */
+const PIN_SPEECH = () => {
+  class SpeechRecognitionStub extends EventTarget { start() {} stop() {} abort() {} }
+  for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { value: SpeechRecognitionStub, configurable: true, writable: true });
 };
 
 const INIT = () => {
@@ -68,6 +83,8 @@ class DocsPage {
     const dp = new DocsPage(ctx, page);
     page.on("console", (m) => dp.console.push(m.text()));
     page.on("pageerror", (e) => dp.errors.push(e.message));
+    page.on("websocket", (ws) => dp.sockets.push(ws.url()));
+    await page.addInitScript(PIN_SPEECH);
     await page.addInitScript(INIT);
     if (seed) await page.addInitScript((s) => { if (!sessionStorage.getItem("__seeded")) { localStorage.setItem("app", s); sessionStorage.setItem("__seeded", "1"); } }, seed);
     // The landing is the default first screen; the chat specs open the LLM Chat tab by hash
@@ -84,6 +101,18 @@ class DocsPage {
     this.page = page;
     this.console = [];
     this.errors = [];
+    this.sockets = []; // every WebSocket this page opened
+  }
+  /** Tick "Ask the swarm" and make sure the click landed: joining opens the hub socket (/swarm) at once. */
+  async tickAskSwarm(pos = POS.askSwarm) {
+    const hub = () => this.sockets.filter((u) => new URL(u).pathname === "/swarm").length;
+    const before = hub();
+    await this.click(...pos);
+    const end = Date.now() + 5_000;
+    while (hub() === before) {
+      if (Date.now() > end) throw new Error(`missed Ask the swarm: no /swarm socket opened after the click at ${pos}; did the chat layout move? (POS in helpers.cjs)`);
+      await sleep(100);
+    }
   }
   /** Reload and wait until the app has started again. The console record is cleared first: it still holds the first
    *  load's "App started", and the docs bridge (plain JS) is ready long before the wasm app on a slow (live) load. */
@@ -202,13 +231,14 @@ class SwarmPeer {
     const context = await browser.newContext({ viewport: VIEWPORT });
     if (route) await route(context);
     const page = await context.newPage();
+    await page.addInitScript(PIN_SPEECH);
     const peer = new SwarmPeer(name, page, params);
     peer.context = context;
     page.on("console", (m) => peer.console.push(m.text()));
     // chatFirst: no `anchor=` (that pins the Swarm tab); open the chat, visit Swarm once so the session connects.
     const q = swarmQuery({ ...params, action });
     await page.goto(`${origin(name)}/${chatFirst ? q.replace("anchor=swarm&", "") + "#llmchat" : q}`);
-    if (chatFirst) { await sleep(4000); await peer.click(330, 13); }
+    if (chatFirst) { await sleep(4000); await peer.click(...POS.toolbarSwarm); }
     await peer.waitSnap((s) => s.has_agent, 60_000);
     peer.id = await page.evaluate(() => sessionStorage.getItem("pocagi.swarm.peer_id"));
     return peer;

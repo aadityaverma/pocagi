@@ -67,7 +67,7 @@ test("b chat 'Ask the swarm': a question typed in tab A is answered by tab B", a
   test.setTimeout(300_000);
   const b = track(await SwarmPeer.open(browser, "p2", FAST));
   const a = track(await DocsPage.open(browser, { host: "p1", params: CHAT }));
-  await a.click(...POS.askSwarm); // tick "Ask the swarm": the chat joins the tab's swarm session
+  await a.tickAskSwarm(); // tick "Ask the swarm": the chat joins the tab's swarm session
   const s0 = await b.waitSnap((s) => s.peers.some((p) => p.nickname === "chat"), 45_000, "the chat tab joined");
   expect(s0.peers.find((p) => p.nickname === "chat").model_ready, "the chat tab only asks, it never answers").toBe(false);
   await sleep(3_000); // B's canned model is announced to the newcomer
@@ -102,10 +102,10 @@ test("c shared poll: tab A shares it, tab B sees it, votes from both tabs reach 
   test.setTimeout(300_000);
   const a = track(await DocsPage.open(browser, { host: "p1", params: CHAT, seed: POLL_SEED }));
   const b = track(await DocsPage.open(browser, { host: "p2", params: CHAT }));
-  await a.click(15, 346); // A: "Ask the swarm" (joins the session; shared widgets only sync while it is open)
-  await b.click(...POS.askSwarm);
+  await a.tickAskSwarm(POS.pollAskSwarm); // A: "Ask the swarm" (joins the session; shared widgets only sync while it is open)
+  await b.tickAskSwarm();
   await sleep(5_000);
-  await a.click(75, 247); // A: "Share poll "Lunch?""
+  await a.click(...POS.pollShare); // A: "Share poll "Lunch?""
   await sleep(2_500);
   await a.shot(testInfo, "A-shared");
   await b.shot(testInfo, "B-sees-poll");
@@ -113,8 +113,8 @@ test("c shared poll: tab A shares it, tab B sees it, votes from both tabs reach 
   const bs = await b.savedState(/Lunch\?/, 45_000);
   expect(votesOf(bs)).toContain("pizza");
   // B votes "sushi", A votes "pizza"
-  await b.click(45, 265);
-  await a.click(45, 319);
+  await b.click(...POS.pollVoteSushi);
+  await a.click(...POS.pollVotePizza);
   await sleep(2_500);
   await a.shot(testInfo, "A-after-votes");
   await b.shot(testInfo, "B-after-votes");
@@ -191,7 +191,7 @@ test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B over the WebRTC mesh
   const b = track(await SwarmPeer.open(browser, "p2", MESH, { chatFirst: true, route: (c) => c.route(weights, (r) => r.abort()) }));
   await a.waitSnap((s) => s.peers.length >= 1, 60_000, "A sees B");
   await b.waitSnap((s) => s.peers.length >= 1, 60_000, "B sees A");
-  const toChat = (p) => p.click(495, 13); // the "LLM Chat" tab; the swarm session keeps running
+  const toChat = (p) => p.click(...POS.toolbarChat); // the "LLM Chat" tab; the swarm session keeps running
   const t0 = Date.now();
   let tB = t0;
   const dump = () => {
@@ -201,13 +201,13 @@ test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B over the WebRTC mesh
   try {
     await toChat(a);
     await sleep(1500);
-    await a.click(321, 76); // A: Load model (downloads from Hugging Face)
+    await a.click(...POS.loadModel); // A: Load model (downloads from Hugging Face)
     await a.waitConsole(/Model initialized/, 900_000);
     await sleep(10_000); // A advertises its shards to its peers
     await toChat(b);
     await sleep(1500);
     tB = Date.now();
-    await b.click(321, 76); // B: Load model; the weights can only come from A
+    await b.click(...POS.loadModel); // B: Load model; the weights can only come from A
     await b.waitConsole(/Model share: \d+ shard/, 300_000);
     const share = b.console.find((l) => /Model share: \d+ shard/.test(l));
     console.log(`[model transfer] B: ${share} (${Math.round((Date.now() - t0) / 1000)} s after starting A's load)`);

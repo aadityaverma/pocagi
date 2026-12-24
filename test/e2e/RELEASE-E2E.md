@@ -8,7 +8,7 @@ visitor's storage with the origin dead, and refuses what the signed-release rule
 
 ```bash
 npm install                      # esbuild builds the service worker for the generated builds
-E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release.spec.cjs
+E2E_GENERATED=1 E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release.spec.cjs
 ```
 
 - `npm run test:e2e` is `bash test/e2e/run.sh`; the extra argument selects this spec. Add `--headed` to watch,
@@ -16,6 +16,7 @@ E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release.spec.cjs
 - `E2E_RELEASE_PORT` is optional (default: a free port). The suite starts its own origin; it does **not** use the
   `bun server/app.ts` that `playwright.config.cjs` also starts (that one is only started, never asked).
 - No swarm room is used (`room=e2e-…` is for the egui swarm specs); the suite never touches signalling backends.
+- One of the two is required: `E2E_GENERATED=1` runs on the small generated pages.
 - `POCAGI_ROOT=/path/to/web_demo` swaps the generated pages for the real build: it is copied, `sw.js` and `release/` are
   dropped, `index.html` is re-stamped, one extra file makes N+1 differ, and the manifest and `sw.js` are rebuilt and pinned
   with the throw-away keys. In that mode `release.spec.cjs` tells releases apart by the page's `pwa.js?v=`
@@ -69,7 +70,7 @@ The checks of `docs/W4-security-review.md` ("Only a browser or the live site can
 make. **Mac only**, as above.
 
 ```bash
-E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release_review.spec.cjs
+E2E_GENERATED=1 E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release_review.spec.cjs
 ```
 
 The suite reuses the fixtures and origin above. `origin.override(host, path, {status, body, headers, location})` makes
@@ -105,7 +106,7 @@ or newer (`routeWebSocket`) and `bun` (the config starts `server/app.ts`, which 
 ```bash
 npm install
 npm run build:signal                       # web_demo/signal_trystero.js; rebuild after changing src/signal_trystero.js
-E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release_trystero_share.spec.cjs
+E2E_GENERATED=1 E2E_RELEASE_PORT=8799 npm run test:e2e -- test/e2e/release_trystero_share.spec.cjs
 ```
 
 - Signalling is local: every WebSocket is answered in the test process. The default Nostr relay URLs reach a stub relay,

@@ -303,7 +303,7 @@ test("9 [E2E_MODEL=1] one question with SmolLM2-360M loaded: docs_choice grammar
     return m;
   };
   await memory("docs only");
-  await d.click(321, 76); // "Load model"
+  await d.click(...POS.loadModel); // "Load model"
   const t0 = Date.now();
   const end = Date.now() + 600_000;
   let loaded = false;
@@ -346,7 +346,7 @@ test("10 two tabs over the swarm: A asks about B's shared workbook and gets a pe
   await b.page.evaluate((i) => pocagiDocs.setFlags(i, JSON.stringify({ shareAnswers: true })), id);
   // A (asker): the chat, "Ask the swarm" + "use peers' documents"; it holds no files itself.
   const a = await open(browser, { docs_embed: "0" }, { host: "p1" });
-  await a.click(...POS.askSwarm);
+  await a.tickAskSwarm();
   await b.waitSnap((s) => s.peers.some((p) => p.nickname === "chat"), 60_000, "the chat tab joined");
   await sleep(3000);
   await a.click(...POS.askDocs);
