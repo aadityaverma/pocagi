@@ -37,6 +37,22 @@ export const MODELS = {
       { path: "onnx/decoder_q4f16s.onnx_data", size: 1115920384, sha256: "23dee0250faac1365c227633e5e04a82192d797297f1bc407b9c3b3e0da74f9f" }],
   },
 };
+/**
+ * Speech output (docs/lfm3-voice.md), fetched from the official export only on the first speak(): the float32
+ * depth decoder (12 codes per frame) and the float32 codec decoder (codes to STFT features). The README pairs the
+ * fp32 codec with decoder_q4f16 on WebGPU; the fp16 one is for CUDA. 515 MB in all.
+ */
+export const SPEECH = {
+  base: DEFAULT_BASE,
+  depth: "onnx/depth_decoder.onnx", depthData: "depth_decoder.onnx_data",
+  codec: "onnx/codec_decoder.onnx", codecData: "codec_decoder.onnx_data",
+  files: [
+    { path: "onnx/depth_decoder.onnx", size: 34498, sha256: "58884765498d20c4493ff04df12ef1f7d79630b61fd1aceaa2e8b884a72ab8f5" },
+    { path: "onnx/depth_decoder.onnx_data", size: 335597568, sha256: "47e3eafd341b961c5bca5d3128f178acd028f0e299229e70ffcf05a474fdbf77" },
+    { path: "onnx/codec_decoder.onnx", size: 94000, sha256: "5e1d03189d2169ca0e961d1b468b1625bdc57e082bdae7c332178c8aad719878" },
+    { path: "onnx/codec_decoder.onnx_data", size: 179046408, sha256: "d0eda417de1c477cc627b730608daa92d43838f3b2865869e74662af7334acfe" },
+  ],
+};
 export const DEFAULT_MODEL = "lfm3-omni-2b-q4f16";
 export const TEXT_FILES = MODELS[DEFAULT_MODEL].files;
 

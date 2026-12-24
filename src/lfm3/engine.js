@@ -90,8 +90,8 @@ export function createEngine({ session, Tensor, layout, eosIds }) {
     for (const t of Object.values(tensors)) t?.dispose?.();
   }
 
-  /** One decoder call over `ids`, starting at position `past`; returns {logits, cache}. */
-  async function step(ids, past, cache) {
+  /** One decoder call over `ids`, starting at position `past`; returns {logits, cache} (and the raw output). */
+  async function step(ids, past, cache, codes = null) {
     const L = ids.length;
     const feeds = {
       input_ids: i64(Tensor, ids, [1, L]),
@@ -101,13 +101,37 @@ export function createEngine({ session, Tensor, layout, eosIds }) {
       image_features: emptyF32(hidden),
       video_features: emptyF32(hidden),
       audio_features: emptyF32(hidden),
-      audio_out_codes: new Tensor("int64", new BigInt64Array(0), [0, 12]),
+      audio_out_codes: codes
+        ? new Tensor("int64", BigInt64Array.from(codes, (c) => BigInt(c)), [1, 12])
+        : new Tensor("int64", new BigInt64Array(0), [0, 12]),
       ...cache,
     };
     const out = await session.run(feeds);
-    out.hidden_states?.dispose?.();
-    return { logits: out.logits, cache: nextCache(out) };
+    return { logits: out.logits, hidden: out.hidden_states, cache: nextCache(out) };
   }
+
+  /**
+   * For speech.js: a decoder call that feeds a speech frame's 12 codes at an <|audio_out|> and returns the
+   * final-norm hidden state of the last position. Disposes the cache it was given.
+   * With `gpuHidden` and a one-position step whose hidden state stays on the GPU, returns that tensor itself (the
+   * caller disposes it) so the depth decoder can read it without a round trip through the CPU.
+   */
+  const decoder = {
+    freshCache,
+    dispose,
+    async step(ids, past, cache, { codes, gpuHidden = false } = {}) {
+      const r = await step(ids, past, cache, codes ?? null);
+      dispose(cache);
+      r.logits?.dispose?.();
+      const h = r.hidden;
+      if (gpuHidden && h.location === "gpu-buffer" && h.dims[1] === 1) return { hidden: h, cache: r.cache };
+      const data = h.location && h.location !== "cpu" ? await h.getData() : h.data; // the worker keeps it on the GPU
+      const rows = h.dims[1];
+      const last = Float32Array.from(data.subarray((rows - 1) * hidden, rows * hidden));
+      h.dispose?.();
+      return { hidden: last, cache: r.cache };
+    },
+  };
 
   /**
    * Greedy generation from prompt token ids.
@@ -127,6 +151,7 @@ export function createEngine({ session, Tensor, layout, eosIds }) {
         const chunk = promptIds.slice(i, i + PREFILL_CHUNK);
         logits?.dispose?.();
         const r = await step(chunk, past, cache);
+        r.hidden?.dispose?.();
         dispose(cache);
         cache = r.cache;
         logits = r.logits;
@@ -147,6 +172,7 @@ export function createEngine({ session, Tensor, layout, eosIds }) {
         onToken?.(id);
         if (n === maxTokens - 1) break;
         const r = await step([id], past, cache);
+        r.hidden?.dispose?.();
         dispose(cache);
         cache = r.cache;
         logits = r.logits;
@@ -159,5 +185,5 @@ export function createEngine({ session, Tensor, layout, eosIds }) {
     }
   }
 
-  return { generate };
+  return { generate, decoder };
 }

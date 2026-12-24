@@ -1,7 +1,12 @@
 // Page side of the LFM3-Omni WebGPU engine: globalThis.pocagiLfm3.
 //   load({base?, onProgress?}) -> {cached, loadMs}     generate(messages, {maxTokens?, onToken?, tools?}) -> {text, stop, toolCalls?, ...stats}
+//   speak(textOrMessages, {onPcm(pcm, sampleRate), onProgress?, language?, voice?, maxFrames?}) -> {frames, samples, stop, ms, firstPcmMs, rtf}
+//     LFM3-Omni's own voice, 24 kHz mono Float32 PCM in chunks. The speech files (515 MB) download on the first call,
+//     reported to onProgress({loaded, total, file}). Given messages, it speaks the last one's text.
 //   abort()   unload()   loaded() -> boolean
 // The worker (lfm3_worker.js) holds the model; a failed load or a crashed worker rejects every pending call.
+import { speechText } from "./speech.js";
+
 const here = new URL(document.currentScript?.src ?? location.href);
 const stamp = here.searchParams.get("v");
 const workerUrl = new URL(`lfm3_worker.js${stamp ? `?v=${stamp}` : ""}`, here).href;
@@ -11,7 +16,7 @@ let worker = null;
 let ready = false;
 let loading = null;
 let seq = 0;
-const pending = new Map(); // id -> {resolve, reject, onToken}
+const pending = new Map(); // id -> {resolve, reject, onToken, onPcm, onProgress}
 
 function failAll(message) {
   ready = false;
@@ -28,6 +33,8 @@ function spawn() {
     if (m.type === "progress") loading?.onProgress?.(m);
     else if (m.type === "ready") { ready = true; loading?.resolve({ cached: m.cached, loadMs: m.loadMs }); loading = null; }
     else if (m.type === "token") pending.get(m.id)?.onToken?.(m.text);
+    else if (m.type === "pcm") pending.get(m.id)?.onPcm?.(m.pcm, m.sampleRate);
+    else if (m.type === "speech-progress") pending.get(m.id)?.onProgress?.(m);
     else if (m.type === "done") { const p = pending.get(m.id); pending.delete(m.id); p?.resolve(m); }
     else if (m.type === "error") {
       if (m.id != null && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); p.reject(new Error(m.message)); }
@@ -56,6 +63,17 @@ function generate(messages, { maxTokens, onToken, tools } = {}) {
   });
 }
 
+function speak(input, { onPcm, onProgress, language, voice, maxFrames, compareOffline } = {}) {
+  if (!ready || !worker) return Promise.reject(new Error("No model loaded."));
+  const text = speechText(input).trim();
+  if (!text) return Promise.reject(new Error("Nothing to say."));
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject, onPcm, onProgress });
+    worker.postMessage({ type: "speak", id, text, language, voice, maxFrames, compareOffline });
+  });
+}
+
 function abort() { worker?.postMessage({ type: "abort" }); }
 
 function unload() {
@@ -64,4 +82,4 @@ function unload() {
   failAll("Model unloaded");
 }
 
-globalThis.pocagiLfm3 = { load, generate, abort, unload, loaded: () => ready };
+globalThis.pocagiLfm3 = { load, generate, speak, abort, unload, loaded: () => ready };
