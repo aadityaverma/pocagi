@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-24T21:19:53.642Z",
+  "generated": "2026-12-24T21:27:46.480Z",
   "files": [
     "bench/mobile-runs/2026-12-25-t2-macbook-air.jsonl"
   ],
@@ -19,7 +19,10 @@
       },
       "tool": {
         "n": 10,
-        "pass": 0.3,
+        "scored": 0,
+        "pass": null,
+        "passAll": 0.3,
+        "weak": [],
         "byTool": {
           "web_search": {
             "n": 5,
@@ -36,7 +39,9 @@
       "tokPerSec": 19.568224912818703,
       "generativeUi": true,
       "agent": false,
-      "failures": [
+      "agentNote": "off by decision for this model and tier",
+      "failures": [],
+      "referenceFailures": [
         {
           "promptId": "tool-price",
           "issues": [
@@ -96,7 +101,12 @@
       },
       "tool": {
         "n": 10,
-        "pass": 0.5,
+        "scored": 5,
+        "pass": 1,
+        "passAll": 0.5,
+        "weak": [
+          "render_widget"
+        ],
         "byTool": {
           "web_search": {
             "n": 5,
@@ -112,8 +122,10 @@
       },
       "tokPerSec": 7.135414538231656,
       "generativeUi": true,
-      "agent": false,
-      "failures": [
+      "agent": true,
+      "agentNote": "render_widget dropped by default (weak here); scored without it",
+      "failures": [],
+      "referenceFailures": [
         {
           "promptId": "tool-widget-list",
           "issues": [

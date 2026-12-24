@@ -6,8 +6,12 @@
 //   await pocagiDevice.choose("T2")    -> the user's tier override (honoured where possible)
 //   pocagiDevice.setModel("qwen3-0.6b") remembers the user's model (null clears it)
 //   pocagiDevice.stepDown(tier, error) -> next tier + message after OOM / device lost, or null
+//   pocagiDevice.agentWidgetsSetting     { key, label, default } for the settings screen
+//   pocagiDevice.agentWidgets() / setAgentWidgets(bool): "Let the agent draw widgets (may not
+//                                        render on small models)", off by default
 import { probeDevice, chooseTier, tierLabel, stepDown } from "./device_tier.js";
-import { defaultModelFor, modelOptions, modelById } from "./mobile_models.js";
+import { defaultModelFor, modelOptions, modelById, AGENT_WIDGETS_SETTING } from "./mobile_models.js";
+import { readAgentWidgetsPref, writeAgentWidgetsPref } from "./mobile/agent_prefs.js";
 
 export const MODEL_PREF_KEY = "pocagi.phoneModel";
 
@@ -60,6 +64,9 @@ export function createDeviceBridge({ probe = () => probeDevice(), storage = defa
       return JSON.stringify(await api.choose(override, opts));
     },
     stepDown,
+    agentWidgetsSetting: AGENT_WIDGETS_SETTING,
+    agentWidgets: () => readAgentWidgetsPref(storage),
+    setAgentWidgets: (on) => writeAgentWidgetsPref(on === true, storage),
   };
   return api;
 }

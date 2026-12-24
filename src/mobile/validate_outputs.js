@@ -20,22 +20,10 @@ import { PROMPTS } from "../ui/eval/prompts.js";
 import { checkSchema } from "./schema_check.js";
 import { createPocagiTools, renderWidgetTool } from "../agent/tools.js";
 import { validateArgs } from "../agent/core.js";
-import { PHONE_MODELS } from "../mobile_models.js";
+import { familyOf, agentPolicyFor } from "../mobile_models.js";
 
-/**
- * The shortlist model a recorded model id belongs to (its MLC builds and GGUF file all map to
- * one id), so LFM2.5-350M and Qwen3-0.6B can be compared across T1 and T2. Unknown ids map to
- * themselves.
- */
-export function familyOf(modelId, models = PHONE_MODELS) {
-  const id = String(modelId ?? "");
-  const lc = id.toLowerCase();
-  for (const m of models) {
-    const names = [m.id, m.mlc?.f16, m.mlc?.f32, m.gguf?.file, m.gguf && `${m.gguf.repo}/${m.gguf.file}`].filter(Boolean).map((x) => x.toLowerCase());
-    if (names.includes(lc) || (m.gguf && lc.endsWith(`/${m.gguf.file.toLowerCase()}`))) return m.id;
-  }
-  return id;
-}
+export { familyOf };
+
 
 export const PASS_THRESHOLD = 0.9;
 
@@ -188,7 +176,14 @@ export function summarizeRecords(records, { threshold = PASS_THRESHOLD } = {}) {
     const t = g.tool.length;
     const count = (xs, k) => xs.filter((x) => x[k]).length;
     const uiPass = pct(count(g.ui, "pass"), n);
-    const toolPass = pct(count(g.tool, "pass"), t);
+    // The model's Agent policy on this tier (mobile_models.js): tools marked weak are dropped by
+    // default, so their prompts don't count toward the Agent rule; they stay in byTool for
+    // reference. Off means off by decision.
+    const policy = agentPolicyFor(g.model, g.tier);
+    const inScope = policy.off ? [] : g.tool.filter((x) => !policy.weak.includes(x.expectTool));
+    const outOfScope = g.tool.filter((x) => !inScope.includes(x));
+    const toolPass = pct(count(inScope, "pass"), inScope.length);
+    const agentOffByDecision = policy.off;
     const tps = g.ui.filter((x) => x.tokens > 0 && x.elapsedMs > 0).map((x) => (x.tokens * 1000) / x.elapsedMs);
     out.push({
       tier: g.tier,
@@ -196,12 +191,14 @@ export function summarizeRecords(records, { threshold = PASS_THRESHOLD } = {}) {
       family: familyOf(g.model),
       device: g.device,
       ui: { n, pass: uiPass, strictJson: pct(count(g.ui, "strictJson"), n), usable: pct(count(g.ui, "usable"), n), cutOff: pct(count(g.ui, "cutOff"), n) },
-      tool: { n: t, pass: toolPass, byTool: byTool(g.tool) },
+      tool: { n: t, scored: inScope.length, pass: toolPass, passAll: pct(count(g.tool, "pass"), t), weak: policy.weak, byTool: byTool(g.tool) },
       tokPerSec: tps.length ? tps.reduce((a, b) => a + b, 0) / tps.length : null,
       // Not measured (n = 0) is not a failure: the feature stays as it is, flagged as unmeasured.
       generativeUi: n ? uiPass >= threshold : null,
-      agent: t ? toolPass >= threshold : null,
-      failures: [...g.ui, ...g.tool].filter((x) => !x.pass).map((x) => ({ promptId: x.promptId, issues: x.issues.slice(0, 3) })),
+      agent: agentOffByDecision ? false : inScope.length ? toolPass >= threshold : null,
+      agentNote: agentOffByDecision ? "off by decision for this model and tier" : policy.weak.length ? `${policy.weak.join(", ")} dropped by default (weak here); scored without it` : null,
+      failures: [...g.ui, ...inScope].filter((x) => !x.pass).map((x) => ({ promptId: x.promptId, issues: x.issues.slice(0, 3) })),
+      referenceFailures: outOfScope.filter((x) => !x.pass).map((x) => ({ promptId: x.promptId, issues: x.issues.slice(0, 3) })),
     });
   }
   out.sort((a, b) => `${a.tier}${a.model}${a.device}`.localeCompare(`${b.tier}${b.model}${b.device}`));
@@ -248,7 +245,7 @@ export function renderSummary({ threshold, groups }) {
   ];
   for (const g of groups) {
     rows.push(
-      `| ${g.tier} | ${g.model} | ${g.device ?? "–"} | ${g.ui.n} | ${fmt(g.ui.pass)} | ${fmt(g.ui.strictJson)} | ${fmt(g.ui.usable)} | ${fmt(g.ui.cutOff)} | ${g.tool.n} | ${fmt(g.tool.pass)} | ${g.tokPerSec === null ? "–" : g.tokPerSec.toFixed(1)} | ${onOff(g.generativeUi)} | ${onOff(g.agent)} |`,
+      `| ${g.tier} | ${g.model} | ${g.device ?? "–"} | ${g.ui.n} | ${fmt(g.ui.pass)} | ${fmt(g.ui.strictJson)} | ${fmt(g.ui.usable)} | ${fmt(g.ui.cutOff)} | ${g.tool.n} | ${fmt(g.tool.pass)}${g.tool.weak?.length && !g.agentNote?.startsWith("off") ? ` (without ${g.tool.weak.join(", ")}, ${g.tool.scored})` : ""} | ${g.tokPerSec === null ? "–" : g.tokPerSec.toFixed(1)} | ${onOff(g.generativeUi)} | ${g.agentNote?.startsWith("off by decision") ? "OFF (decision)" : onOff(g.agent)} |`,
     );
   }
   const perTool = groups.filter((g) => g.tool.n).map((g) => `- ${g.tier} ${g.model}${g.device ? ` (${g.device})` : ""}: ${Object.entries(g.tool.byTool).map(([k, v]) => `${k} ${v.pass}/${v.n}`).join(", ")}`);

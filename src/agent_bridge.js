@@ -8,7 +8,9 @@
 //   run(messagesJson, optionsJson, onEvent) -> Promise<string>
 //       messages: [{role, content}] (user/assistant), newest last
 //       options:  { search: bool (opt-in), searchSettings: {...}, maxTurns, targets: [ids],
-//                   widgets: bool (offer render_widget; off by default: the chat shows text) }
+//                   widgets: bool (offer render_widget; off by default: the chat shows text),
+//                   allowWeakWidgets: bool (M1: re-add render_widget on a small model+tier marked
+//                   weak; default: the stored "Let the agent draw widgets" setting, off) }
 //       onEvent(json): {t:"text", text} | {t:"tool", name, phase:"start"|"end", ok}
 //                      | {t:"tool", name, phase:"detail", detail}  (a short summary for the
 //                        transcript: the search query or the app element, never raw arguments)
@@ -22,8 +24,19 @@
 // Nothing here logs prompts, replies, tool arguments or results.
 import { createAgentLoop } from "./agent/loop.js";
 import { createPocagiTools } from "./agent/tools.js";
+import { agentPolicyFor, agentToolAllowed, tierOfEngine } from "./mobile_models.js";
+import { readAgentWidgetsPref } from "./mobile/agent_prefs.js";
 
 const MAX_TURNS_CAP = 12;
+
+/**
+ * M1: the loaded model's Agent policy on its tier (mobile_models.js), from the worker's ready data
+ * { engine, model }. Every tool by default; a weak model+tier drops tools or turns the Agent off.
+ */
+export function agentPolicy(info) {
+  const tier = tierOfEngine(info?.engine);
+  return tier ? agentPolicyFor(info?.model, tier) : { off: false, weak: [], why: null };
+}
 
 export function systemPrompt(targets, widgets) {
   const lines = [
@@ -91,7 +104,7 @@ export function capFailures(search, cap = SEARCH_FAILURE_CAP) {
  * @param {{ generate: Function, interrupt: Function, loaded: () => any, helper?: () => any,
  *           createSearch?: (o: object) => any }} deps
  */
-export function createAgentBridge({ generate, interrupt, loaded, helper = () => globalThis.pocagiHelper, createSearch } = {}) {
+export function createAgentBridge({ generate, interrupt, loaded, helper = () => globalThis.pocagiHelper, createSearch, widgetsPref = () => readAgentWidgetsPref() } = {}) {
   let current = null; // AbortController of the running run
 
   const engine = {
@@ -124,7 +137,9 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
 
   const api = {
     available() {
-      return loaded()?.tools === true;
+      const info = loaded();
+      if (info?.tools !== true) return false;
+      return !agentPolicy(info).off;
     },
 
     stop() {
@@ -146,6 +161,10 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
         opts = {};
       }
       if (current) return JSON.stringify({ text: "", stopReason: "error", turns: 0, error: { code: "busy", message: "An agent run is already going." } });
+      const policy = agentPolicy(loaded());
+      if (loaded()?.tools === true && policy.off) {
+        return JSON.stringify({ text: "", stopReason: "error", turns: 0, error: { code: "not_available", message: `The Agent is off for this model on this tier: ${policy.why ?? "it did not pass testing"}. Chat and widgets still work.` } });
+      }
       if (!api.available()) return JSON.stringify({ text: "", stopReason: "error", turns: 0, error: { code: "not_available", message: "The loaded model cannot call tools. Load a server model (OpenAI-compatible)." } });
 
       let messages;
@@ -193,7 +212,11 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
             },
           }
         : capped;
-      const widgets = opts.widgets === true;
+      // M1: a weak model+tier drops tools (Qwen3 on T2: render_widget) unless the user opted in
+      // (options.allowWeakWidgets, else the stored AGENT_WIDGETS_SETTING).
+      const allowWeakWidgets = typeof opts.allowWeakWidgets === "boolean" ? opts.allowWeakWidgets : widgetsPref() === true;
+      const allowed = (name) => agentToolAllowed(policy, name, { allowWeakWidgets });
+      const widgets = opts.widgets === true && allowed("render_widget");
       // render_widget only when the caller shows widgets: offered anyway, a small model keeps calling it.
       const tools = createPocagiTools({
         search,
@@ -204,6 +227,7 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
         onClick: guide.onClick,
       })
         .filter((t) => widgets || t.name !== "render_widget")
+        .filter((t) => allowed(t.name))
         .map((t) => (t.name === "highlight" || t.name === "click" ? withTargets(t, targets) : t));
       const maxTurns = Math.max(1, Math.min(MAX_TURNS_CAP, Number(opts.maxTurns) || 6));
 
