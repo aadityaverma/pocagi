@@ -2,6 +2,7 @@
 // (no ONNX runtime inside) and @huggingface/jinja for the official chat_template.jinja.
 import { Tokenizer } from "@huggingface/tokenizers";
 import { Template } from "@huggingface/jinja";
+import { prepareMessages, templateTools } from "./tools.js";
 
 // The official template wraps assistant turns in {% generation %} ... {% endgeneration %}, a training-only
 // marker (assistant-token masks) that @huggingface/jinja does not parse. Removing it changes no output.
@@ -21,9 +22,20 @@ export function createText({ tokenizerJson, tokenizerConfig, chatTemplate }) {
     pad_token: tokenizerConfig.pad_token,
   };
 
-  /** Chat messages [{role, content}] -> prompt text, ending with the assistant header (thinking off). */
-  function prompt(messages, { enableThinking = false } = {}) {
-    return template.render({ messages, add_generation_prompt: true, enable_thinking: enableThinking, ...special });
+  /**
+   * Chat messages -> prompt text, ending with the assistant header (thinking off). OpenAI-style history
+   * with tool calls and tool results is accepted; `tools` ({name, description, parameters}) are listed
+   * in the system turn the way the official template does it.
+   */
+  function prompt(messages, { enableThinking = false, tools } = {}) {
+    const list = templateTools(tools);
+    return template.render({
+      messages: prepareMessages(messages),
+      ...(list.length ? { tools: list } : {}),
+      add_generation_prompt: true,
+      enable_thinking: enableThinking,
+      ...special,
+    });
   }
 
   /** Prompt text -> token ids. The template already holds the BOS and role tokens. */

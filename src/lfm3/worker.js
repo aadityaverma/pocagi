@@ -1,11 +1,13 @@
 // Web worker: LFM3-Omni-2B text chat on WebGPU (onnxruntime-web 1.31, decoder_q4f16).
-// Messages in:  {type:"load", base?, wasmBase?}  {type:"generate", id, messages, maxTokens?}  {type:"abort"}  {type:"unload"}
+// Messages in:  {type:"load", base?, wasmBase?}  {type:"generate", id, messages, maxTokens?, tools?}  {type:"abort"}  {type:"unload"}
 // Messages out: {type:"progress", loaded, total, file}  {type:"ready", cached, loadMs}  {type:"error", id?, message}
-//               {type:"token", id, text}  {type:"done", id, text, stop, promptTokens, tokens, prefillMs, decodeMs}
+//               {type:"token", id, text}  {type:"done", id, text, stop, promptTokens, tokens, prefillMs, decodeMs, toolCalls?}
+// With `tools`, call text is not streamed and "done" carries toolCalls (see tools.js); text is the part before the first call.
 import * as ort from "ort-b4/webgpu";
 import { createEngine, cacheLayout } from "./engine.js";
 import { createText } from "./text.js";
 import { MODELS, DEFAULT_MODEL, totalBytes, fetchFile, isCached } from "./files.js";
+import { createStreamFilter, parseToolCalls } from "./tools.js";
 
 let engine = null;
 let text = null;
@@ -26,6 +28,7 @@ async function load({ base, wasmBase, debug = false, model = DEFAULT_MODEL }) {
   if (!("gpu" in navigator)) throw new Error("This browser has no WebGPU.");
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error("WebGPU is present but no GPU adapter is available.");
+  base = base ?? spec.base; // a page-supplied base wins (local testing), else where this model is published
   const t0 = performance.now();
   const cached = await isCached({ base, files: spec.files });
   const TOTAL = totalBytes(spec.files);
@@ -81,27 +84,36 @@ async function load({ base, wasmBase, debug = false, model = DEFAULT_MODEL }) {
   post({ type: "ready", cached, model, loadMs: Math.round(performance.now() - t0) });
 }
 
-async function generate({ id, messages, maxTokens = 512 }) {
+async function generate({ id, messages, maxTokens = 512, tools }) {
   if (!engine) throw new Error("No model loaded.");
   if (busy) throw new Error("Already generating.");
   busy = true;
   profile.clear();
   abort = new AbortController();
   try {
-    const promptIds = text.encode(text.prompt(messages));
+    const tooled = Array.isArray(tools) && tools.length > 0;
+    const promptIds = text.encode(text.prompt(messages, tooled ? { tools } : {}));
     if (promptIds.length + maxTokens > maxContext) throw new Error(`Prompt plus reply (${promptIds.length} + ${maxTokens} tokens) is over this model's ${maxContext}-token context.`);
     const stream = text.streamer();
+    const filter = tooled ? createStreamFilter() : null;
     let out = "";
     const r = await engine.generate(promptIds, {
       maxTokens,
       signal: abort.signal,
       onToken: (tid) => {
-        const d = stream(tid);
+        let d = stream(tid);
+        if (filter) d = filter.push(d);
         if (d) { out += d; post({ type: "token", id, text: d }); }
       },
     });
-    const full = text.decode(r.ids);
-    post({ type: "done", id, text: full, stop: r.stop, promptTokens: promptIds.length, tokens: r.ids.length,
+    let full = text.decode(r.ids);
+    let toolCalls;
+    if (tooled) {
+      const tail = filter.flush();
+      if (tail) post({ type: "token", id, text: tail });
+      ({ text: full, toolCalls } = parseToolCalls(full, tools));
+    }
+    post({ type: "done", id, text: full, stop: r.stop, ...(toolCalls ? { toolCalls } : {}), promptTokens: promptIds.length, tokens: r.ids.length,
       prefillMs: Math.round(r.prefillMs), decodeMs: Math.round(r.decodeMs),
       ...(profile.size ? { profile: [...profile].map(([k, e]) => ({ k, n: e.n, ms: +e.ms.toFixed(1) })).sort((a, b) => b.ms - a.ms).slice(0, 25) } : {}) });
   } finally {

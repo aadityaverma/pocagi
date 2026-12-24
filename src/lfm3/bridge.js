@@ -1,5 +1,5 @@
 // Page side of the LFM3-Omni WebGPU engine: globalThis.pocagiLfm3.
-//   load({base?, onProgress?}) -> {cached, loadMs}     generate(messages, {maxTokens?, onToken?}) -> {text, stop, ...stats}
+//   load({base?, onProgress?}) -> {cached, loadMs}     generate(messages, {maxTokens?, onToken?, tools?}) -> {text, stop, toolCalls?, ...stats}
 //   abort()   unload()   loaded() -> boolean
 // The worker (lfm3_worker.js) holds the model; a failed load or a crashed worker rejects every pending call.
 const here = new URL(document.currentScript?.src ?? location.href);
@@ -47,12 +47,12 @@ function load({ base, onProgress, debug = false, model } = {}) {
   return promise;
 }
 
-function generate(messages, { maxTokens, onToken } = {}) {
+function generate(messages, { maxTokens, onToken, tools } = {}) {
   if (!ready || !worker) return Promise.reject(new Error("No model loaded."));
   const id = ++seq;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, onToken });
-    worker.postMessage({ type: "generate", id, messages, maxTokens });
+    worker.postMessage({ type: "generate", id, messages, maxTokens, ...(Array.isArray(tools) && tools.length ? { tools } : {}) });
   });
 }
 

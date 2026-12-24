@@ -4,6 +4,10 @@ export const REPO = "LiquidAI/LFM3-Omni-2B-ONNX";
 export const COMMIT = "74ea256a2eaee74ecb663b94370a214d15cb2a44";
 export const DEFAULT_BASE = `https://huggingface.co/${REPO}/resolve/${COMMIT}/`;
 export const CACHE_NAME = "pocagi-lfm3-omni-v1";
+// Our shrunken q4f16s decoder, published with the same shared files (same sha256 values as below).
+export const Q4F16S_REPO = "aadityaverma/LFM3-Omni-2B-q4f16s-ONNX";
+export const Q4F16S_COMMIT = "c1694d690a8e5803d7cffe6082ee25fb87499f03";
+export const Q4F16S_BASE = `https://huggingface.co/${Q4F16S_REPO}/resolve/${Q4F16S_COMMIT}/`;
 
 const SHARED = [
   { path: "config.json", size: 5912, sha256: "17e3792551ef56b37e85bbd1e6e968f70dc5b4b14c96f1339d0be85e0ba46875" },
@@ -17,7 +21,7 @@ const SHARED = [
  * Text bundles. `decoder` and `data` are the graph and its external-data file (the name the graph refers to);
  * `maxContext` is the longest prompt + reply the graph supports (the shrunken one has 32,768 rotary rows).
  * q4f16s: our shrink of the official q4f16 (every 8-bit weight to 4-bit, rotary tables cut), 1.12 GB instead of
- * 1.41 GB, for 8 GB machines. Not published yet; served from a local base until it is.
+ * 1.41 GB, for 8 GB machines. Published at Q4F16S_BASE (`base` below); a page may still pass its own base.
  */
 export const MODELS = {
   "lfm3-omni-2b-q4f16": {
@@ -27,7 +31,7 @@ export const MODELS = {
       { path: "onnx/decoder_q4f16.onnx_data", size: 1413388288, sha256: "e661c08241056ca0a62e84f8437274100a54c3f864ddd8a5c5f755c1f5b8167c" }],
   },
   "lfm3-omni-2b-q4f16s": {
-    decoder: "onnx/decoder_q4f16s.onnx", data: "decoder_q4f16s.onnx_data", maxContext: 32768,
+    decoder: "onnx/decoder_q4f16s.onnx", data: "decoder_q4f16s.onnx_data", maxContext: 32768, base: Q4F16S_BASE,
     files: [...SHARED,
       { path: "onnx/decoder_q4f16s.onnx", size: 278601, sha256: "bed8a965c8742d1d40bd8fe2df382f789fc3cd41019a47da72f1cb66c35bb9c1" },
       { path: "onnx/decoder_q4f16s.onnx_data", size: 1115920384, sha256: "23dee0250faac1365c227633e5e04a82192d797297f1bc407b9c3b3e0da74f9f" }],
