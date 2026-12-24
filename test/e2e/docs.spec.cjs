@@ -14,7 +14,7 @@
 //     ~/egui-wt/heavy-locked.sh bash test/e2e/run.sh test/e2e/docs.spec.cjs
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const { DocsPage, SwarmPeer, fx, sleep, POS } = require("./helpers.cjs");
+const { DocsPage, SwarmPeer, fx, sleep, UI } = require("./helpers.cjs");
 
 const QUESTIONS = JSON.parse(fs.readFileSync(fx("docs_questions.json"), "utf8")).questions;
 const q = (id) => QUESTIONS.find((x) => x.id === id);
@@ -261,10 +261,10 @@ test("8 a csv alone answers a question; the panel's Remove button (with its conf
   const a = await d.waitAnswer(mark);
   expect(a.run.res.error).toBeFalsy();
   expect(a.run.res.summary ?? JSON.stringify(a.run.res.rows)).toMatch(/\b16\b/);
-  await d.click(997, 265); // Remove (the first, only file; ready layout of a csv, with the Audit row) asks "Remove this file?"
+  await d.press(UI.removeFile); // Remove (the first, only file; ready layout of a csv, with the Audit row) asks "Remove this file?"
   await sleep(500);
   await d.shot(testInfo, "confirm-remove");
-  await d.click(1098, 265); // Yes, remove
+  await d.press(UI.yesRemove); // Yes, remove
   const end = Date.now() + 10_000;
   let l = await d.list();
   while (l.length && Date.now() < end) { await sleep(200); l = await d.list(); }
@@ -303,7 +303,7 @@ test("9 [E2E_MODEL=1] one question with SmolLM2-360M loaded: docs_choice grammar
     return m;
   };
   await memory("docs only");
-  await d.click(...POS.loadModel); // "Load model"
+  await d.press(UI.loadModel); // "Load model"
   const t0 = Date.now();
   const end = Date.now() + 600_000;
   let loaded = false;
@@ -349,7 +349,7 @@ test("10 two tabs over the swarm: A asks about B's shared workbook and gets a pe
   await a.tickAskSwarm();
   await b.waitSnap((s) => s.peers.some((p) => p.nickname === "chat"), 60_000, "the chat tab joined");
   await sleep(3000);
-  await a.click(...POS.askDocs);
+  await a.press(UI.askDocs);
   await a.shot(testInfo, "A-toggles");
   await a.ask("what's the West region's revenue", { fresh: false });
   const st = await a.savedState(/1,119,926/, 90_000);
@@ -360,7 +360,7 @@ test("10 two tabs over the swarm: A asks about B's shared workbook and gets a pe
   console.log(`[peer docs] B log: ${JSON.stringify(log.map((e) => [e.q, e.outcome]))}`);
   expect(log.some((e) => /West/i.test(e.q) && /answer/i.test(e.outcome)), "B logged the answered request").toBe(true);
   // negative: a row-level question is declined by default (B never set allowRows)
-  await a.click(...POS.newChat);
+  await a.press(UI.newChat);
   await a.ask("show me the rows for order 12", { fresh: false });
   const t0 = Date.now();
   while (Date.now() - t0 < 60_000) {

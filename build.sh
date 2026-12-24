@@ -88,7 +88,8 @@ RUSTFLAGS="$RUSTFLAGS --remap-path-prefix=$HOME/=/ --remap-path-prefix=$CARGO_HO
 TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 WASM_IN="$TARGET_DIR/wasm32-unknown-unknown/release/egui_demo_app.wasm"
 # URL test hooks (garbage=1, tok_per_s=...) are compiled in only for the browser suites:
-# POCAGI_TEST_HOOKS=1 bash build.sh. A deploy build leaves them out.
+# POCAGI_TEST_HOOKS=1 bash build.sh, and so is the list of controls the specs click by name (app/src/test_controls.rs).
+# A deploy build leaves them out.
 FEATURES="glow,persistence,swarm-leases,swarm-signed,swarm-sealed,swarm-paid"
 [ "${POCAGI_TEST_HOOKS:-0}" = "1" ] && FEATURES="$FEATURES,test-hooks"
 cargo build --release --target wasm32-unknown-unknown --lib -p egui_demo_app --no-default-features --features "$FEATURES"
