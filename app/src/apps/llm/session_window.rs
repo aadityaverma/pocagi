@@ -23,7 +23,7 @@ impl SessionWindow {
     }
 
     pub fn egui_id(&self) -> egui::Id {
-        egui::Id::new(("pocagi_session", self.id))
+        egui::Id::unique(("pocagi_session", self.id))
     }
 
     pub fn show(&mut self, ctx: &egui::Context, add_contents: impl FnOnce(&mut egui::Ui)) {
@@ -71,7 +71,7 @@ mod tests {
         let mut a = SessionWindow::new(1);
         let mut b = SessionWindow::new(2);
 
-        let mut harness = egui_kittest::Harness::new_ui(move |ui| {
+        let mut harness = egui_kittest::Harness::builder().allow_missing_glyphs().build_ui(move |ui| {
             let ctx = ui.ctx().clone();
             a.show(&ctx, |ui| {
                 ui.label("first body");

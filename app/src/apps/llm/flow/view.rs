@@ -309,7 +309,7 @@ mod tests {
 
     #[test]
     fn renders_the_colour_legend_by_default() {
-        let mut harness = egui_kittest::Harness::new_ui(|ui| {
+        let mut harness = egui_kittest::Harness::builder().allow_missing_glyphs().build_ui(|ui| {
             FlowView::default().ui(ui);
         });
         harness.run();

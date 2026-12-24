@@ -39,7 +39,7 @@
 use super::graphs::{CfgData, CfgEdgeKind};
 use egui::{
     Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind,
-    TextFormat, Ui, Vec2, WidgetInfo, WidgetType, pos2, text::LayoutJob, vec2,
+    TextFormat, Ui, Vec2, WidgetInfo, Role, pos2, text::LayoutJob, vec2,
 };
 use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -578,7 +578,7 @@ impl Style {
             header_h: ui.spacing().interact_size.y,
             min_w: 140.0,
             mono: FontId::monospace(12.0),
-            fill: v.code_bg_color,
+            fill: v.code.bg_color,
             header_fill: v.widgets.inactive.bg_fill,
             stroke: v.widgets.noninteractive.bg_stroke,
             select: v.selection.stroke,
@@ -673,7 +673,7 @@ pub fn show(ui: &mut Ui, title: &str, data: &CfgData, selected: &mut Option<Stri
         a.wrapping_mul(31)
             .wrapping_add(s.x.to_bits() ^ s.y.to_bits())
     });
-    let cache_id = egui::Id::new(("ui_cfg_cache", data_hash(title, data, size_sig)));
+    let cache_id = egui::Id::unique(("ui_cfg_cache", data_hash(title, data, size_sig)));
     let cache: Arc<Cache> = match ui.data(|d| d.get_temp::<Arc<Cache>>(cache_id)) {
         Some(c) => c,
         None => {
@@ -685,7 +685,7 @@ pub fn show(ui: &mut Ui, title: &str, data: &CfgData, selected: &mut Option<Stri
         }
     };
 
-    let view_id = ui.id().with(("ui_cfg", data_hash(title, data, 0)));
+    let view_id = ui.scope_id().with(("ui_cfg", data_hash(title, data, 0)));
     let needs_scroll = cache.layout.size.x > ui.available_width();
     let mut changed = false;
     let mut paint = |ui: &mut Ui| {
@@ -724,7 +724,7 @@ fn paint_graph(
         let resp = ui.interact(rect, view_id.with(("block", i)), Sense::click());
         resp.widget_info(|| {
             WidgetInfo::labeled(
-                WidgetType::Button,
+                Role::Button,
                 true,
                 format!("{id}: {}", code.join(" / ")),
             )

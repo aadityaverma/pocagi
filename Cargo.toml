@@ -7,7 +7,7 @@ exclude = ["agent", "relay", "vendor"]
 [workspace.package]
 edition = "2024"
 license = "MIT OR Apache-2.0"
-rust-version = "1.92"
+rust-version = "1.95"
 version = "0.35.0"
 
 
@@ -39,23 +39,23 @@ opt-level = 2
 
 
 [workspace.dependencies]
-emath = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-ecolor = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-epaint = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-epaint_default_fonts = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
-egui = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-egui-winit = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-egui_extras = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-egui-wgpu = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-egui_demo_lib = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-egui_glow = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-egui_inspection = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-egui_kittest = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
-eframe = { version = "0.35.0", git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d", default-features = false }
+emath = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+ecolor = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+epaint = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+epaint_default_fonts = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1" }
+egui = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+egui-winit = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+egui_extras = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+egui-wgpu = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+egui_demo_lib = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+egui_glow = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+egui_inspection = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+egui_kittest = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
+eframe = { version = "0.38.1", git = "https://github.com/emilk/egui", tag = "0.38.1", default-features = false }
 
-accesskit = "0.24.1"
-accesskit_consumer = "0.35.0" # Can't update to 0.36+: kittest 0.4 pins accesskit_consumer 0.35, so bumping splits it into two versions
-accesskit_winit = "0.32.0" # Can't update to 0.33: it needs accesskit_macos 0.26.2, which pulls accesskit_consumer 0.37, duplicating the 0.35 that kittest 0.4 needs
+accesskit = "0.25.2"
+accesskit_consumer = "0.39.2"
+accesskit_winit = "0.34.2"
 ahash = { version = "0.8.12", default-features = false, features = [
   "no-rng", # we don't need DOS-protection, so we let users opt-in to it instead
   "std",
@@ -84,9 +84,9 @@ harfrust = "0.7.0" # Can't update to 0.8+: newer versions need read-fonts 0.40+/
 home = "0.5.12"
 image = { version = "0.25.6", default-features = false } # Can't update to 0.25.7+: it needs png 0.18, which only matches resvg once resvg moves to tiny-skia 0.12 — blocked, see resvg below
 itertools = "0.15.0"
-jiff = { version = "0.2.29", default-features = false }
-js-sys = "0.3.77"
-kittest = { version = "0.4.0" }
+jiff = { version = "1.0", default-features = false }
+js-sys = "0.3.107"
+kittest = { version = "0.5.0" }
 log = { version = "0.4.33", features = ["std"] }
 memoffset = "0.9.1"
 mimalloc = "0.1.52"
@@ -137,13 +137,13 @@ vello_cpu = { version = "0.0.9", default-features = false, features = [
   "u8_pipeline",
   "f32_pipeline",
 ] }
-wasm-bindgen = "0.2.108" # Keep wasm-bindgen version in sync in: setup_web.sh, Cargo.toml, Cargo.lock, rust.yml. Don't update this spuriously, because of https://github.com/rerun-io/rerun/issues/8766
-wasm-bindgen-futures = "0.4.58"
+wasm-bindgen = "0.2.130" # The wasm-bindgen CLI must be this exact version (build.sh checks it against Cargo.lock). Don't update this spuriously, because of https://github.com/rerun-io/rerun/issues/8766
+wasm-bindgen-futures = "0.4.80"
 wayland-cursor = { version = "0.31.14", default-features = false }
-web-sys = "0.3.77"
+web-sys = "0.3.107"
 web-time = "1.1" # Timekeeping for native and web
 webbrowser = "1.2"
-wgpu = { version = "29.0", default-features = false, features = ["std"] }
+wgpu = { version = "30.0", default-features = false, features = ["std"] }
 windows-sys = "0.61.2"
 winit = { version = "0.30.13", default-features = false }
 
@@ -373,18 +373,14 @@ self_named_module_files = "allow" # Disabled waiting on https://github.com/rust-
 significant_drop_tightening = "allow" # Too many false positives
 wildcard_imports = "allow" # `use crate::*` is useful to avoid merge conflicts when adding/removing imports
 
-# Third-party egui widgets (egui_plot, egui_graphs) depend on the *registry* egui.
-# Patch every egui crate to this checkout so the whole build has exactly one egui;
-# otherwise their `Ui` and ours are different types and nothing links up.
-
-# egui is pinned to the upstream commit the app was developed on. egui_plot and egui_graphs ask for the published egui;
-# this patch gives the whole build one egui, otherwise their `Ui` and ours are different types. Change every `rev` together.
+# egui is pinned to the upstream release tag 0.38.1 (4c9460b6). egui_plot and egui_graphs ask for the published egui;
+# this patch gives the whole build one egui, otherwise their `Ui` and ours are different types. Change every `tag` together.
 [patch.crates-io]
 # Upstream caps a message at 2 KB and drops the connection above it (vendor/libp2p-floodsub/README.md).
 libp2p-floodsub = { path = "vendor/libp2p-floodsub" }
-ecolor = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
-egui = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
-emath = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
-epaint = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
-epaint_default_fonts = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
-egui_extras = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
+ecolor = { git = "https://github.com/emilk/egui", tag = "0.38.1" }
+egui = { git = "https://github.com/emilk/egui", tag = "0.38.1" }
+emath = { git = "https://github.com/emilk/egui", tag = "0.38.1" }
+epaint = { git = "https://github.com/emilk/egui", tag = "0.38.1" }
+epaint_default_fonts = { git = "https://github.com/emilk/egui", tag = "0.38.1" }
+egui_extras = { git = "https://github.com/emilk/egui", tag = "0.38.1" }

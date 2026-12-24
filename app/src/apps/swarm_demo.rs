@@ -2044,10 +2044,10 @@ impl SwarmDemo {
                 c.agent.is_some() && c.demo_joined
             };
             if !joined {
-                ui.label("nickname:");
-                ui.add(egui::TextEdit::singleline(&mut self.nickname).desired_width(110.0));
-                ui.label("hub:");
-                ui.add(egui::TextEdit::singleline(&mut self.hub_url).desired_width(200.0));
+                let lbl = ui.label("nickname:");
+                ui.add(egui::TextEdit::singleline(&mut self.nickname).desired_width(110.0)).labelled_by(lbl.id);
+                let lbl = ui.label("hub:");
+                ui.add(egui::TextEdit::singleline(&mut self.hub_url).desired_width(200.0)).labelled_by(lbl.id);
                 egui::ComboBox::from_id_salt("swarm_start_kind")
                     .selected_text(self.start_kind.label())
                     .width(96.0)
@@ -2055,17 +2055,21 @@ impl SwarmDemo {
                         for kind in TransportKind::FALLBACK_ORDER {
                             ui.selectable_value(&mut self.start_kind, kind, kind.label());
                         }
-                    });
+                    })
+                    .response
+                    .accessible_name("Transport");
                 match self.start_kind {
                     TransportKind::Libp2pRelay => {
                         ui.add(
                             egui::TextEdit::singleline(&mut self.relay_addr).desired_width(240.0),
-                        );
+                        )
+                        .accessible_name("Relay address");
                     }
                     TransportKind::WebRtcMesh => {
                         ui.add(
                             egui::TextEdit::singleline(&mut self.signal_url).desired_width(300.0),
-                        );
+                        )
+                        .accessible_name("Signal server URL");
                     }
                     TransportKind::WsHub => {}
                 }
@@ -2299,7 +2303,7 @@ impl SwarmDemo {
             // This egui does not parse the "##id" title suffix, so the id is
             // set explicitly and the title stays human-readable.
             egui::Window::new(title.clone())
-                .id(egui::Id::new(("swarm-session", id)))
+                .id(egui::Id::unique(("swarm-session", id)))
                 .open(&mut open)
                 .resizable(true)
                 .collapsible(true)

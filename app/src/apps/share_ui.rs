@@ -716,7 +716,7 @@ impl SharePanel {
             ui.separator();
             ui.label(egui::RichText::new("Link ready").strong());
             let mut link = out.link.clone();
-            ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::singleline(&mut link).desired_width(f32::INFINITY)).accessible_name("Share link");
             let mut ask_delete = false;
             ui.horizontal(|ui| {
                 if ui.button("Copy link").clicked() {

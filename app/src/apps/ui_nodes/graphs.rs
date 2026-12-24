@@ -15,7 +15,7 @@ use egui_graphs::{
 };
 use petgraph::{
     Directed, EdgeType, Undirected,
-    stable_graph::{DefaultIx, NodeIndex, StableGraph},
+    stable_graph::{DefaultIx, NodeIndex},
 };
 use std::hash::{Hash, Hasher};
 
@@ -236,7 +236,7 @@ fn data_key(data: &GraphData) -> u64 {
 }
 
 fn build_graph<Ty: EdgeType>(data: &GraphData) -> Graph<(), (), Ty> {
-    let mut g: Graph<(), (), Ty> = Graph::new(StableGraph::default());
+    let mut g: Graph<(), (), Ty> = Graph::new();
     let pos = fixed_positions(data.layout, data.nodes.len());
     let mut index = std::collections::HashMap::new();
     for ((id, label), (x, y)) in data.nodes.iter().zip(pos) {
@@ -271,12 +271,12 @@ fn draw<Ty: EdgeType, S: LayoutState, L: Layout<S>>(
     ui.allocate_ui(size, |ui| {
         ui.set_min_size(size);
         ui.set_max_size(size);
-        let mut view = GraphView::<(), (), Ty, DefaultIx, _, _, S, L>::new(g)
+        GraphView::<S, L>::new()
             .with_id(Some(id.to_owned()))
             .with_interactions(&interaction)
             .with_navigations(&navigation)
-            .with_styles(&style);
-        ui.add(&mut view);
+            .with_styles(&style)
+            .show(ui, g);
     });
     g.selected_nodes().first().map(|n| n.index())
 }
@@ -372,7 +372,7 @@ pub fn show_graph(ui: &mut Ui, title: &str, data: &GraphData, state: &mut GraphV
     let key = data_key(data);
     let view_id = {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        ui.id().value().hash(&mut h);
+        ui.scope_id().value().hash(&mut h);
         title.hash(&mut h);
         key.hash(&mut h);
         format!("ui_graph_{:016x}", h.finish())
@@ -644,7 +644,7 @@ mod render_tests {
 
     fn render_graph(data: GraphData) -> (Harness<'static, (GraphData, GraphViewState)>, bool) {
         let state = (data, GraphViewState::default());
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(vec2(600.0, 420.0))
             .build_ui_state(
                 |ui, (data, st): &mut (GraphData, GraphViewState)| {
@@ -753,7 +753,7 @@ mod render_tests {
         // share pan, zoom and layout state.
         let ids = Rc::new(RefCell::new(Vec::new()));
         let ids2 = ids.clone();
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(vec2(600.0, 800.0))
             .build_ui(move |ui| {
                 let data = sample(GraphLayoutKind::Circle, true);
@@ -761,7 +761,7 @@ mod render_tests {
                     let mut st = GraphViewState::default();
                     ui.push_id(n, |ui| {
                         show_graph(ui, "Same", &data, &mut st);
-                        ids2.borrow_mut().push(ui.id());
+                        ids2.borrow_mut().push(ui.scope_id());
                     });
                 }
             });
@@ -788,7 +788,7 @@ mod render_tests {
                 ("loop".into(), "loop".into(), K::Next),
             ],
         };
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(vec2(700.0, 500.0))
             .build_ui_state(
                 |ui, (d, s): &mut (CfgData, CfgViewState)| {
@@ -826,7 +826,7 @@ mod render_tests {
             blocks,
             edges: vec![],
         };
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(vec2(300.0, 400.0))
             .build_ui_state(
                 |ui, (d, s): &mut (CfgData, CfgViewState)| {
@@ -849,7 +849,7 @@ mod render_tests {
             ("Payments".into(), 20.0, "backend".into()),
             ("Tiny".into(), 0.5, String::new()),
         ];
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(vec2(500.0, 400.0))
             .build_ui(move |ui| {
                 show_bubbles(ui, "Traffic share", &items);
@@ -881,7 +881,7 @@ mod render_tests {
 
     #[test]
     fn empty_bubbles_and_graphs_do_not_panic() {
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(vec2(400.0, 300.0))
             .build_ui(|ui| {
                 show_bubbles(ui, "none", &[]);
@@ -911,7 +911,7 @@ mod render_tests {
         height: f32,
         content: impl Fn(&mut Ui, &mut T) + 'static,
     ) -> Harness<'static, Page<T>> {
-        Harness::builder()
+        Harness::builder().allow_missing_glyphs()
             .with_size(vec2(600.0, height))
             .build_ui_state(
                 move |ui, (st, offset): &mut Page<T>| {
@@ -1060,7 +1060,7 @@ mod render_tests {
     #[test]
     fn a_graph_taller_than_the_viewport_fits_once_half_visible() {
         // A 200-high window cannot show a 300-high graph: 90% is unreachable.
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(vec2(600.0, 200.0))
             .build_ui_state(
                 |ui, (st, offset, anchor): &mut (GraphViewState, f32, (f32, f32))| {
@@ -1249,7 +1249,7 @@ mod render_tests {
     fn the_cfg_layout_runs_once_per_data_change_not_every_frame() {
         use super::super::cfg_view::LAYOUT_CALLS;
         LAYOUT_CALLS.with(|c| c.set(0));
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(vec2(700.0, 500.0))
             .build_ui_state(
                 |ui, (d, s): &mut (CfgData, CfgViewState)| {

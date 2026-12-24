@@ -185,7 +185,7 @@ mod tests {
     #[test]
     fn renders_its_session_windows() {
         let mut app = SessionsApp::default();
-        let mut harness = egui_kittest::Harness::new_ui(move |ui| {
+        let mut harness = egui_kittest::Harness::builder().allow_missing_glyphs().build_ui(move |ui| {
             app.ui(ui);
         });
         harness.run();

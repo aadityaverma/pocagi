@@ -6,7 +6,7 @@ use super::swarm::files::{self, FileLibrary};
 use super::ui_nodes::request::Attachment;
 
 fn lib_id() -> egui::Id {
-    egui::Id::new("swarm_private_files_v1")
+    egui::Id::unique("swarm_private_files_v1")
 }
 
 /// Load the saved library into the tab's shared one, once per context. Call
@@ -17,12 +17,57 @@ pub fn ensure_loaded(ctx: &egui::Context) {
         return;
     }
     ctx.data_mut(|d| d.insert_temp(lib_id(), true));
-    if let Some(saved) = ctx.data_mut(|d| d.get_persisted::<FileLibrary>(lib_id())) {
+    let saved = ctx.data_mut(|d| d.get_persisted::<FileLibrary>(lib_id()));
+    #[cfg(all(feature = "persistence", target_arch = "wasm32"))]
+    let saved = saved.or_else(|| {
+        let old = recover_saved_by_older_build()?;
+        ctx.data_mut(|d| d.insert_persisted(lib_id(), old.clone()));
+        Some(old)
+    });
+    if let Some(saved) = saved {
         let lib = files::shared_library();
         if lib.borrow().is_empty() {
             *lib.borrow_mut() = saved;
         }
     }
+}
+
+/// The library as an older build saved it, read from eframe's `egui_memory_ron` in localStorage.
+#[cfg(all(feature = "persistence", target_arch = "wasm32"))]
+fn recover_saved_by_older_build() -> Option<FileLibrary> {
+    let store = web_sys::window()?.local_storage().ok()??;
+    let memory = store.get_item("egui_memory_ron").ok()??;
+    ron::from_str(&recover_from_memory_ron(&memory, lib_id())?).ok()
+}
+
+/// The RON of the value persisted under `id` in a saved egui `Memory`, whatever its type.
+///
+/// egui keys persisted data by `id ^ TypeId`, and `std::any::TypeId` changes with the Rust
+/// compiler: after the toolchain moved from 1.92 to 1.95 (for egui 0.38), `get_persisted` no longer
+/// finds what an older build saved. Each saved entry keeps the `type_id` it was written with, so
+/// `key ^ type_id` gives back the id.
+#[cfg(feature = "persistence")]
+pub fn recover_from_memory_ron(memory_ron: &str, id: egui::Id) -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct TypeId(u64);
+    #[derive(serde::Deserialize)]
+    struct Element {
+        type_id: TypeId,
+        ron: String,
+    }
+    #[derive(serde::Deserialize)]
+    struct Map(Vec<(u64, Element)>);
+    #[derive(serde::Deserialize)]
+    struct Memory {
+        data: Map,
+    }
+    let memory: Memory = ron::from_str(memory_ron).ok()?;
+    memory
+        .data
+        .0
+        .into_iter()
+        .find(|(key, e)| key ^ e.type_id.0 == id.value())
+        .map(|(_, e)| e.ron)
 }
 
 fn save(ctx: &egui::Context) {
@@ -89,8 +134,8 @@ pub fn show(ui: &mut egui::Ui, offer: &[Attachment]) {
             let mut name: String = ui.data_mut(|d| d.get_temp(name_id)).unwrap_or_default();
             let mut text: String = ui.data_mut(|d| d.get_temp(text_id)).unwrap_or_default();
             ui.horizontal(|ui| {
-                ui.label("name:");
-                ui.add(egui::TextEdit::singleline(&mut name).desired_width(120.0));
+                let lbl = ui.label("name:");
+                ui.add(egui::TextEdit::singleline(&mut name).desired_width(120.0)).labelled_by(lbl.id);
             });
             ui.add(
                 egui::TextEdit::multiline(&mut text)

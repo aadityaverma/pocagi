@@ -571,7 +571,7 @@ impl HelperUi {
         let time = ctx.input(|i| i.time);
         let painter = ctx.layer_painter(LayerId::new(
             Order::Foreground,
-            Id::new("pocagi_helper_overlay"),
+            Id::unique("pocagi_helper_overlay"),
         ));
         let accent = ctx.global_style().visuals.selection.bg_fill;
 
@@ -603,7 +603,7 @@ impl HelperUi {
                 .unwrap_or(self.agent.pos);
             let mut approve = false;
             let mut cancel = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-            egui::Area::new(Id::new("pocagi_helper_confirm"))
+            egui::Area::new(Id::unique("pocagi_helper_confirm"))
                 .order(Order::Foreground)
                 .fixed_pos(anchor)
                 .show(ctx, |ui| {
@@ -1089,12 +1089,14 @@ mod tests {
         let (mut h, log) = ui_with_log();
         let ctx = egui::Context::default();
         for _ in 0..3 {
-            let _ = ctx.run_ui(Default::default(), |ui| {
+            ctx.run_ui(Default::default(), |ui| {
                 h.begin_frame(0.016, 0.0);
                 h.target("talk", "Talk", send_rect());
                 h.target("send", "Send", send_rect());
                 h.end_frame(ui.ctx());
-            });
+            })
+            .textures_delta
+            .clear();
         }
         assert_eq!(
             log.borrow().targets,
@@ -1106,12 +1108,14 @@ mod tests {
     fn target_ids_include_widgets_from_the_last_full_frame() {
         let (mut h, _log) = ui_with_log();
         let ctx = egui::Context::default();
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        ctx.run_ui(Default::default(), |ui| {
             h.begin_frame(0.016, 0.0);
             h.target("send", "Send", send_rect());
             h.target("talk", "Talk", send_rect());
             h.end_frame(ui.ctx());
-        });
+        })
+        .textures_delta
+        .clear();
         h.begin_frame(0.016, 0.0);
         h.target("send", "Send", send_rect());
         // A turn starting here, before Talk registers again, still knows about Talk.

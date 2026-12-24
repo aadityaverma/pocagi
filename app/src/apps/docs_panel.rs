@@ -798,14 +798,14 @@ impl DocsPanel {
     pub fn take_drops(&mut self, ctx: &egui::Context) -> Vec<String> {
         #[cfg(target_arch = "wasm32")]
         {
-            let dropped = ctx.input(|i| i.raw.dropped_files.clone());
+            let dropped = crate::apps::drops::take(ctx);
             let mut taken = Vec::new();
             let mut st = self.state.borrow_mut();
-            for f in dropped {
+            for f in dropped.iter() {
                 if !handles_name(&f.name) {
                     continue;
                 }
-                if let Some(b) = &f.bytes {
+                if let Some(b) = f.bytes() {
                     st.enqueue(Call::Add(f.name.clone(), b.to_vec()));
                     taken.push(f.name.clone());
                 }
@@ -1077,7 +1077,7 @@ impl DocsPanel {
             (true, format!("Preview: {}", st.preview.name))
         };
         let state = self.state.clone();
-        egui::Window::new(title).id(egui::Id::new("docs_preview_window")).open(&mut open).default_size([520.0, 380.0]).show(ctx, |ui| {
+        egui::Window::new(title).id(egui::Id::unique("docs_preview_window")).open(&mut open).default_size([520.0, 380.0]).show(ctx, |ui| {
             let mut st = state.borrow_mut();
             preview_body(ui, &mut st);
         });

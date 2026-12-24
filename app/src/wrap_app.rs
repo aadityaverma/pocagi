@@ -278,7 +278,7 @@ pub struct WrapApp {
     #[cfg(any(feature = "glow", feature = "wgpu"))]
     custom3d: Option<crate::apps::Custom3d>,
 
-    dropped_files: Vec<egui::DroppedFile>,
+    dropped_files: Vec<std::sync::Arc<crate::apps::drops::Dropped>>,
 
     /// The read-only page of an opened `#share=` link; it takes the central panel while it is there.
     share_viewer: Option<crate::apps::share_ui::ShareViewer>,
@@ -660,6 +660,9 @@ impl WrapApp {
     fn bar_contents(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame, cmd: &mut Command) {
         ui.add_space(8.0);
 
+        // Kept on purpose: one small dark/light toggle. Its replacement,
+        // `global_theme_preference_buttons`, puts three buttons in the bar (tight on phones).
+        #[expect(deprecated)]
         egui::widgets::global_theme_preference_switch(ui);
 
         ui.separator();
@@ -746,7 +749,7 @@ impl WrapApp {
             });
 
             let painter =
-                ctx.layer_painter(LayerId::new(Order::Foreground, Id::new("file_drop_target")));
+                ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("file_drop_target")));
 
             let content_rect = ctx.content_rect();
             painter.rect_filled(content_rect, 0.0, Color32::from_black_alpha(192));
@@ -761,11 +764,12 @@ impl WrapApp {
 
         // Collect dropped files (the LLM chat takes its own drops: documents or attachments):
         let chat_takes_drops = matches!(self.state.selected_anchor, Anchor::LlmChat | Anchor::Home);
-        ctx.input(|i| {
-            if !chat_takes_drops && !i.raw.dropped_files.is_empty() {
-                self.dropped_files.clone_from(&i.raw.dropped_files);
+        if !chat_takes_drops {
+            let dropped = crate::apps::drops::take(ctx);
+            if !dropped.is_empty() {
+                self.dropped_files = dropped.to_vec();
             }
-        });
+        }
 
         // Show dropped files (if any):
         if !self.dropped_files.is_empty() {
@@ -774,27 +778,15 @@ impl WrapApp {
                 .open(&mut open)
                 .show(ctx, |ui| {
                     for file in &self.dropped_files {
-                        let mut info = if let Some(path) = &file.path {
-                            path.display().to_string()
-                        } else if file.name.is_empty() {
-                            "???".to_owned()
-                        } else {
-                            file.name.clone()
+                        let info = file
+                            .path
+                            .as_ref()
+                            .map_or_else(|| file.name.clone(), |p| p.display().to_string());
+                        let extra = match &file.bytes {
+                            Ok(bytes) => format!("{} bytes", bytes.len()),
+                            Err(why) => format!("unreadable: {why}"),
                         };
-
-                        let mut additional_info = vec![];
-                        if !file.mime.is_empty() {
-                            additional_info.push(format!("type: {}", file.mime));
-                        }
-                        if let Some(bytes) = &file.bytes {
-                            additional_info.push(format!("{} bytes", bytes.len()));
-                        }
-                        if !additional_info.is_empty() {
-                            use std::fmt::Write as _;
-                            write!(info, " ({})", additional_info.join(", ")).ok();
-                        }
-
-                        ui.label(info);
+                        ui.label(format!("{info} ({extra})"));
                     }
                 });
             if !open {
@@ -816,6 +808,9 @@ fn clock_button(ui: &mut egui::Ui, seconds_since_midnight: f64) -> egui::Respons
 
     ui.button(egui::RichText::new(time).monospace())
 }
+
+#[cfg(all(test, feature = "persistence"))]
+mod persist_compat_tests;
 
 #[cfg(test)]
 mod tests {

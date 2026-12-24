@@ -45,7 +45,7 @@ accessibility_inspector = ["dep:accesskit", "dep:accesskit_consumer", "eframe/ac
 easymark = [] # easymark is off by default, because it a pretty shitty markup language
 http = ["ehttp", "image/jpeg", "poll-promise", "egui_extras/image"]
 image_viewer = ["image/jpeg", "egui_extras/all_loaders", "rfd"]
-persistence = ["eframe/persistence", "egui_extras/serde", "egui/persistence", "serde"]
+persistence = ["eframe/persistence", "egui_extras/serde", "egui/persistence", "serde", "dep:ron"]
 puffin = ["dep:puffin", "dep:puffin_http", "profiling/profile-with-puffin"]
 serde = ["dep:serde", "egui_demo_lib/serde", "egui/serde"]
 syntect = ["egui_demo_lib/syntect"]
@@ -64,9 +64,9 @@ egui_demo_lib = { workspace = true, features = ["default", "jiff"] }
 # state is then stored with `get_persisted`, which demands `Serialize`.
 egui_extras = { workspace = true, features = ["default", "image", "serde"] }
 # Charts and graphs for generated UI (see docs/viz-element-map.md).
-# egui_plot 0.36 and egui_graphs 0.31 are the releases that target egui 0.35.
-egui_plot = "0.36"
-egui_graphs = "0.31"
+# egui_plot 0.39 and egui_graphs 0.33 are the first releases that target egui 0.38.
+egui_plot = "0.39"
+egui_graphs = "0.33"
 petgraph = { version = "0.8", default-features = false }
 rust-sugiyama = "0.4"
 image = { workspace = true, default-features = false, features = [
@@ -103,6 +103,8 @@ poll-promise = { workspace = true, optional = true }
 
 # feature "persistence":
 serde = { workspace = true, optional = true }
+# Reads egui memory saved by an older build (see `swarm_files::recover_from_memory_ron`).
+ron = { workspace = true, optional = true }
 
 
 # native:

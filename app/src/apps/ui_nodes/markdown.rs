@@ -162,7 +162,7 @@ fn format_for(span: &Span, font: &FontId, base: Color32, ui: &Ui) -> TextFormat 
     }
     if span.code {
         f.font_id = FontId::monospace(font.size * 0.95);
-        f.background = visuals.code_bg_color;
+        f.background = visuals.code.bg_color;
     }
     f
 }
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn layout_job_carries_the_formatting() {
         let ctx = egui::Context::default();
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        ctx.run_ui(Default::default(), |ui| {
             let job = to_layout_job("a **b** ==c== `d` *e* ~~f~~", ui, TextStyle::Body);
             let by_text = |t: &str| {
                 job.sections
@@ -266,6 +266,8 @@ mod tests {
             assert_eq!(by_text("d").font_id.family, egui::FontFamily::Monospace);
             assert!(by_text("e").italics);
             assert_ne!(by_text("f").strikethrough, Stroke::NONE);
-        });
+        })
+        .textures_delta
+        .clear();
     }
 }

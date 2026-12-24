@@ -375,7 +375,7 @@ pub fn picker_window(
     let mut open = true;
     let mut changed = false;
     egui::Window::new("Choose a model")
-        .id(egui::Id::new("model_picker_window"))
+        .id(egui::Id::unique("model_picker_window"))
         .open(&mut open)
         .default_width(520.0)
         .default_height(520.0)
@@ -746,9 +746,11 @@ mod tests {
         let mut sel = None;
         let ctx = egui::Context::default();
         let mut changed = false;
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        ctx.run_ui(Default::default(), |ui| {
             changed = tier_selector(ui, &c, &mut sel, false);
-        });
+        })
+        .textures_delta
+        .clear();
         assert!(!changed && sel.is_none(), "rendering alone selects nothing");
         assert_eq!(
             c.tiers.balanced.selection(),
@@ -766,9 +768,11 @@ mod tests {
         for c in [with_tiers(BIG), with_tiers(SMALL), capable()] {
             let mut state = PickerState::default();
             let mut sel = None;
-            let _ = ctx.run_ui(Default::default(), |ui| {
+            ctx.run_ui(Default::default(), |ui| {
                 picker_body(ui, &c, &mut state, &mut sel, true);
-            });
+            })
+            .textures_delta
+            .clear();
         }
     }
 
@@ -776,9 +780,10 @@ mod tests {
     fn painted(c: &Catalog, state: &mut PickerState) -> Vec<(String, f32)> {
         let ctx = egui::Context::default();
         let mut sel = None;
-        let out = ctx.run_ui(Default::default(), |ui| {
+        let mut out = ctx.run_ui(Default::default(), |ui| {
             picker_body(ui, c, state, &mut sel, true);
         });
+        out.textures_delta.clear();
         out.shapes
             .iter()
             .filter_map(|s| match &s.shape {
@@ -987,7 +992,7 @@ mod tests {
             ..Default::default()
         };
         let mut selection = default_selection(&catalog, None);
-        let mut harness = egui_kittest::Harness::builder()
+        let mut harness = egui_kittest::Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(700.0, 3000.0))
             .build_ui(move |ui| {
                 picker_body(ui, &catalog, &mut state, &mut selection, true);

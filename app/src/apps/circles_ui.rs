@@ -371,8 +371,8 @@ impl CirclesUi {
         ui.group(|ui| {
             ui.strong("You were invited to a circle");
             ui.horizontal(|ui| {
-                ui.label("Your organisation:");
-                ui.text_edit_singleline(&mut self.join_label);
+                let lbl = ui.label("Your organisation:");
+                ui.text_edit_singleline(&mut self.join_label).labelled_by(lbl.id);
             });
             ui.horizontal(|ui| {
                 let ok = !self.join_label.trim().is_empty();
@@ -510,12 +510,12 @@ impl CirclesUi {
     fn forms(&mut self, ui: &mut egui::Ui, view: &View) {
         egui::CollapsingHeader::new("Create a circle").id_salt("circle_create").show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Circle name:");
-                ui.text_edit_singleline(&mut self.name);
+                let lbl = ui.label("Circle name:");
+                ui.text_edit_singleline(&mut self.name).labelled_by(lbl.id);
             });
             ui.horizontal(|ui| {
-                ui.label("Your organisation:");
-                ui.text_edit_singleline(&mut self.label);
+                let lbl = ui.label("Your organisation:");
+                ui.text_edit_singleline(&mut self.label).labelled_by(lbl.id);
             });
             ui.label("Questions (the circle can only ever ask these, as a count, sum or mean):");
             for (i, p) in view.presets.iter().enumerate() {
@@ -538,12 +538,12 @@ impl CirclesUi {
         });
         egui::CollapsingHeader::new("Join with an invite code").id_salt("circle_join").show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Invite code:");
-                ui.text_edit_singleline(&mut self.join_code);
+                let lbl = ui.label("Invite code:");
+                ui.text_edit_singleline(&mut self.join_code).labelled_by(lbl.id);
             });
             ui.horizontal(|ui| {
-                ui.label("Your organisation:");
-                ui.text_edit_singleline(&mut self.join_label);
+                let lbl = ui.label("Your organisation:");
+                ui.text_edit_singleline(&mut self.join_label).labelled_by(lbl.id);
             });
             let ok = !self.join_code.trim().is_empty() && !self.join_label.trim().is_empty();
             if ui.add_enabled(ok, egui::Button::new("Ask to join")).clicked() {

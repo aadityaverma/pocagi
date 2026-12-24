@@ -27,6 +27,16 @@ fi
 
 mkdir -p "$OUT_DIR"
 
+# The wasm-bindgen CLI must be exactly the version Cargo.lock resolves for the crate,
+# otherwise the generated JS does not match the wasm. Check before the long build.
+WB_LOCK="$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')"
+WB_CLI="$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')"
+if [ -z "$WB_LOCK" ] || [ "$WB_CLI" != "$WB_LOCK" ]; then
+  echo "ERROR: wasm-bindgen CLI is '${WB_CLI:-missing}' but Cargo.lock has '$WB_LOCK'." >&2
+  echo "       Install the match: cargo install wasm-bindgen-cli --version $WB_LOCK --locked" >&2
+  exit 1
+fi
+
 echo "=== Building JS Bridge & Worker ==="
 # Also bundles web_demo/signal_trystero.js (Trystero: @trystero-p2p/{nostr,torrent,mqtt}),
 # so `npm install` must have run. A non-standard install location can be passed with

@@ -190,13 +190,13 @@ impl LandingApp {
     }
 
     fn take_drops(&mut self, ctx: &egui::Context) {
-        let dropped = ctx.input(|i| i.raw.dropped_files.clone());
-        for f in dropped {
+        let dropped = crate::apps::drops::take(ctx);
+        for f in dropped.iter() {
             if !handles_name(&f.name) {
                 self.status = Some(format!("{}: not a supported file type", f.name));
                 continue;
             }
-            if let Some(_bytes) = &f.bytes {
+            if let Some(_bytes) = f.bytes() {
                 #[cfg(target_arch = "wasm32")]
                 {
                     let (name, bytes) = (f.name.clone(), _bytes.to_vec());

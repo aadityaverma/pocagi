@@ -478,8 +478,8 @@ fn slot_ui(ui: &mut egui::Ui, p: &mut ProviderSettings, kind: ProviderKind) {
                 ),
             );
             ui.end_row();
-            ui.label("API key");
-            ui.add(egui::TextEdit::singleline(&mut slot.key.value).password(true));
+            let lbl = ui.label("API key");
+            ui.add(egui::TextEdit::singleline(&mut slot.key.value).password(true)).labelled_by(lbl.id);
             ui.end_row();
         });
         if kind != ProviderKind::OpenRouter {
@@ -724,10 +724,12 @@ mod tests {
                 fallback: vec![ProviderKind::Server, ProviderKind::OpenRouter],
                 ..ProviderSettings::default()
             };
-            let _ = ctx.run_ui(Default::default(), |ui| {
+            ctx.run_ui(Default::default(), |ui| {
                 provider_ui(ui, &mut p);
                 consent_ui(ui, &mut p, Some(2048));
-            });
+            })
+            .textures_delta
+            .clear();
         }
     }
 }

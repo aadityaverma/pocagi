@@ -58,6 +58,8 @@ pub mod docs_chat;
 pub mod circles_ui;
 /// The Documents side panel (file list, previews, citation opening).
 pub mod docs_panel;
+/// Dropped files read into bytes (async on the web) for the drop handlers.
+pub mod drops;
 /// "Make an app from this sheet": the sheet-to-app builder dialog (lane A4).
 pub mod app_export_ui;
 /// Share an analysis: the chat's Share dialog and the `#share=` viewer.
@@ -86,7 +88,7 @@ pub mod pocagi_sessions;
 pub mod swarm;
 pub mod team_rooms;
 mod swarm_demo;
-mod swarm_files;
+pub(crate) mod swarm_files;
 pub mod ui_nodes;
 pub use swarm_demo::SwarmDemo;
 

@@ -230,7 +230,7 @@ struct PanelState {
 /// The "Help host pocagi" menu button for the top bar. Shows the consent text, the toggle,
 /// the caps, the status line and the bytes served.
 pub fn hosting_menu(ui: &mut egui::Ui) {
-    let id = egui::Id::new("pocagi_hosting_panel");
+    let id = egui::Id::unique("pocagi_hosting_panel");
     let mut st = ui.data_mut(|d| {
         d.get_temp::<PanelState>(id).unwrap_or(PanelState {
             settings: Settings::default(),

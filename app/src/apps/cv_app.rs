@@ -426,10 +426,12 @@ mod tests {
     fn highlight_keeps_the_text_and_marks_every_match() {
         let ctx = egui::Context::default();
         let mut seen = None;
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        ctx.run_ui(Default::default(), |ui| {
             let job = highlighted(ui, "Lead: ", "Rust and rust and RUST", "rust");
             seen = Some(job);
-        });
+        })
+        .textures_delta
+        .clear();
         let job = seen.unwrap();
         assert_eq!(text_of(&job), "Lead: Rust and rust and RUST");
         let marked = job
@@ -443,19 +445,21 @@ mod tests {
     #[test]
     fn highlight_is_safe_with_multibyte_text() {
         let ctx = egui::Context::default();
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        ctx.run_ui(Default::default(), |ui| {
             // 'İ' lowercases to two chars, changing the byte length: must not panic.
             let job = highlighted(ui, "", "İstanbul — 59,665 parts → fusion", "parts");
             assert!(job.text.contains("parts"));
             let job = highlighted(ui, "", "text→B-Rep top-10", "→");
             assert!(job.text.contains("→"));
-        });
+        })
+        .textures_delta
+        .clear();
     }
 
     #[test]
     fn the_cv_tab_renders_the_key_content_and_no_phone() {
         let mut app = CvApp::default();
-        let mut harness = Harness::builder()
+        let mut harness = Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(900.0, 6000.0))
             .build_ui(move |ui| app.ui(ui));
         harness.run();

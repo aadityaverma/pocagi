@@ -791,7 +791,7 @@ impl ChatApp {
                     self.prompt.clear();
                 }
             }
-            "composer" => ctx.memory_mut(|m| m.request_focus(egui::Id::new("chat_composer"))),
+            "composer" => ctx.memory_mut(|m| m.request_focus(egui::Id::unique("chat_composer"))),
             "talk" => self.helper.talk(),
             "model_picker" => self.picker.open = true,
             "ask_swarm" => self.ask_swarm = !self.ask_swarm,
@@ -1442,7 +1442,7 @@ impl ChatApp {
             }
         }
 
-        let id = egui::Id::new("chat_composer");
+        let id = egui::Id::unique("chat_composer");
         // Enter sends; Shift+Enter is left to the text box as a newline.
         let enter = ui.memory(|m| m.has_focus(id))
             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
@@ -1579,28 +1579,13 @@ impl ChatApp {
 
     /// Files dropped on the window this frame become attachment chips.
     fn take_dropped_files(&mut self, ctx: &egui::Context, consumed: &[String]) {
-        let dropped = ctx.input(|i| i.raw.dropped_files.clone());
+        let dropped = crate::apps::drops::take(ctx);
         let now = ctx.input(|i| i.time);
-        for file in dropped {
+        for file in dropped.iter() {
             if consumed.contains(&file.name) {
                 continue;
             }
-            let name = if file.name.is_empty() {
-                file.path
-                    .as_ref()
-                    .and_then(|p| p.file_name())
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "file".to_owned())
-            } else {
-                file.name.clone()
-            };
-            let bytes: Option<Vec<u8>> = match (&file.bytes, &file.path) {
-                (Some(b), _) => Some(b.to_vec()),
-                #[cfg(not(target_arch = "wasm32"))]
-                (None, Some(path)) => std::fs::read(path).ok(),
-                _ => None,
-            };
-            self.accept_file(&name, bytes.as_deref(), now);
+            self.accept_file(&file.name, file.bytes(), now);
         }
     }
 
@@ -2598,7 +2583,7 @@ fn file_drop_overlay(ctx: &egui::Context) {
     }
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Foreground,
-        egui::Id::new("chat_file_drop"),
+        egui::Id::unique("chat_file_drop"),
     ));
     let rect = ctx.content_rect();
     painter.rect_filled(rect, 0.0, egui::Color32::from_black_alpha(160));
@@ -2699,6 +2684,9 @@ impl crate::DemoApp for ChatApp {
         self.ui(ui, frame);
     }
 }
+
+#[cfg(test)]
+mod ime_tests;
 
 #[cfg(test)]
 mod tests {
@@ -3274,7 +3262,7 @@ mod tests {
         // The documents panel slides in over the first frames and moves the
         // pins; this test is about the transcript, so start it collapsed.
         app.docs_open = false;
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(900.0, 900.0))
             .build_ui_state(|ui, app: &mut ChatApp| app.ui_inner(ui), app);
         h.run();
@@ -3311,7 +3299,7 @@ mod tests {
     fn toggling_a_checkbox_in_an_earlier_reply_shows_the_chip_and_send_uses_it() {
         let mut app = two_turn_app();
         app.ready = true;
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(900.0, 900.0))
             .build_ui_state(|ui, app: &mut ChatApp| app.ui_inner(ui), app);
         h.run();
@@ -3761,10 +3749,10 @@ mod tests {
         let ctx = egui::Context::default();
         let mut raw = egui::RawInput::default();
         raw.dropped_files = vec![
-            egui::DroppedFile { name: "notes.txt".into(), bytes: Some(b"hello".to_vec().into()), ..Default::default() },
-            egui::DroppedFile { name: "sheet.xlsx".into(), bytes: Some(vec![1, 2].into()), ..Default::default() },
+            crate::apps::drops::MemFile::handle("notes.txt", b"hello"),
+            crate::apps::drops::MemFile::handle("sheet.xlsx", &[1, 2]),
         ];
-        let _ = ctx.run_ui(raw, |ui| app.take_dropped_files(ui.ctx(), &["sheet.xlsx".to_owned()]));
+        ctx.run_ui(raw, |ui| app.take_dropped_files(ui.ctx(), &["sheet.xlsx".to_owned()])).textures_delta.clear();
         assert_eq!(app.pending_files.len(), 1);
         assert_eq!(app.pending_files[0].name, "notes.txt");
     }

@@ -669,8 +669,8 @@ impl AppExportPanel {
         }
         let mut changed = false;
         ui.horizontal(|ui| {
-            ui.label("Title");
-            changed |= ui.add(egui::TextEdit::singleline(&mut self.title).desired_width(260.0)).changed();
+            let lbl = ui.label("Title");
+            changed |= ui.add(egui::TextEdit::singleline(&mut self.title).desired_width(260.0)).labelled_by(lbl.id).changed();
         });
         ui.separator();
         ui.label(egui::RichText::new("1. What can people change? (inputs)").strong());
@@ -683,11 +683,11 @@ impl AppExportPanel {
                 if r.selected {
                     ui.horizontal(|ui| {
                         ui.add_space(22.0);
-                        ui.label("Name");
-                        changed |= ui.add(egui::TextEdit::singleline(&mut r.label).desired_width(120.0)).changed();
+                        let lbl = ui.label("Name");
+                        changed |= ui.add(egui::TextEdit::singleline(&mut r.label).desired_width(120.0)).labelled_by(lbl.id).changed();
                         for (name, field) in [("from", &mut r.min), ("to", &mut r.max), ("step", &mut r.step)] {
-                            ui.label(name);
-                            changed |= ui.add(egui::TextEdit::singleline(field).desired_width(56.0)).changed();
+                            let lbl = ui.label(name);
+                            changed |= ui.add(egui::TextEdit::singleline(field).desired_width(56.0)).labelled_by(lbl.id).changed();
                         }
                     });
                     if let Some(e) = r.range_error() {
@@ -716,8 +716,8 @@ impl AppExportPanel {
                 if r.selected {
                     ui.horizontal(|ui| {
                         ui.add_space(22.0);
-                        ui.label("Name");
-                        changed |= ui.add(egui::TextEdit::singleline(&mut r.label).desired_width(160.0)).changed();
+                        let lbl = ui.label("Name");
+                        changed |= ui.add(egui::TextEdit::singleline(&mut r.label).desired_width(160.0)).labelled_by(lbl.id).changed();
                     });
                 }
             });
@@ -777,7 +777,7 @@ impl AppExportPanel {
         }
         if let Some(link) = self.link.clone() {
             let mut l = link.clone();
-            ui.add(egui::TextEdit::singleline(&mut l).desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::singleline(&mut l).desired_width(f32::INFINITY)).accessible_name("App link");
             if ui.button("Copy link").clicked() {
                 ctx.copy_text(link);
             }

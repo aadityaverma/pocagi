@@ -192,13 +192,13 @@ impl crate::DemoApp for P2pChatApp {
             ui.separator();
 
             ui.horizontal(|ui| {
-                ui.label("Username:");
-                ui.text_edit_singleline(&mut self.username);
+                let lbl = ui.label("Username:");
+                ui.text_edit_singleline(&mut self.username).labelled_by(lbl.id);
             });
 
             ui.horizontal(|ui| {
-                ui.label("Relay Multiaddr:");
-                ui.text_edit_singleline(&mut self.relay_url);
+                let lbl = ui.label("Relay Multiaddr:");
+                ui.text_edit_singleline(&mut self.relay_url).labelled_by(lbl.id);
             });
 
             ui.separator();
@@ -217,7 +217,7 @@ impl crate::DemoApp for P2pChatApp {
             ui.separator();
 
             ui.horizontal(|ui| {
-                let response = ui.text_edit_singleline(&mut self.input);
+                let response = ui.text_edit_singleline(&mut self.input).accessible_name("Message");
                 if (ui.button("Send").clicked()
                     || (response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))))
                     && !self.input.is_empty()

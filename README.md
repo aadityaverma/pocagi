@@ -50,7 +50,7 @@ egui is an ordinary dependency, pinned to one upstream commit in `Cargo.toml`. U
 
 ```bash
 npm install && npm test          # JS harness tests
-./build.sh                       # JS bundles + egui WASM (needs Rust 1.92, wasm-bindgen, wasm-opt)
+./build.sh                       # JS bundles + egui WASM (needs Rust 1.95, wasm-bindgen matching Cargo.lock, wasm-opt)
 ```
 
 This repository is a sanitised public mirror: deployment details are replaced with placeholders

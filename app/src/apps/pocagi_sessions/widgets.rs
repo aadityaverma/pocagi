@@ -133,8 +133,8 @@ pub fn render_widget(ui: &mut egui::Ui, w: &mut WidgetInstance) -> Interaction {
         }
         (WidgetSpec::Text { .. }, WidgetState::Text(v)) => {
             ui.horizontal(|ui| {
-                ui.label(w.spec.label());
-                if ui.text_edit_singleline(v).changed() {
+                let lbl = ui.label(w.spec.label());
+                if ui.text_edit_singleline(v).labelled_by(lbl.id).changed() {
                     interaction = Interaction::Changed;
                 }
             });

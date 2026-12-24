@@ -342,12 +342,12 @@ fn show_one(
             }
             let multiline = matches!(kind, InputKind::Multiline);
             let response = if multiline {
-                ui.label(label.as_str());
-                ui.add(edit.desired_width(f32::INFINITY))
+                let lbl = ui.label(label.as_str());
+                ui.add(edit.desired_width(f32::INFINITY)).labelled_by(lbl.id)
             } else {
                 ui.horizontal(|ui| {
-                    ui.label(label.as_str());
-                    ui.add(edit)
+                    let lbl = ui.label(label.as_str());
+                    ui.add(edit).labelled_by(lbl.id)
                 })
                 .inner
             };
@@ -410,7 +410,7 @@ fn show_one(
             _,
         ) => {
             let outcome = (!formula.is_empty()).then(|| {
-                let id = egui::Id::new("ui_nodes_formula_memo");
+                let id = egui::Id::unique("ui_nodes_formula_memo");
                 ui.data_mut(|d| d.get_temp_mut_or_default::<FormulaMemo>(id).lookup(formula, env))
             });
             egui::Frame::group(ui.style()).show(ui, |ui| {
@@ -449,7 +449,7 @@ fn show_one(
             });
         }
         (Node::Kv { items }, _) => {
-            egui::Grid::new(ui.id().with("kv"))
+            egui::Grid::new(ui.scope_id().with("kv"))
                 .striped(true)
                 .num_columns(2)
                 .show(ui, |ui| {
@@ -654,7 +654,7 @@ fn toggle_switch(ui: &mut Ui, on: &mut bool, label: &str) -> egui::Response {
         response.mark_changed();
     }
     response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), *on, label)
+        egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), *on, label)
     });
     if ui.is_rect_visible(rect) {
         let how_on = ui.ctx().animate_bool_responsive(response.id, *on);
@@ -682,7 +682,7 @@ fn show_sortable(ui: &mut Ui, label: &str, order: &mut Vec<String>) -> bool {
     ui.label(label);
     let mut from = None;
     let mut to = None;
-    let base = ui.id().with("sortable");
+    let base = ui.scope_id().with("sortable");
 
     let frame = egui::Frame::default().inner_margin(4.0);
     let (_, dropped) = ui.dnd_drop_zone::<usize, ()>(frame, |ui| {
@@ -816,7 +816,7 @@ fn highlighter_language(lang: CodeLang) -> &'static str {
 fn show_code(ui: &mut Ui, lang: CodeLang, code: &str) {
     let theme = egui_extras::syntax_highlighting::CodeTheme::from_style(ui.style());
     egui::Frame::new()
-        .fill(ui.visuals().code_bg_color)
+        .fill(ui.visuals().code.bg_color)
         .corner_radius(6)
         .inner_margin(8)
         .show(ui, |ui| {
@@ -1098,7 +1098,7 @@ mod tests {
     }
 
     fn harness(json: &str) -> Harness<'static, (Vec<NodeInstance>, Vec<Interaction>)> {
-        Harness::new_ui_state(
+        Harness::builder().allow_missing_glyphs().build_ui_state(
             |ui, (nodes, events)| events.extend(show_nodes(ui, nodes)),
             (nodes(json), Vec::new()),
         )
@@ -1138,7 +1138,7 @@ mod tests {
         if let Node::Stat { formula, .. } = &mut inst[1].node {
             *formula = "=NOW()".into();
         }
-        let mut h = Harness::new_ui_state(
+        let mut h = Harness::builder().allow_missing_glyphs().build_ui_state(
             |ui, nodes: &mut Vec<NodeInstance>| {
                 show_nodes(ui, nodes);
             },
@@ -1424,7 +1424,7 @@ mod tests {
 
     /// A harness that also records how tall the rendered nodes were.
     fn sized(json: &str) -> Harness<'static, (Vec<NodeInstance>, f32)> {
-        Harness::builder()
+        Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(700.0, 1400.0))
             .build_ui_state(
                 |ui, (nodes, height)| {

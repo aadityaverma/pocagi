@@ -545,7 +545,7 @@ pub fn panel(ui: &mut egui::Ui, st: &mut PanelState, members: &[Member]) -> Pane
                 ui.label(format!("Room {}", spec.name));
                 let mut link = spec.invite(&page_base());
                 ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut link).desired_width(360.0));
+                    ui.add(egui::TextEdit::singleline(&mut link).desired_width(360.0)).accessible_name("Invite link");
                     if ui.button("Copy invite").clicked() {
                         ui.ctx().copy_text(spec.invite(&page_base()));
                     }

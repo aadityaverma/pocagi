@@ -4,9 +4,13 @@ use egui_demo_app::{Anchor, WrapApp};
 use egui_kittest::SnapshotResults;
 use egui_kittest::kittest::Queryable as _;
 
+/// Snapshot test of every tab. Needs a GPU (wgpu): run it on the Mac only.
+/// The images in `tests/snapshots/` were recorded on egui 0.35 and must be re-recorded after
+/// the egui 0.38 bump (`UPDATE_SNAPSHOTS=1 cargo test -p egui_demo_app --test test_demo_app`):
+/// buttons, corner radii, grids, TextEdits and inline code all changed upstream.
 #[test]
 fn test_demo_app() {
-    let mut harness = egui_kittest::Harness::builder()
+    let mut harness = egui_kittest::Harness::builder().allow_missing_glyphs()
         .with_size(Vec2::new(900.0, 600.0))
         .wgpu()
         .build_eframe(|cc| WrapApp::new(cc));
@@ -87,4 +91,53 @@ fn test_demo_app() {
 
         results.add(harness.try_snapshot(anchor.to_string()));
     }
+}
+
+/// Refuses to render, so a logic-only harness can never start wgpu.
+struct NoRender;
+
+impl egui_kittest::TestRenderer for NoRender {
+    fn handle_delta(&mut self, delta: &mut egui::TexturesDelta) {
+        delta.clear();
+    }
+
+    fn render(
+        &mut self,
+        _ctx: &egui::Context,
+        _output: &egui::FullOutput,
+    ) -> Result<image::RgbaImage, String> {
+        Err("this test does not render".to_owned())
+    }
+}
+
+/// Every input widget on every tab has an accessible name (egui 0.38's kittest checks that before
+/// each snapshot; a name is also what click-by-label needs). Logic only: nothing is rendered.
+#[test]
+fn every_tab_names_its_input_widgets() {
+    let mut harness = egui_kittest::Harness::builder().allow_missing_glyphs()
+        .with_size(Vec2::new(900.0, 600.0))
+        .renderer(NoRender)
+        .with_accessibility_check(false)
+        .build_eframe(|cc| WrapApp::new(cc));
+    harness.state_mut().state.clock.mock_time = Some(36383.0);
+    let apps = harness
+        .state_mut()
+        .apps_iter_mut()
+        .map(|(name, anchor, _)| (name, anchor))
+        .collect::<Vec<_>>();
+
+    let mut unnamed = Vec::new();
+    for (name, anchor) in apps {
+        harness.run_steps(2);
+        if harness.query_by_role_and_label(Role::Button, name).is_none() {
+            harness.get_by_role_and_label(Role::Button, "Demos").click();
+            harness.run_steps(2);
+        }
+        harness.get_by_role_and_label(Role::Button, name).click();
+        harness.run_steps(4);
+        for w in harness.unnamed_widgets() {
+            unnamed.push(format!("{anchor}: {w}"));
+        }
+    }
+    assert!(unnamed.is_empty(), "unnamed input widgets:\n{}", unnamed.join("\n"));
 }

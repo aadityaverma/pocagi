@@ -225,6 +225,6 @@ mod tests {
         let o: Outcome = serde_json::from_str(REPLY).unwrap();
         let w = o.sources();
         let ctx = egui::Context::default();
-        let _ = ctx.run_ui(Default::default(), |ui| sources_ui(ui, &w));
+        ctx.run_ui(Default::default(), |ui| sources_ui(ui, &w)).textures_delta.clear();
     }
 }

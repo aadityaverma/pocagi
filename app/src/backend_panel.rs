@@ -223,6 +223,7 @@ fn integration_ui(ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                 subgroup_min_size,
                 subgroup_max_size,
                 transient_saves_memory,
+                limit_bucket: _,
             } = &info;
 
             // Example values:
@@ -275,9 +276,11 @@ fn integration_ui(ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
                     ui.label(format!("{subgroup_min_size}..={subgroup_max_size}"));
                     ui.end_row();
                 }
-                ui.label("Transient saves memory:");
-                ui.label(format!("{transient_saves_memory}"));
-                ui.end_row();
+                if let Some(saves) = transient_saves_memory {
+                    ui.label("Transient saves memory:");
+                    ui.label(format!("{saves}"));
+                    ui.end_row();
+                }
             });
         };
 

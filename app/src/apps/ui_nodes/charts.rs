@@ -2,7 +2,7 @@
 //! `chart`, `bars`, `boxplot`, `band`, `heatmap` and `timeline`.
 //!
 //! Each function draws a strong title (so tests and screen readers can find it)
-//! and one [`egui_plot::Plot`]. Plot ids come from the caller's `ui.id()`, which
+//! and one [`egui_plot::Plot`]. Plot ids come from the caller's `ui.scope_id()`, which
 //! `show_nodes` already makes unique per node (`push_id(index)`), so two charts
 //! on one page never share zoom or pan state.
 
@@ -37,7 +37,7 @@ pub fn palette_color(i: usize) -> Color32 {
 /// The shared plot setup: fixed height, no scroll hijacking (the wheel keeps
 /// scrolling the page; zoom is ctrl/cmd + wheel or a pinch), drag to pan.
 fn base_plot<'a>(ui: &Ui, kind: &str, title: &str) -> Plot<'a> {
-    Plot::new(ui.id().with((kind, title)))
+    Plot::new(ui.scope_id().with((kind, title)))
         .height(PLOT_HEIGHT)
         .allow_scroll(false)
 }

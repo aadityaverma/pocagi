@@ -179,7 +179,7 @@ mod tests {
     fn the_whole_gallery_renders_the_key_labels_of_all_37_types() {
         let mut gallery = Gallery::load();
         gallery.open_all = true;
-        let mut h = Harness::builder()
+        let mut h = Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(700.0, 8000.0))
             .build_ui_state(|ui, g: &mut Gallery| g.ui(ui), gallery);
         // A spinner repaints forever, so settle with a fixed number of frames.
@@ -254,7 +254,7 @@ mod tests {
     fn the_app_leaves_gallery_pages_collapsed_until_opened() {
         let g = Gallery::load();
         assert!(!g.open_all);
-        let mut h = Harness::new_ui_state(|ui, g: &mut Gallery| g.ui(ui), g);
+        let mut h = Harness::builder().allow_missing_glyphs().build_ui_state(|ui, g: &mut Gallery| g.ui(ui), g);
         h.run();
         assert!(has(&h, "Choices"), "page titles are shown");
         assert!(!has(&h, "Dark mode"), "page contents stay hidden");
