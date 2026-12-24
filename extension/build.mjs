@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the extension for Chrome, Edge and Firefox.
+// Builds the extension for Chrome, Edge, Firefox and Safari (Safari: the folder the Xcode wrapper in extension/safari/ bundles).
 //   node extension/build.mjs [--keys release/keys.json] [--records DIR] [--out extension/dist] [--version X.Y.Z]
 // Pins are stamped the way `scripts/release_manifest.mjs pins` stamps sw.js, and loadKeys refuses TEST ONLY fixture
 // keys: there is no switch to allow them. Signed revoke/keyrot records next to keys.json are built in too.
@@ -14,7 +14,9 @@ import { applyTrust, newTrustState } from "../src/release/manifest.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-export const TARGETS = ["chrome", "edge", "firefox"];
+export const TARGETS = ["chrome", "edge", "firefox", "safari"];
+// The offline copy (serve.js answering the extension's own app/ pages) is tested in Chrome and Edge only.
+const OFFLINE = new Set(["chrome", "edge"]);
 const STATIC = ["popup.html", "popup.js", "boot.html", "boot.js"];
 const ICONS = ["icon-192.png", "icon-512.png"];
 
@@ -22,8 +24,8 @@ const readJson = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 
 export function manifestFor(target, version) {
   const m = readJson(path.join(HERE, "manifest.json"));
-  if (target === "firefox") {
-    for (const [k, v] of Object.entries(readJson(path.join(HERE, "manifest.firefox.json")))) {
+  if (target === "firefox" || target === "safari") {
+    for (const [k, v] of Object.entries(readJson(path.join(HERE, `manifest.${target}.json`)))) {
       if (v === null) delete m[k]; else m[k] = v;
     }
   }
@@ -43,11 +45,11 @@ async function loadRecords(dir, keys) {
   return records;
 }
 
-export async function bundleBackground({ keys, minBuild, records = [] }) {
+export async function bundleBackground({ keys, minBuild, records = [], offline = true }) {
   const r = await esbuild({
     entryPoints: [path.join(HERE, "src/background.js")],
     bundle: true, format: "iife", write: false, absWorkingDir: ROOT, legalComments: "inline",
-    define: { __BUILTIN_RECORDS__: JSON.stringify(records) },
+    define: { __BUILTIN_RECORDS__: JSON.stringify(records), __OFFLINE_COPY__: JSON.stringify(offline) },
   });
   return substitutePins(r.outputFiles[0].text, { keys }, minBuild);
 }
@@ -92,10 +94,13 @@ export async function buildExtension({ keysFile = path.join(ROOT, "release/keys.
   const { keys, minBuild } = await loadKeys(keysFile); // refuses fixture keys, requires a release and a rotation key
   if (!minBuild) throw new Error(`${keysFile}: minBuild is required`);
   const records = await loadRecords(recordsDir ?? path.dirname(keysFile), keys);
-  const background = await bundleBackground({ keys, minBuild, records });
+  const background = {
+    true: await bundleBackground({ keys, minBuild, records, offline: true }),
+    false: await bundleBackground({ keys, minBuild, records, offline: false }),
+  };
   const results = [];
   for (const target of TARGETS) {
-    const files = new Map([["background.js", Buffer.from(background)]]);
+    const files = new Map([["background.js", Buffer.from(background[OFFLINE.has(target)])]]);
     for (const f of STATIC) files.set(f, fs.readFileSync(path.join(HERE, f)));
     for (const f of ICONS) files.set(`icons/${f}`, fs.readFileSync(path.join(ROOT, "src/pwa/icons", f)));
     files.set("manifest.json", Buffer.from(JSON.stringify(manifestFor(target, version), null, 2) + "\n"));

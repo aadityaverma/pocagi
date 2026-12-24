@@ -1,0 +1,962 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		48DCDB8730DD328B00BA62AD /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DCDB8630DD328B00BA62AD /* AppDelegate.swift */; };
+		48DCDB8930DD328B00BA62AD /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DCDB8830DD328B00BA62AD /* SceneDelegate.swift */; };
+		48DCDB8C30DD328B00BA62AD /* Base in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB8B30DD328B00BA62AD /* Base */; };
+		48DCDB8F30DD328B00BA62AD /* Base in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB8E30DD328B00BA62AD /* Base */; };
+		48DCDB9830DD328B00BA62AD /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DCDB9730DD328B00BA62AD /* AppDelegate.swift */; };
+		48DCDB9B30DD328B00BA62AD /* Base in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB9A30DD328B00BA62AD /* Base */; };
+		48DCDBA330DD328B00BA62AD /* pocagi verify Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 48DCDBA230DD328B00BA62AD /* pocagi verify Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		48DCDBAD30DD328B00BA62AD /* pocagi verify Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 48DCDBAC30DD328B00BA62AD /* pocagi verify Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		48DCDBB330DD328B00BA62AD /* Base in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7730DD328800BA62AD /* Base */; };
+		48DCDBB430DD328B00BA62AD /* Base in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7730DD328800BA62AD /* Base */; };
+		48DCDBB530DD328B00BA62AD /* Icon.png in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7830DD328800BA62AD /* Icon.png */; };
+		48DCDBB630DD328B00BA62AD /* Icon.png in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7830DD328800BA62AD /* Icon.png */; };
+		48DCDBB730DD328B00BA62AD /* Style.css in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7930DD328800BA62AD /* Style.css */; };
+		48DCDBB830DD328B00BA62AD /* Style.css in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7930DD328800BA62AD /* Style.css */; };
+		48DCDBB930DD328B00BA62AD /* Script.js in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7A30DD328800BA62AD /* Script.js */; };
+		48DCDBBA30DD328B00BA62AD /* Script.js in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7A30DD328800BA62AD /* Script.js */; };
+		48DCDBBB30DD328B00BA62AD /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DCDB7B30DD328800BA62AD /* ViewController.swift */; };
+		48DCDBBC30DD328B00BA62AD /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DCDB7B30DD328800BA62AD /* ViewController.swift */; };
+		48DCDBBD30DD328B00BA62AD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7C30DD328B00BA62AD /* Assets.xcassets */; };
+		48DCDBBE30DD328B00BA62AD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDB7C30DD328B00BA62AD /* Assets.xcassets */; };
+		48DCDBBF30DD328B00BA62AD /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DCDB7E30DD328B00BA62AD /* SafariWebExtensionHandler.swift */; };
+		48DCDBC030DD328B00BA62AD /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DCDB7E30DD328B00BA62AD /* SafariWebExtensionHandler.swift */; };
+		48DCDBD930DD328B00BA62AD /* boot.js in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD230DD328B00BA62AD /* boot.js */; };
+		48DCDBDA30DD328B00BA62AD /* popup.js in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD330DD328B00BA62AD /* popup.js */; };
+		48DCDBDB30DD328B00BA62AD /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD430DD328B00BA62AD /* background.js */; };
+		48DCDBDC30DD328B00BA62AD /* popup.html in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD530DD328B00BA62AD /* popup.html */; };
+		48DCDBDD30DD328B00BA62AD /* icons in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD630DD328B00BA62AD /* icons */; };
+		48DCDBDE30DD328B00BA62AD /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD730DD328B00BA62AD /* manifest.json */; };
+		48DCDBDF30DD328B00BA62AD /* boot.html in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD830DD328B00BA62AD /* boot.html */; };
+		48DCDBE030DD328B00BA62AD /* boot.js in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD230DD328B00BA62AD /* boot.js */; };
+		48DCDBE130DD328B00BA62AD /* popup.js in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD330DD328B00BA62AD /* popup.js */; };
+		48DCDBE230DD328B00BA62AD /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD430DD328B00BA62AD /* background.js */; };
+		48DCDBE330DD328B00BA62AD /* popup.html in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD530DD328B00BA62AD /* popup.html */; };
+		48DCDBE430DD328B00BA62AD /* icons in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD630DD328B00BA62AD /* icons */; };
+		48DCDBE530DD328B00BA62AD /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD730DD328B00BA62AD /* manifest.json */; };
+		48DCDBE630DD328B00BA62AD /* boot.html in Resources */ = {isa = PBXBuildFile; fileRef = 48DCDBD830DD328B00BA62AD /* boot.html */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		48DCDBA430DD328B00BA62AD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 48DCDB7030DD328800BA62AD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 48DCDBA130DD328B00BA62AD;
+			remoteInfo = "pocagi verify Extension (iOS)";
+		};
+		48DCDBAE30DD328B00BA62AD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 48DCDB7030DD328800BA62AD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 48DCDBAB30DD328B00BA62AD;
+			remoteInfo = "pocagi verify Extension (macOS)";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		48DCDBC630DD328B00BA62AD /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				48DCDBA330DD328B00BA62AD /* pocagi verify Extension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDBCD30DD328B00BA62AD /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				48DCDBAD30DD328B00BA62AD /* pocagi verify Extension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		48DCDB7730DD328800BA62AD /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = Base; path = ../Base.lproj/Main.html; sourceTree = "<group>"; };
+		48DCDB7830DD328800BA62AD /* Icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Icon.png; sourceTree = "<group>"; };
+		48DCDB7930DD328800BA62AD /* Style.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = Style.css; sourceTree = "<group>"; };
+		48DCDB7A30DD328800BA62AD /* Script.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = Script.js; sourceTree = "<group>"; };
+		48DCDB7B30DD328800BA62AD /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
+		48DCDB7C30DD328B00BA62AD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		48DCDB7E30DD328B00BA62AD /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
+		48DCDB8330DD328B00BA62AD /* pocagi verify.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "pocagi verify.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		48DCDB8630DD328B00BA62AD /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		48DCDB8830DD328B00BA62AD /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		48DCDB8B30DD328B00BA62AD /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		48DCDB8E30DD328B00BA62AD /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
+		48DCDB9030DD328B00BA62AD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		48DCDB9530DD328B00BA62AD /* pocagi verify.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "pocagi verify.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		48DCDB9730DD328B00BA62AD /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		48DCDB9A30DD328B00BA62AD /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
+		48DCDB9C30DD328B00BA62AD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		48DCDB9D30DD328B00BA62AD /* pocagi verify.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "pocagi verify.entitlements"; sourceTree = "<group>"; };
+		48DCDBA230DD328B00BA62AD /* pocagi verify Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "pocagi verify Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		48DCDBA730DD328B00BA62AD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		48DCDBAC30DD328B00BA62AD /* pocagi verify Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "pocagi verify Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		48DCDBB130DD328B00BA62AD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		48DCDBB230DD328B00BA62AD /* pocagi verify.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "pocagi verify.entitlements"; sourceTree = "<group>"; };
+		48DCDBD230DD328B00BA62AD /* boot.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = boot.js; path = ../../../dist/safari/boot.js; sourceTree = "<group>"; };
+		48DCDBD330DD328B00BA62AD /* popup.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = popup.js; path = ../../../dist/safari/popup.js; sourceTree = "<group>"; };
+		48DCDBD430DD328B00BA62AD /* background.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = background.js; path = ../../../dist/safari/background.js; sourceTree = "<group>"; };
+		48DCDBD530DD328B00BA62AD /* popup.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = popup.html; path = ../../../dist/safari/popup.html; sourceTree = "<group>"; };
+		48DCDBD630DD328B00BA62AD /* icons */ = {isa = PBXFileReference; lastKnownFileType = folder; name = icons; path = ../../../dist/safari/icons; sourceTree = "<group>"; };
+		48DCDBD730DD328B00BA62AD /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = manifest.json; path = ../../../dist/safari/manifest.json; sourceTree = "<group>"; };
+		48DCDBD830DD328B00BA62AD /* boot.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = boot.html; path = ../../../dist/safari/boot.html; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		48DCDB8030DD328B00BA62AD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDB9230DD328B00BA62AD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDB9F30DD328B00BA62AD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDBA930DD328B00BA62AD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		48DCDB6F30DD328800BA62AD = {
+			isa = PBXGroup;
+			children = (
+				48DCDB7430DD328800BA62AD /* Shared (App) */,
+				48DCDB7D30DD328B00BA62AD /* Shared (Extension) */,
+				48DCDB8530DD328B00BA62AD /* iOS (App) */,
+				48DCDB9630DD328B00BA62AD /* macOS (App) */,
+				48DCDBA630DD328B00BA62AD /* iOS (Extension) */,
+				48DCDBB030DD328B00BA62AD /* macOS (Extension) */,
+				48DCDB8430DD328B00BA62AD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		48DCDB7430DD328800BA62AD /* Shared (App) */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDB7B30DD328800BA62AD /* ViewController.swift */,
+				48DCDB7C30DD328B00BA62AD /* Assets.xcassets */,
+				48DCDB7530DD328800BA62AD /* Resources */,
+			);
+			path = "Shared (App)";
+			sourceTree = "<group>";
+		};
+		48DCDB7530DD328800BA62AD /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDB7630DD328800BA62AD /* Main.html */,
+				48DCDB7830DD328800BA62AD /* Icon.png */,
+				48DCDB7930DD328800BA62AD /* Style.css */,
+				48DCDB7A30DD328800BA62AD /* Script.js */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		48DCDB7D30DD328B00BA62AD /* Shared (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDBD130DD328B00BA62AD /* Resources */,
+				48DCDB7E30DD328B00BA62AD /* SafariWebExtensionHandler.swift */,
+			);
+			path = "Shared (Extension)";
+			sourceTree = "<group>";
+		};
+		48DCDB8430DD328B00BA62AD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDB8330DD328B00BA62AD /* pocagi verify.app */,
+				48DCDB9530DD328B00BA62AD /* pocagi verify.app */,
+				48DCDBA230DD328B00BA62AD /* pocagi verify Extension.appex */,
+				48DCDBAC30DD328B00BA62AD /* pocagi verify Extension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		48DCDB8530DD328B00BA62AD /* iOS (App) */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDB8630DD328B00BA62AD /* AppDelegate.swift */,
+				48DCDB8830DD328B00BA62AD /* SceneDelegate.swift */,
+				48DCDB8A30DD328B00BA62AD /* LaunchScreen.storyboard */,
+				48DCDB8D30DD328B00BA62AD /* Main.storyboard */,
+				48DCDB9030DD328B00BA62AD /* Info.plist */,
+			);
+			path = "iOS (App)";
+			sourceTree = "<group>";
+		};
+		48DCDB9630DD328B00BA62AD /* macOS (App) */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDB9730DD328B00BA62AD /* AppDelegate.swift */,
+				48DCDB9930DD328B00BA62AD /* Main.storyboard */,
+				48DCDB9C30DD328B00BA62AD /* Info.plist */,
+				48DCDB9D30DD328B00BA62AD /* pocagi verify.entitlements */,
+			);
+			path = "macOS (App)";
+			sourceTree = "<group>";
+		};
+		48DCDBA630DD328B00BA62AD /* iOS (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDBA730DD328B00BA62AD /* Info.plist */,
+			);
+			path = "iOS (Extension)";
+			sourceTree = "<group>";
+		};
+		48DCDBB030DD328B00BA62AD /* macOS (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDBB130DD328B00BA62AD /* Info.plist */,
+				48DCDBB230DD328B00BA62AD /* pocagi verify.entitlements */,
+			);
+			path = "macOS (Extension)";
+			sourceTree = "<group>";
+		};
+		48DCDBD130DD328B00BA62AD /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				48DCDBD230DD328B00BA62AD /* boot.js */,
+				48DCDBD330DD328B00BA62AD /* popup.js */,
+				48DCDBD430DD328B00BA62AD /* background.js */,
+				48DCDBD530DD328B00BA62AD /* popup.html */,
+				48DCDBD630DD328B00BA62AD /* icons */,
+				48DCDBD730DD328B00BA62AD /* manifest.json */,
+				48DCDBD830DD328B00BA62AD /* boot.html */,
+			);
+			name = Resources;
+			path = "Shared (Extension)";
+			sourceTree = SOURCE_ROOT;
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		48DCDB8230DD328B00BA62AD /* pocagi verify (iOS) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 48DCDBC730DD328B00BA62AD /* Build configuration list for PBXNativeTarget "pocagi verify (iOS)" */;
+			buildPhases = (
+				48DCDB7F30DD328B00BA62AD /* Sources */,
+				48DCDB8030DD328B00BA62AD /* Frameworks */,
+				48DCDB8130DD328B00BA62AD /* Resources */,
+				48DCDBC630DD328B00BA62AD /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				48DCDBA530DD328B00BA62AD /* PBXTargetDependency */,
+			);
+			name = "pocagi verify (iOS)";
+			productName = "pocagi verify (iOS)";
+			productReference = 48DCDB8330DD328B00BA62AD /* pocagi verify.app */;
+			productType = "com.apple.product-type.application";
+		};
+		48DCDB9430DD328B00BA62AD /* pocagi verify (macOS) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 48DCDBCE30DD328B00BA62AD /* Build configuration list for PBXNativeTarget "pocagi verify (macOS)" */;
+			buildPhases = (
+				48DCDB9130DD328B00BA62AD /* Sources */,
+				48DCDB9230DD328B00BA62AD /* Frameworks */,
+				48DCDB9330DD328B00BA62AD /* Resources */,
+				48DCDBCD30DD328B00BA62AD /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				48DCDBAF30DD328B00BA62AD /* PBXTargetDependency */,
+			);
+			name = "pocagi verify (macOS)";
+			productName = "pocagi verify (macOS)";
+			productReference = 48DCDB9530DD328B00BA62AD /* pocagi verify.app */;
+			productType = "com.apple.product-type.application";
+		};
+		48DCDBA130DD328B00BA62AD /* pocagi verify Extension (iOS) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 48DCDBC330DD328B00BA62AD /* Build configuration list for PBXNativeTarget "pocagi verify Extension (iOS)" */;
+			buildPhases = (
+				48DCDB9E30DD328B00BA62AD /* Sources */,
+				48DCDB9F30DD328B00BA62AD /* Frameworks */,
+				48DCDBA030DD328B00BA62AD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "pocagi verify Extension (iOS)";
+			productName = "pocagi verify Extension (iOS)";
+			productReference = 48DCDBA230DD328B00BA62AD /* pocagi verify Extension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		48DCDBAB30DD328B00BA62AD /* pocagi verify Extension (macOS) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 48DCDBCA30DD328B00BA62AD /* Build configuration list for PBXNativeTarget "pocagi verify Extension (macOS)" */;
+			buildPhases = (
+				48DCDBA830DD328B00BA62AD /* Sources */,
+				48DCDBA930DD328B00BA62AD /* Frameworks */,
+				48DCDBAA30DD328B00BA62AD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "pocagi verify Extension (macOS)";
+			productName = "pocagi verify Extension (macOS)";
+			productReference = 48DCDBAC30DD328B00BA62AD /* pocagi verify Extension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		48DCDB7030DD328800BA62AD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					48DCDB8230DD328B00BA62AD = {
+						CreatedOnToolsVersion = 15.4;
+					};
+					48DCDB9430DD328B00BA62AD = {
+						CreatedOnToolsVersion = 15.4;
+					};
+					48DCDBA130DD328B00BA62AD = {
+						CreatedOnToolsVersion = 15.4;
+					};
+					48DCDBAB30DD328B00BA62AD = {
+						CreatedOnToolsVersion = 15.4;
+					};
+				};
+			};
+			buildConfigurationList = 48DCDB7330DD328800BA62AD /* Build configuration list for PBXProject "pocagi verify" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 48DCDB6F30DD328800BA62AD;
+			productRefGroup = 48DCDB8430DD328B00BA62AD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				48DCDB8230DD328B00BA62AD /* pocagi verify (iOS) */,
+				48DCDB9430DD328B00BA62AD /* pocagi verify (macOS) */,
+				48DCDBA130DD328B00BA62AD /* pocagi verify Extension (iOS) */,
+				48DCDBAB30DD328B00BA62AD /* pocagi verify Extension (macOS) */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		48DCDB8130DD328B00BA62AD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48DCDBB530DD328B00BA62AD /* Icon.png in Resources */,
+				48DCDB8C30DD328B00BA62AD /* Base in Resources */,
+				48DCDBB330DD328B00BA62AD /* Base in Resources */,
+				48DCDBB930DD328B00BA62AD /* Script.js in Resources */,
+				48DCDBBD30DD328B00BA62AD /* Assets.xcassets in Resources */,
+				48DCDB8F30DD328B00BA62AD /* Base in Resources */,
+				48DCDBB730DD328B00BA62AD /* Style.css in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDB9330DD328B00BA62AD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48DCDBB630DD328B00BA62AD /* Icon.png in Resources */,
+				48DCDBB830DD328B00BA62AD /* Style.css in Resources */,
+				48DCDB9B30DD328B00BA62AD /* Base in Resources */,
+				48DCDBBA30DD328B00BA62AD /* Script.js in Resources */,
+				48DCDBBE30DD328B00BA62AD /* Assets.xcassets in Resources */,
+				48DCDBB430DD328B00BA62AD /* Base in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDBA030DD328B00BA62AD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48DCDBE030DD328B00BA62AD /* boot.js in Resources */,
+				48DCDBE330DD328B00BA62AD /* popup.html in Resources */,
+				48DCDBE230DD328B00BA62AD /* background.js in Resources */,
+				48DCDBE630DD328B00BA62AD /* boot.html in Resources */,
+				48DCDBE430DD328B00BA62AD /* icons in Resources */,
+				48DCDBE530DD328B00BA62AD /* manifest.json in Resources */,
+				48DCDBE130DD328B00BA62AD /* popup.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDBAA30DD328B00BA62AD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48DCDBD930DD328B00BA62AD /* boot.js in Resources */,
+				48DCDBDC30DD328B00BA62AD /* popup.html in Resources */,
+				48DCDBDB30DD328B00BA62AD /* background.js in Resources */,
+				48DCDBDF30DD328B00BA62AD /* boot.html in Resources */,
+				48DCDBDD30DD328B00BA62AD /* icons in Resources */,
+				48DCDBDE30DD328B00BA62AD /* manifest.json in Resources */,
+				48DCDBDA30DD328B00BA62AD /* popup.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		48DCDB7F30DD328B00BA62AD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48DCDBBB30DD328B00BA62AD /* ViewController.swift in Sources */,
+				48DCDB8730DD328B00BA62AD /* AppDelegate.swift in Sources */,
+				48DCDB8930DD328B00BA62AD /* SceneDelegate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDB9130DD328B00BA62AD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48DCDBBC30DD328B00BA62AD /* ViewController.swift in Sources */,
+				48DCDB9830DD328B00BA62AD /* AppDelegate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDB9E30DD328B00BA62AD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48DCDBBF30DD328B00BA62AD /* SafariWebExtensionHandler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48DCDBA830DD328B00BA62AD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				48DCDBC030DD328B00BA62AD /* SafariWebExtensionHandler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		48DCDBA530DD328B00BA62AD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 48DCDBA130DD328B00BA62AD /* pocagi verify Extension (iOS) */;
+			targetProxy = 48DCDBA430DD328B00BA62AD /* PBXContainerItemProxy */;
+		};
+		48DCDBAF30DD328B00BA62AD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 48DCDBAB30DD328B00BA62AD /* pocagi verify Extension (macOS) */;
+			targetProxy = 48DCDBAE30DD328B00BA62AD /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		48DCDB7630DD328800BA62AD /* Main.html */ = {
+			isa = PBXVariantGroup;
+			children = (
+				48DCDB7730DD328800BA62AD /* Base */,
+			);
+			name = Main.html;
+			sourceTree = "<group>";
+		};
+		48DCDB8A30DD328B00BA62AD /* LaunchScreen.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				48DCDB8B30DD328B00BA62AD /* Base */,
+			);
+			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		48DCDB8D30DD328B00BA62AD /* Main.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				48DCDB8E30DD328B00BA62AD /* Base */,
+			);
+			name = Main.storyboard;
+			sourceTree = "<group>";
+		};
+		48DCDB9930DD328B00BA62AD /* Main.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				48DCDB9A30DD328B00BA62AD /* Base */,
+			);
+			name = Main.storyboard;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		48DCDBC130DD328B00BA62AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		48DCDBC230DD328B00BA62AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		48DCDBC430DD328B00BA62AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS (Extension)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "pocagi verify Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.pocagi.verify.Extension";
+				PRODUCT_NAME = "pocagi verify Extension";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		48DCDBC530DD328B00BA62AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS (Extension)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "pocagi verify Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.pocagi.verify.Extension";
+				PRODUCT_NAME = "pocagi verify Extension";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		48DCDBC830DD328B00BA62AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS (App)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "pocagi verify";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIMainStoryboardFile = Main;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.pocagi.verify";
+				PRODUCT_NAME = "pocagi verify";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		48DCDBC930DD328B00BA62AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS (App)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "pocagi verify";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIMainStoryboardFile = Main;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.pocagi.verify";
+				PRODUCT_NAME = "pocagi verify";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		48DCDBCB30DD328B00BA62AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "macOS (Extension)/pocagi verify.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS (Extension)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "pocagi verify Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.pocagi.verify.Extension";
+				PRODUCT_NAME = "pocagi verify Extension";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		48DCDBCC30DD328B00BA62AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "macOS (Extension)/pocagi verify.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS (Extension)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "pocagi verify Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.pocagi.verify.Extension";
+				PRODUCT_NAME = "pocagi verify Extension";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		48DCDBCF30DD328B00BA62AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "macOS (App)/pocagi verify.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS (App)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "pocagi verify";
+				INFOPLIST_KEY_NSMainStoryboardFile = Main;
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.pocagi.verify";
+				PRODUCT_NAME = "pocagi verify";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		48DCDBD030DD328B00BA62AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "macOS (App)/pocagi verify.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS (App)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "pocagi verify";
+				INFOPLIST_KEY_NSMainStoryboardFile = Main;
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.pocagi.verify";
+				PRODUCT_NAME = "pocagi verify";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		48DCDB7330DD328800BA62AD /* Build configuration list for PBXProject "pocagi verify" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				48DCDBC130DD328B00BA62AD /* Debug */,
+				48DCDBC230DD328B00BA62AD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		48DCDBC330DD328B00BA62AD /* Build configuration list for PBXNativeTarget "pocagi verify Extension (iOS)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				48DCDBC430DD328B00BA62AD /* Debug */,
+				48DCDBC530DD328B00BA62AD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		48DCDBC730DD328B00BA62AD /* Build configuration list for PBXNativeTarget "pocagi verify (iOS)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				48DCDBC830DD328B00BA62AD /* Debug */,
+				48DCDBC930DD328B00BA62AD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		48DCDBCA30DD328B00BA62AD /* Build configuration list for PBXNativeTarget "pocagi verify Extension (macOS)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				48DCDBCB30DD328B00BA62AD /* Debug */,
+				48DCDBCC30DD328B00BA62AD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		48DCDBCE30DD328B00BA62AD /* Build configuration list for PBXNativeTarget "pocagi verify (macOS)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				48DCDBCF30DD328B00BA62AD /* Debug */,
+				48DCDBD030DD328B00BA62AD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 48DCDB7030DD328800BA62AD /* Project object */;
+}

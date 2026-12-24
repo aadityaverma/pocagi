@@ -53,14 +53,26 @@ test("each browser zip carries the pins, the floor and every file the manifest n
   assert.deepEqual(fs.readFileSync(again[0].zip), fs.readFileSync(results[0].zip));
 });
 
-test("permissions stay minimal; only Firefox gets browser_specific_settings", () => {
+test("permissions stay minimal; only Firefox and Safari get browser_specific_settings", () => {
   for (const t of TARGETS) {
     const m = manifestFor(t);
     assert.equal(m.manifest_version, 3);
     assert.deepEqual(m.permissions, ["storage", "alarms"]);
     assert.deepEqual(m.host_permissions, ["https://pocagi.com/*"]);
     for (const k of ["optional_permissions", "content_scripts", "web_accessible_resources", "externally_connectable"]) assert.equal(m[k], undefined);
-    assert.equal(!!m.browser_specific_settings, t === "firefox");
+    assert.equal(!!m.browser_specific_settings, t === "firefox" || t === "safari");
     assert.equal(!!m.background.service_worker, t !== "firefox");
   }
+});
+
+test("Safari: MV3 service worker, Safari 17+, no COEP/COOP keys, and the offline copy is off", async () => {
+  const m = manifestFor("safari");
+  assert.equal(m.background.service_worker, "background.js");
+  assert.equal(m.browser_specific_settings.safari.strict_min_version, "17.0");
+  assert.equal(m.cross_origin_embedder_policy, undefined);
+  assert.equal(m.cross_origin_opener_policy, undefined);
+  const results = await buildExtension({ keysFile: keysFile(await fresh()), out: path.join(tmp(), "dist") });
+  const bg = (t) => fs.readFileSync(path.join(results.find((r) => r.target === t).dir, "background.js"), "utf8");
+  assert.match(bg("safari"), /offlineSupported: isWorker && (false|!1)/);
+  assert.match(bg("chrome"), /offlineSupported: isWorker && (true|!0)/);
 });

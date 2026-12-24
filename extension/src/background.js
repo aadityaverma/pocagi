@@ -1,4 +1,4 @@
-// Entry of the background script: a service worker in Chrome and Edge, an event page in Firefox. build.mjs bundles it
+// Entry of the background script: a service worker in Chrome, Edge and Safari, an event page in Firefox. build.mjs bundles it
 // and stamps the pins with the same step the web build uses (substitutePins). Unstamped it verifies nothing.
 import { createCore, CHECK_ALARM, RECHECK_ALARM } from "./core.js";
 import { APP_DIR, serveApp } from "./serve.js";
@@ -18,7 +18,8 @@ const core = createCore({
   pins: PINS,
   minBuild: /^\d{14}$/.test(MIN_BUILD_RAW) ? MIN_BUILD_RAW : null,
   builtinRecords: RECORDS,
-  offlineSupported: isWorker,
+  // build.mjs turns the offline copy off where it is untested (Firefox has no worker anyway; Safari).
+  offlineSupported: isWorker && (typeof __OFFLINE_COPY__ === "undefined" || __OFFLINE_COPY__),
 });
 
 const start = () => { core.schedule(); core.check().catch(() => {}); };

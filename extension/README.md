@@ -81,7 +81,8 @@ Cannot work from an extension origin:
   popup. Redirecting would need `webNavigation`.
 - **Firefox: not available.** Its background is an event page with no `fetch` handler, and extension pages cannot run
   code from storage. Firefox gets the pin and the check only.
-- **Safari**: not built (needs an Xcode wrapper).
+- **Safari: not available.** Turned off at build time (`__OFFLINE_COPY__`): untested there. Safari gets the pin and the
+  check only.
 
 The running app is in the extension's origin, so it can use the extension's APIs (storage, alarms, pocagi.com fetch).
 The pins are package files and cannot be changed from there, but a build signed with a stolen release key could hide
@@ -92,3 +93,29 @@ warnings.
 Running code from extension storage is very likely to be judged **remotely hosted code** by the Chrome Web Store and
 Edge Add-ons, even though it is signature-checked (C6 section 8.4). The alternative C6 recommends is to bundle the
 shell in the package at each release. Decide before any submission. Sideloaded ("load unpacked") use is unaffected.
+
+## Safari (lane R6-safari)
+
+`node extension/build.mjs` also writes `dist/safari/` (MV3 service worker, Safari 17+, no COOP/COEP keys, offline copy
+off). The Xcode wrapper in `safari/pocagi verify/` was made by `safari-web-extension-converter`. Its extension target
+**references** `dist/safari/` rather than holding a copy, so build the extension first and the app always bundles the
+current pins.
+
+```
+node extension/build.mjs
+cd "extension/safari/pocagi verify"
+xcodebuild -project "pocagi verify.xcodeproj" -scheme "pocagi verify (macOS)" build \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=      # local, ad-hoc signed
+```
+
+- Bundle ids: `com.pocagi.verify`, with the extension at `com.pocagi.verify.Extension`. Version 0.1.0, like the manifest.
+- Deployment targets: macOS 12 and iOS 17 (the manifest asks for Safari 17).
+- The native handler answers nothing and logs nothing. The extension asks for no `nativeMessaging`; Safari can't reach a
+  standalone binary anyway (C6 9.4).
+- **Trying it locally:** launch the app once, so macOS registers the extension. Then, in Safari, open Settings,
+  Advanced, and tick "Show features for web developers". Under Develop, choose "Allow Unsigned Extensions" (this asks
+  for your password, and Safari turns it off again at the next restart). Finally, turn on "pocagi verify" in Settings,
+  Extensions, and allow it on pocagi.com.
+- **Signing and the App Store:** this needs the Apple Developer account (C6 section 12). Nothing is submitted. The
+  container app is currently a page explaining the extension. App Review rejects "wrapper" apps (C6 8.4), so the app
+  needs a real feature, such as showing the last check result, before it is submitted.
