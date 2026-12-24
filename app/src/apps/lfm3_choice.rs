@@ -1,0 +1,185 @@
+//! In-browser LFM3-Omni in the LLM Chat (lane L3-lfm3-in-chat).
+//!
+//! The page's `webllm` bridge offers LFM3-Omni as catalogue rows with engine `"lfm3"`
+//! (pocagi `src/lfm3/chat_route.js`) and hands that engine's load, generate and stop to
+//! `globalThis.pocagiLfm3`. So the chat loads, streams and stops it through the paths it
+//! already has; this module only gives the picker a section of its own for it and the
+//! texts that name it. It reports `tools: true` when loaded, which turns on the Agent
+//! switch (`pocagiAgent.available()`).
+//!
+//! Two sizes: q4f16s (our shrunken decoder, 1.1 GB, fits 8 GB machines) is the default;
+//! q4f16 (the official weights, 1.4 GB) is for machines with more memory.
+//!
+//! Voice comes later (lane L4, branch `l4-lfm3-voice`): its bridge adds
+//! `pocagiLfm3.enableVoice()`, which downloads the speech files only when called.
+//! [`voice_available`] is the hook for that; nothing calls it yet.
+
+use super::model_picker::{Catalog, CatalogModel, Selection, disabled_reason, format_size};
+
+/// The catalogue engine of the in-browser LFM3-Omni rows.
+pub const ENGINE: &str = "lfm3";
+/// The default size: q4f16s.
+pub const DEFAULT_ID: &str = "lfm3-omni-2b-q4f16s";
+/// The official q4f16 weights, for machines with more memory.
+pub const LARGE_ID: &str = "lfm3-omni-2b-q4f16";
+
+/// Is this a catalogue row (or a loaded engine) of the in-browser LFM3-Omni?
+pub fn is_lfm3(engine: &str) -> bool {
+    engine == ENGINE
+}
+
+/// The LFM3 rows of the catalogue, default size first. Empty on a bridge without them.
+pub fn rows(catalog: &Catalog) -> Vec<&CatalogModel> {
+    let mut out: Vec<&CatalogModel> = catalog
+        .models
+        .iter()
+        .filter(|m| is_lfm3(&m.engine))
+        .collect();
+    out.sort_by_key(|m| (m.id != DEFAULT_ID, m.id != LARGE_ID));
+    out
+}
+
+/// The status-line name of the engine.
+pub const ENGINE_LABEL: &str = "WebGPU (LFM3-Omni, in browser)";
+
+/// Hover text on the Agent switch when it is off because the model can't call tools.
+pub const AGENT_NEEDS: &str = "Needs a model that can call tools: LFM3-Omni (in browser, WebGPU) or a server model, and a local turn.";
+
+/// The picker section: "In-browser LFM3-Omni" with one row per size. Returns true when the
+/// selection changed. Nothing is drawn when the bridge offers no LFM3 rows.
+pub fn section(
+    ui: &mut egui::Ui,
+    catalog: &Catalog,
+    selection: &mut Option<Selection>,
+    ui_mode: bool,
+) -> bool {
+    let rows = rows(catalog);
+    if rows.is_empty() {
+        return false;
+    }
+    let mut changed = false;
+    ui.add_space(4.0);
+    ui.strong("LFM3-Omni in this browser");
+    ui.weak("Runs on your GPU (WebGPU); nothing leaves the browser. Can call tools, so the 🛠 Agent switch works.");
+    for m in rows {
+        let reason = disabled_reason(m, ui_mode);
+        let is_selected = selection.as_ref().is_some_and(|s| s.id == m.id);
+        ui.horizontal(|ui| {
+            let resp = ui.add_enabled(
+                reason.is_none(),
+                egui::Button::selectable(
+                    is_selected,
+                    format!("{} · {}", m.label, format_size(m.size_mb)),
+                ),
+            );
+            let resp = match &reason {
+                Some(why) => resp.on_disabled_hover_text(why),
+                None => resp.on_hover_text(&m.id),
+            };
+            if resp.clicked() && !is_selected {
+                *selection = Some(Selection::of(m));
+                changed = true;
+            }
+            match &reason {
+                Some(why) => ui.weak(why),
+                None => ui.weak(&m.why),
+            };
+        });
+    }
+    changed
+}
+
+/// Lane L4 hook: true once the page's LFM3 bridge can turn on speech (`enableVoice` exists).
+/// Unused until the voice branch lands.
+#[cfg(target_arch = "wasm32")]
+#[allow(dead_code)]
+pub fn voice_available() -> bool {
+    use wasm_bindgen::JsValue;
+    js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("pocagiLfm3"))
+        .ok()
+        .filter(|b| b.is_object())
+        .and_then(|b| js_sys::Reflect::get(&b, &JsValue::from_str("enableVoice")).ok())
+        .is_some_and(|f| f.is_function())
+}
+
+/// Lane L4 hook: no page, no voice.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn voice_available() -> bool {
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn catalog() -> Catalog {
+        Catalog::from_json(
+            r#"{"device":{"webgpu":true,"f16":true},"models":[
+              {"id":"A-MLC","engine":"webllm","family":"A","label":"A","sizeMB":376,"compatible":true,"uiCapable":true},
+              {"id":"lfm3-omni-2b-q4f16","engine":"lfm3","family":"LFM3-Omni","label":"LFM3-Omni (in browser, WebGPU, more memory)","sizeMB":1432,"compatible":true,"uiCapable":true},
+              {"id":"lfm3-omni-2b-q4f16s","engine":"lfm3","family":"LFM3-Omni","label":"LFM3-Omni (in browser, WebGPU)","sizeMB":1134,"compatible":true,"uiCapable":true,"lowResource":true}
+            ]}"#,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn rows_put_the_default_size_first() {
+        let c = catalog();
+        let r = rows(&c);
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0].id, DEFAULT_ID);
+        assert_eq!(r[0].label, "LFM3-Omni (in browser, WebGPU)");
+        assert_eq!(r[1].id, LARGE_ID);
+    }
+
+    #[test]
+    fn no_rows_on_an_older_bridge() {
+        let c = Catalog::from_json(r#"{"models":[{"id":"A-MLC","engine":"webllm"}]}"#).unwrap();
+        assert!(rows(&c).is_empty());
+    }
+
+    #[test]
+    fn clicking_a_row_selects_that_size() {
+        use egui_kittest::kittest::Queryable as _;
+        let c = catalog();
+        let picked = std::rc::Rc::new(std::cell::RefCell::new(None::<Selection>));
+        let out = picked.clone();
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(700.0, 400.0))
+            .build_ui(move |ui| {
+                let mut sel = out.borrow().clone();
+                if section(ui, &c, &mut sel, false) {
+                    *out.borrow_mut() = sel;
+                }
+            });
+        harness.run();
+        harness
+            .get_by_label_contains("LFM3-Omni (in browser, WebGPU) ·")
+            .click();
+        harness.run();
+        let sel = picked.borrow().clone().expect("a size was chosen");
+        assert_eq!(sel.id, DEFAULT_ID);
+        assert_eq!(sel.engine, ENGINE);
+    }
+
+    #[test]
+    fn the_picker_lists_lfm3_only_in_its_section_and_offers_no_upgrade_from_it() {
+        use super::super::model_picker::{PickerState, engine_label, grouped, upgrade_target};
+        let mut c = catalog();
+        c.tiers = serde_json::from_str(
+            r#"{"instant":{"id":"A-MLC","engine":"webllm","sizeMB":376},
+                "smart":{"id":"B-MLC","engine":"webllm","sizeMB":2264}}"#,
+        )
+        .unwrap();
+        let groups = grouped(&c, &PickerState::default());
+        assert!(groups.iter().all(|(f, _)| f != "LFM3-Omni"));
+        assert!(upgrade_target(&c, DEFAULT_ID).is_none());
+        assert_eq!(engine_label(ENGINE), ENGINE_LABEL);
+    }
+
+    #[test]
+    fn voice_is_off_until_lane_l4() {
+        assert!(!voice_available());
+    }
+}

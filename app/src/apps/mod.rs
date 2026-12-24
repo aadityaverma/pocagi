@@ -57,6 +57,8 @@ pub mod share_ui;
 mod chat_swarm;
 pub mod shared_widgets;
 pub mod model_picker;
+/// In-browser LFM3-Omni in the chat (lane L3): its picker section and texts.
+pub mod lfm3_choice;
 pub mod providers;
 pub mod llm_errors;
 pub mod web_search;

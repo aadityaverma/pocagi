@@ -1416,7 +1416,7 @@ impl ChatApp {
                     .on_disabled_hover_text(if ui_mode {
                         "Turn off Generative UI to use the agent: agent replies are text."
                     } else {
-                        "Needs a server model that can call tools, and a local turn."
+                        crate::apps::lfm3_choice::AGENT_NEEDS
                     });
             });
         });

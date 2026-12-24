@@ -184,6 +184,13 @@ pub fn tier_of(catalog: &Catalog, id: &str) -> Option<Tier> {
 /// it (a model chosen from "All models" ranks by its size). `None` when it is
 /// smaller than every tier or unknown.
 fn loaded_rank(catalog: &Catalog, loaded_id: &str) -> Option<Tier> {
+    // LFM3-Omni is not on the WebLLM size ladder: no "upgrade" offer from it.
+    if catalog
+        .find(loaded_id)
+        .is_some_and(|m| super::lfm3_choice::is_lfm3(&m.engine))
+    {
+        return None;
+    }
     if let Some(t) = tier_of(catalog, loaded_id) {
         return Some(t);
     }
@@ -254,8 +261,9 @@ impl Default for PickerState {
 }
 
 fn matches(m: &CatalogModel, state: &PickerState) -> bool {
-    // Server entries are offered by the provider picker, with their settings.
-    if m.engine == "openai" {
+    // Server entries are offered by the provider picker, with their settings; the
+    // in-browser LFM3-Omni rows have their own section (`lfm3_choice`).
+    if m.engine == "openai" || super::lfm3_choice::is_lfm3(&m.engine) {
         return false;
     }
     if state.compatible_only && !m.compatible {
@@ -339,6 +347,8 @@ pub fn device_line(d: &Device) -> String {
 pub fn engine_label(engine: &str) -> &'static str {
     if engine == "openai" {
         "a server"
+    } else if super::lfm3_choice::is_lfm3(engine) {
+        super::lfm3_choice::ENGINE_LABEL
     } else if engine == "transformers" {
         "CPU (transformers.js)"
     } else {
@@ -398,13 +408,16 @@ pub fn picker_body(
 ) -> bool {
     fallback_banner(ui, state.notice.as_deref());
     let mut changed = tier_selector(ui, catalog, selection, ui_mode);
+    if super::lfm3_choice::section(ui, catalog, selection, ui_mode) {
+        changed = true;
+    }
     if borrow_section(ui, state) {
         changed = true;
     }
     ui.add_space(4.0);
-    let in_tier = selection
-        .as_ref()
-        .is_some_and(|s| tier_of(catalog, &s.id).is_some());
+    let in_tier = selection.as_ref().is_some_and(|s| {
+        tier_of(catalog, &s.id).is_some() || super::lfm3_choice::is_lfm3(&s.engine)
+    });
     egui::CollapsingHeader::new("All models")
         .id_salt("model_picker_all")
         .default_open(!in_tier || catalog.tiers == Tiers::default())
