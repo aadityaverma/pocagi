@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+
+<!-- Disable zooming: -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+<head>
+    <title>pocagi — a local LLM that runs in your browser</title>
+    <script>
+        // adityav.dev serves this same app but opens on the CV tab, so it gets its own title.
+        if (/(^|\.)adityav\.dev\.?$/i.test(location.hostname)) {
+            document.title = "Aditya Verma — CV";
+        }
+    </script>
+    <meta name="description"
+        content="pocagi runs a small language model entirely in your browser with WebAssembly. No server, no API key, nothing leaves your machine." />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <meta name="theme-color" content="#909090" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#404040" media="(prefers-color-scheme: dark)" />
+
+    <meta property="og:title" content="pocagi — a local LLM that runs in your browser" />
+    <meta property="og:description"
+        content="A small language model running fully client-side via WebAssembly. Nothing leaves your machine." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://pocagi.com/" />
+    <style>
+        html {
+            /* Remove touch delay: */
+            touch-action: manipulation;
+        }
+
+        body {
+            /* Light mode background color for what is not covered by the egui canvas,
+            or where the egui canvas is translucent. */
+            background: #909090;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            body {
+                /* Dark mode background color for what is not covered by the egui canvas,
+                or where the egui canvas is translucent. */
+                background: #404040;
+            }
+        }
+
+        /* Allow canvas to fill entire web page: */
+        html,
+        body {
+            overflow: hidden;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Make canvas fill entire document: */
+        canvas {
+            margin-right: auto;
+            margin-left: auto;
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .centered {
+            margin-right: auto;
+            margin-left: auto;
+            display: block;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #f0f0f0;
+            font-size: 24px;
+            font-family: Ubuntu-Light, Helvetica, sans-serif;
+            text-align: center;
+        }
+
+        /* ---------------------------------------------- */
+        /* Loading animation from https://loading.io/css/ */
+        .lds-dual-ring {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+        }
+
+        .lds-dual-ring:after {
+            content: " ";
+            display: block;
+            width: 24px;
+            height: 24px;
+            margin: 0px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            border-color: #fff transparent #fff transparent;
+            animation: lds-dual-ring 1.2s linear infinite;
+        }
+
+        @keyframes lds-dual-ring {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+    <link rel="manifest" href="./manifest.webmanifest">
+</head>
+
+<body>
+    <canvas id="the_canvas_id"></canvas>
+
+    <div class="centered" id="center_text">
+        <p style="font-size:16px">
+            Loading pocagi…
+        </p>
+        <div class="lds-dual-ring"></div>
+    </div>
+
+    <script>
+        // The `--no-modules`-generated JS from `wasm-bindgen` attempts to use
+        // `WebAssembly.instantiateStreaming` to instantiate the wasm module,
+        // but this doesn't work with `file://` urls. This example is frequently
+        // viewed by simply opening `index.html` in a browser (with a `file://`
+        // url), so it would fail if we were to call this function!
+        //
+        // Work around this for now by deleting the function to ensure that the
+        // `no_modules.js` script doesn't have access to it. You won't need this
+        // hack when deploying over HTTP.
+        delete WebAssembly.instantiateStreaming;
+    </script>
+
+    <!-- ?v=__BUILD__ is stamped by pocagi/build.sh: Cloudflare caches JS in browsers for
+         hours, and a new version string is the only way a deploy reaches returning visitors. -->
+    <!-- Privacy meter (src/privacy_meter.js): must load FIRST so it wraps fetch/WebSocket/
+         RTCDataChannel before any bridge or the wasm uses them. Exposes globalThis.pocagiMeter. -->
+    <script src="./privacy_meter.js?v=__BUILD__"></script>
+    <script src="./webllm_bridge.js?v=__BUILD__"></script>
+    <!-- Share bridge (pocagi src/share_bridge.js): globalThis.pocagiShare, used by the chat's Share dialog and the
+         `#share=` viewer. Needs pocagiDocs (webllm_bridge.js) and pocagiMeter at call time, not at load. -->
+    <script src="./share_bridge.js?v=__BUILD__"></script>
+    <!-- Mock wallet for the paid Priority lane (src/billing_bridge.js): credits only, no money. -->
+    <script src="./billing_bridge.js?v=__BUILD__"></script>
+    <!-- Benchmarking circles (pocagi src/circles_bridge.js): globalThis.pocagiCircles. Wraps pocagiSignal.start to take
+         inbound circle text, so it must load after webllm_bridge.js and before the wasm app starts the swarm. -->
+    <script src="./circles_bridge.js?v=__BUILD__"></script>
+    <!-- this is the JS generated by the `wasm-bindgen` CLI tool -->
+    <script src="./egui_demo_app.js?v=__BUILD__"></script>
+
+    <script>
+        // We'll defer our execution until the wasm is ready to go.
+        // Here we tell bindgen the path to the wasm file so it can start
+        // initialization and return to us a promise when it's done.
+        console.debug("Loading wasm…");
+        wasm_bindgen("./egui_demo_app_bg.wasm?v=__BUILD__")
+            .then(on_wasm_loaded)
+            .catch(on_error);
+
+        function on_wasm_loaded() {
+            console.debug("Wasm loaded. Starting app…");
+
+            let handle = new wasm_bindgen.WebHandle();
+
+            function check_for_panic() {
+                if (handle.has_panicked()) {
+                    console.error("The egui app has crashed");
+
+                    // The demo app already logs the panic message and callstack, but you
+                    // can access them like this if you want to show them in the html:
+                    // console.error(`${handle.panic_message()}`);
+                    // console.error(`${handle.panic_callstack()}`);
+
+                    document.getElementById("the_canvas_id").remove();
+                    document.getElementById("center_text").innerHTML = `
+                        <p>
+                            pocagi has crashed.
+                        </p>
+                        <p style="font-size:10px" align="left">
+                            ${handle.panic_message()}
+                        </p>
+                        <p style="font-size:14px">
+                            See the console for details.
+                        </p>
+                        <p style="font-size:14px">
+                            Reload the page to try again.
+                        </p>`;
+                } else {
+                    let delay_ms = 1000;
+                    setTimeout(check_for_panic, delay_ms);
+                }
+            }
+
+            check_for_panic();
+
+            handle.start(document.getElementById("the_canvas_id")).then(on_app_started).catch(on_error);
+        }
+
+        function on_app_started(handle) {
+            // Call `handle.destroy()` to stop. Uncomment to quick result:
+            // setTimeout(() => { handle.destroy(); handle.free()) }, 2000)
+
+            console.debug("App started.");
+            document.getElementById("center_text").innerHTML = '';
+
+            // Make sure the canvas is focused so it can receive keyboard events right away:
+            document.getElementById("the_canvas_id").focus();
+        }
+
+        function on_error(error) {
+            console.error("Failed to start: " + error);
+            document.getElementById("the_canvas_id").remove();
+            document.getElementById("center_text").innerHTML = `
+                <p>
+                    An error occurred during loading:
+                </p>
+                <p style="font-family:Courier New">
+                    ${error}
+                </p>
+                <p style="font-size:14px">
+                    pocagi needs a modern browser with WebGL2 and WebAssembly enabled.
+                </p>`;
+        }
+    </script>
+
+    <!-- New-version notice. A tab left open across a deploy keeps running the old app
+         (that is how drag-and-drop "stopped working" on 2026-12-21). index.html is
+         no-store and carries the build stamp, so re-fetching it says whether a newer
+         build is live; if so, offer a reload. Nothing here runs on an unstamped page. -->
+    <div id="pocagi_update" role="status"
+         style="position:fixed;right:16px;bottom:16px;z-index:10;display:none;gap:10px;align-items:center;
+                padding:10px 12px;border-radius:8px;font:14px system-ui,sans-serif;
+                background:#1f2937;color:#f9fafb;box-shadow:0 4px 16px rgba(0,0,0,.3)">
+        <span id="pocagi_update_text">A new version of pocagi is available.</span>
+        <button id="pocagi_update_reload" type="button"
+                style="font:inherit;padding:4px 10px;border:0;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer">Reload</button>
+        <button id="pocagi_update_close" type="button" aria-label="Dismiss"
+                style="font:inherit;padding:2px 6px;border:0;background:none;color:#9ca3af;cursor:pointer">×</button>
+    </div>
+    <script>
+        (function () {
+            const BUILD = "__BUILD__";
+            if (!/^\d{14}$/.test(BUILD)) return; // not a build.sh build (local cargo/trunk)
+            const box = document.getElementById("pocagi_update");
+            const EVERY_MS = 5 * 60 * 1000;
+            let live = null; // newest build seen on the server
+            let dismissed = null; // the build the user closed the notice for
+            let last = 0;
+            const show = (on) => { box.style.display = on ? "flex" : "none"; };
+            async function check() {
+                const now = Date.now();
+                if (now - last < 30 * 1000) return; // focus + interval bursts
+                last = now;
+                try {
+                    const r = await fetch(`./?build_check=${now}`, { cache: "no-store" });
+                    if (!r.ok) return;
+                    const m = (await r.text()).match(/egui_demo_app\.js\?v=(\d{14})/);
+                    if (m) live = m[1];
+                    if (!staged) show(live !== null && live > BUILD && live !== dismissed);
+                } catch (_) {
+                    // offline or blocked: try again later
+                }
+            }
+            // A build staged from peers (src/release/update.js, only when the release build is pinned): same notice,
+            // marked "from peers, verified". Reload switches to the staged build first (the service worker verified it).
+            const text = document.getElementById("pocagi_update_text");
+            let staged = null;
+            window.__pocagiStaged = (info) => {
+                staged = info.build;
+                text.textContent = info.text;
+                show(staged !== dismissed);
+            };
+            if (window.pocagiRelease && window.pocagiRelease.staged) window.__pocagiStaged(window.pocagiRelease.staged); // staged before this ran
+            document.getElementById("pocagi_update_reload").onclick = async () => {
+                try {
+                    if (staged && window.pocagiRelease && (await window.pocagiRelease.switchAndReload(staged)).ok) return;
+                } catch (_) {
+                    // fall through to a plain reload
+                }
+                location.reload();
+            };
+            document.getElementById("pocagi_update_close").onclick = () => { dismissed = staged || live; show(false); };
+            setInterval(check, EVERY_MS);
+            document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+            window.__pocagiBuildCheck = () => { last = 0; return check(); }; // tests
+        })();
+    </script>
+    <!-- Offline app shell (pocagi src/pwa/): registers ./sw.js for this build only. -->
+    <script src="./pwa.js?v=__BUILD__"></script>
+</body>
+
+</html>
+
+<!-- Powered by egui: https://github.com/emilk/egui/ -->
