@@ -16,6 +16,7 @@
 
 #[cfg(feature = "desktop")]
 pub mod agent;
+pub mod approval;
 pub mod audit;
 pub mod authorizer;
 #[cfg(feature = "desktop")]
