@@ -128,3 +128,39 @@ test("stripGenerationTags removes only the training markers", () => {
   const src = "a{%- generation -%}b{% endgeneration %}c{%- if x -%}d{%- endif -%}";
   assert.equal(stripGenerationTags(src), "abc{%- if x -%}d{%- endif -%}");
 });
+
+test("decoder.step (speech): feeds a frame's 12 codes at <|audio_out|>, returns the last hidden row, disposes", async () => {
+  const layout = cacheLayout(CONFIG);
+  const seen = [];
+  const session = {
+    async run(feeds) {
+      const L = feeds.input_ids.dims[1];
+      const past = feeds.attention_mask.dims[1] - L;
+      seen.push({ codes: feeds.audio_out_codes.dims, data: [...feeds.audio_out_codes.data].map(Number), past, L });
+      const h = new Float32Array(L * 8);
+      for (let r = 0; r < L; r++) h.fill(r + 1, r * 8, (r + 1) * 8);
+      const out = { logits: new FakeTensor("float32", new Float32Array(layout.vocab), [1, 1, layout.vocab]), hidden_states: new FakeTensor("float32", h, [1, L, 8]) };
+      for (const n of layout.conv) out[`present_conv.${n}`] = new FakeTensor("float16", new Uint16Array(24), [1, 8, 3]);
+      for (const n of layout.attn) {
+        out[`present.${n}.key`] = new FakeTensor("float16", new Uint16Array(0), [1, 2, past + L, 4]);
+        out[`present.${n}.value`] = new FakeTensor("float16", new Uint16Array(0), [1, 2, past + L, 4]);
+      }
+      for (const t of Object.values(feeds)) if (t instanceof FakeTensor && !t.type.startsWith("float16")) t.dispose();
+      return out;
+    },
+  };
+  const before = FakeTensor.live;
+  const { decoder } = createEngine({ session, Tensor: FakeTensor, layout, eosIds: [9] });
+  let cache = decoder.freshCache();
+  let r = await decoder.step([1, 2, 3], 0, cache);
+  assert.deepEqual(seen[0].codes, [0, 12]);
+  assert.equal(r.hidden.length, 8);
+  assert.equal(r.hidden[0], 3, "last row");
+  const codes = Array.from({ length: 12 }, (_, i) => i + 100);
+  r = await decoder.step([125032], 3, r.cache, { codes });
+  assert.deepEqual(seen[1].codes, [1, 12]);
+  assert.deepEqual(seen[1].data, codes);
+  assert.equal(seen[1].past, 3);
+  decoder.dispose(r.cache);
+  assert.equal(FakeTensor.live, before, "no tensors left alive");
+});

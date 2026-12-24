@@ -14,8 +14,12 @@ class FakeQueue {
   speakFallback(text, opts) {
     this.spoken.push({ text, voice: opts?.voice ?? null });
   }
-  enqueuePcm() {}
-  markStreamEnd() {}
+  enqueuePcm(pcm, sr) {
+    (this.pcm ??= []).push([pcm.length, sr]);
+  }
+  markStreamEnd() {
+    this.ended = (this.ended ?? 0) + 1;
+  }
   stop() {
     this.stops++;
     this.cb.onRms(0);
@@ -41,7 +45,7 @@ const memStorage = () => {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 };
 const drain = (h) => JSON.parse(h.poll());
-const mk = (o = {}) => createHelperBridge({ Queue: FakeQueue, Recognition: FakeRec, storage: memStorage(), lang: "en-IN", ...o });
+const mk = (o = {}) => createHelperBridge({ Queue: FakeQueue, Recognition: FakeRec, storage: memStorage(), lang: "en-IN", tts: null, ...o });
 
 test("speak uses a local voice when there is one, and reports done once from the queue", () => {
   const voices = [{ name: "net", lang: "en-IN", localService: false }, { name: "here", lang: "en-US", localService: true }];
@@ -179,4 +183,68 @@ test("targets are filtered to safe ids, and the event queue is capped", () => {
   assert.deepEqual(h.targets(), []);
   for (let i = 0; i < 100; i++) h.guide({ target: "send", op: "highlight" });
   assert.equal(drain(h).events.length, 64);
+});
+
+// L4: the LFM3-Omni voice replaces speech synthesis when the model is loaded.
+function fakeTts({ ready = true, fail = null } = {}) {
+  const t = { ready: () => ready, calls: [], aborts: 0, abort() { this.aborts++; } };
+  t.speak = (text, { onPcm }) => {
+    let resolve, reject;
+    const p = new Promise((a, b) => { resolve = a; reject = b; });
+    t.calls.push({ text, onPcm, resolve, reject });
+    if (fail) reject(new Error(fail));
+    return p;
+  };
+  return t;
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+test("speak streams LFM3 PCM into the queue when the model is loaded, then ends the stream", async () => {
+  const tts = fakeTts();
+  const h = mk({ tts });
+  assert.equal(h.speak("Hello"), true);
+  const q = FakeQueue.last;
+  assert.equal(q.spoken.length, 0, "no speech synthesis");
+  assert.equal(tts.calls[0].text, "Hello");
+  tts.calls[0].onPcm(new Float32Array(1920), 24000);
+  tts.calls[0].onPcm(new Float32Array(3840), 24000);
+  tts.calls[0].resolve({});
+  await tick();
+  assert.deepEqual(q.pcm, [[1920, 24000], [3840, 24000]]);
+  assert.equal(q.ended, 1);
+});
+
+test("speak falls back to speech synthesis when LFM3 is not loaded or fails before any audio", async () => {
+  const off = fakeTts({ ready: false });
+  mk({ tts: off }).speak("one");
+  assert.equal(FakeQueue.last.spoken[0].text, "one");
+  assert.equal(off.calls.length, 0);
+
+  const busy = fakeTts({ fail: "Already generating." });
+  mk({ tts: busy }).speak("two");
+  await tick();
+  assert.equal(FakeQueue.last.spoken[0].text, "two");
+});
+
+test("stop aborts the LFM3 stream and drops its late chunks", async () => {
+  const tts = fakeTts();
+  const h = mk({ tts });
+  h.speak("long");
+  const q = FakeQueue.last;
+  h.stop();
+  assert.equal(tts.aborts, 1);
+  tts.calls[0].onPcm(new Float32Array(10), 24000);
+  tts.calls[0].reject(new Error("aborted"));
+  await tick();
+  assert.equal(q.pcm, undefined, "late chunk dropped");
+  assert.equal(q.spoken.length, 0, "no fallback after a stop");
+  h.stop();
+  assert.equal(tts.aborts, 1, "nothing to abort the second time");
+});
+
+test("speak with the LFM3 voice off (nothing cached, no opt-in) uses speech synthesis", async () => {
+  const tts = fakeTts({ fail: "The LFM3 voice is not switched on" });
+  mk({ tts }).speak("hello");
+  await tick();
+  assert.equal(FakeQueue.last.spoken[0].text, "hello");
 });

@@ -1,12 +1,18 @@
 // Web worker: LFM3-Omni-2B text chat on WebGPU (onnxruntime-web 1.31, decoder_q4f16).
 // Messages in:  {type:"load", base?, wasmBase?}  {type:"generate", id, messages, maxTokens?, tools?}  {type:"abort"}  {type:"unload"}
+//               {type:"speak", id, text, language?, voice?, maxFrames?, allowDownload?}  {type:"voiceCached", id}
+//               (without allowDownload, speak works only if the speech files are already cached: error code "voice-off")
 // Messages out: {type:"progress", loaded, total, file}  {type:"ready", cached, loadMs}  {type:"error", id?, message}
 //               {type:"token", id, text}  {type:"done", id, text, stop, promptTokens, tokens, prefillMs, decodeMs, toolCalls?}
+//               speak: {type:"speech-progress", id, loaded, total, file} (first use only: the speech files download)
+//                      {type:"pcm", id, pcm: Float32Array, sampleRate}  {type:"done", id, frames, samples, stop, ms, firstPcmMs, rtf}
+// Spoken text is never logged, stored or sent anywhere: it only becomes token ids for the local model.
 // With `tools`, call text is not streamed and "done" carries toolCalls (see tools.js); text is the part before the first call.
 import * as ort from "ort-b4/webgpu";
 import { createEngine, cacheLayout } from "./engine.js";
 import { createText } from "./text.js";
-import { MODELS, DEFAULT_MODEL, totalBytes, fetchFile, isCached } from "./files.js";
+import { MODELS, DEFAULT_MODEL, SPEECH, totalBytes, fetchFile, fetchSpeechFiles, isCached } from "./files.js";
+import { createSpeech, ttsPrompt, prebufferFor, N_Q, SAMPLE_RATE, STFT_PER_FRAME, BINS } from "./speech.js";
 import { createStreamFilter, parseToolCalls } from "./tools.js";
 
 let engine = null;
@@ -21,6 +27,10 @@ const decoder = new TextDecoder();
 const json = (bytes) => JSON.parse(decoder.decode(bytes));
 
 let maxContext = 0;
+let speech = null; // {speak} once the speech sessions are loaded
+let speechLoading = null;
+let depthSession = null;
+let codecSession = null;
 
 async function load({ base, wasmBase, debug = false, model = DEFAULT_MODEL }) {
   const spec = MODELS[model];
@@ -84,6 +94,72 @@ async function load({ base, wasmBase, debug = false, model = DEFAULT_MODEL }) {
   post({ type: "ready", cached, model, loadMs: Math.round(performance.now() - t0) });
 }
 
+/** Reads the speech files (downloading them only with allowDownload) and starts the two decoders, once. */
+function loadSpeech(id, allowDownload) {
+  speechLoading ??= (async () => {
+    const got = await fetchSpeechFiles({ allowDownload, onProgress: (m) => post({ type: "speech-progress", id, ...m }) });
+    const opts = (data, path) => ({ executionProviders: ["webgpu"], graphOptimizationLevel: "all", externalData: [{ path, data }] });
+    depthSession = await ort.InferenceSession.create(got.get(SPEECH.depth), opts(got.get(`onnx/${SPEECH.depthData}`), SPEECH.depthData));
+    codecSession = await ort.InferenceSession.create(got.get(SPEECH.codec), opts(got.get(`onnx/${SPEECH.codecData}`), SPEECH.codecData));
+    got.clear();
+    const T = ort.Tensor;
+    const runDepth = async (hidden, codes, masked) => {
+      const h = hidden instanceof Float32Array
+        ? new T("float32", hidden, [1, hidden.length])
+        : T.fromGpuBuffer(hidden.gpuBuffer, { dataType: "float32", dims: [1, hidden.dims[2]] }); // same buffer, no copy
+      const out = await depthSession.run({
+        hidden_states: h,
+        codes: new T("int64", BigInt64Array.from(codes, (c) => BigInt(c)), [1, N_Q]),
+        masked: new T("bool", Uint8Array.from(masked, (m) => (m ? 1 : 0)), [1, N_Q]),
+      });
+      const l = out.logits.data;
+      out.logits.dispose?.();
+      return l;
+    };
+    const runCodec = async (frames) => {
+      const F = frames.length;
+      const codes = new BigInt64Array(N_Q * F);
+      for (let f = 0; f < F; f++) for (let k = 0; k < N_Q; k++) codes[k * F + f] = BigInt(frames[f][k]); // [1,12,F]
+      const out = await codecSession.run({ audio_codes: new T("int64", codes, [1, N_Q, F]) });
+      const st = out.stft_features;
+      const stft = st.data;
+      const Tn = st.dims[1];
+      if (Tn !== F * STFT_PER_FRAME || st.dims[2] !== 2 * BINS) throw new Error(`codec_decoder returned [${st.dims}]`);
+      st.dispose?.();
+      return { stft, T: Tn };
+    };
+    speech = createSpeech({ decoder: engine.decoder, runDepth, runCodec, gpuHidden: true });
+  })().catch((e) => { speechLoading = null; throw e; });
+  return speechLoading;
+}
+
+async function speak({ id, text: said, language, voice, maxFrames = 750, compareOffline = false, allowDownload = false }) {
+  if (!engine) throw new Error("No model loaded.");
+  if (busy) throw new Error("Already generating.");
+  if (typeof said !== "string" || !said.trim()) throw new Error("Nothing to say.");
+  busy = true;
+  abort = new AbortController();
+  try {
+    await loadSpeech(id, allowDownload);
+    if (abort.signal.aborted) throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+    const promptIds = text.encode(ttsPrompt(said, { language, voice }));
+    if (promptIds.length + maxFrames > maxContext) throw new Error(`Text too long to speak (${promptIds.length} tokens).`);
+    const r = await speech.speak(promptIds, {
+      maxFrames,
+      prebufferFrames: prebufferFor(said),
+      compareOffline,
+      signal: abort.signal,
+      onPcm: (pcm) => self.postMessage({ type: "pcm", id, pcm, sampleRate: SAMPLE_RATE }, [pcm.buffer]),
+    });
+    post({ type: "done", id, frames: r.frames, samples: r.samples, stop: r.stop, ms: Math.round(r.ms), timing: r.timing,
+      firstPcmMs: r.firstPcmMs == null ? null : Math.round(r.firstPcmMs), rtf: r.rtf == null ? null : +r.rtf.toFixed(3),
+      ...(r.offlineMaxDiff !== undefined ? { offlineMaxDiff: r.offlineMaxDiff } : {}) });
+  } finally {
+    busy = false;
+    abort = null;
+  }
+}
+
 async function generate({ id, messages, maxTokens = 512, tools }) {
   if (!engine) throw new Error("No model loaded.");
   if (busy) throw new Error("Already generating.");
@@ -126,9 +202,15 @@ self.onmessage = async ({ data }) => {
   try {
     if (data.type === "load") await load(data);
     else if (data.type === "generate") await generate(data);
+    else if (data.type === "speak") await speak(data);
+    else if (data.type === "voiceCached") post({ type: "voiceCached", id: data.id, cached: await isCached({ base: SPEECH.base, files: SPEECH.files }) });
     else if (data.type === "abort") abort?.abort();
-    else if (data.type === "unload") { await session?.release?.(); session = engine = text = null; post({ type: "unloaded" }); }
+    else if (data.type === "unload") {
+      await session?.release?.(); await depthSession?.release?.(); await codecSession?.release?.();
+      session = engine = text = speech = speechLoading = depthSession = codecSession = null;
+      post({ type: "unloaded" });
+    }
   } catch (e) {
-    post({ type: "error", id: data.id, message: e?.name === "AbortError" ? "aborted" : String(e?.message ?? e) });
+    post({ type: "error", id: data.id, message: e?.name === "AbortError" ? "aborted" : String(e?.message ?? e), ...(e?.code ? { code: e.code } : {}) });
   }
 };
