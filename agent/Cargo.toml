@@ -15,6 +15,19 @@ name = "pocagi-agent"
 path = "src/main.rs"
 required-features = ["desktop"]
 
+[[bin]]
+name = "pocagi-board"
+path = "src/bin/pocagi-board.rs"
+required-features = ["desktop"]
+
+[[example]]
+name = "local_broker"
+required-features = ["desktop"]
+
+[[test]]
+name = "board_live"
+required-features = ["desktop"]
+
 [[test]]
 name = "transport"
 required-features = ["desktop"]

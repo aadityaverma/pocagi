@@ -141,6 +141,24 @@ installed package; run it after every upgrade.
 A page only connects to the agent if its `signal=` includes `mqtt` (the default does). The `?room=` and
 team rooms need `--room`; team rooms derive their name in the page.
 
+## Session board live view (`board.rs`, `pocagi-board`)
+
+A separate small program, for machines without a browser: they show each other who is online, their load, busy
+sessions and board commit, over data channel 3 "board". `board live run` (the session board's own repo) starts it.
+
+- **A view only.** Claims, owners and the coordinator are settled by the board's git server. A received commit id only
+  makes `board` fetch from git. Nothing received is written to the board, and the board works without this program.
+- **Who may see it.** Each machine has an Ed25519 key (0600) and the same local list of names and public keys. Both sides
+  sign both names, both nonces and both DTLS fingerprints, so a stranger or a relay in the middle gets no board data.
+  Changing the list changes the meeting room: update every machine.
+- **What a broker sees:** hashed topic names, random ids, encrypted connection details, timing and your IP address. There is no default
+  broker. No STUN or TURN: `--ip` must be reachable by the other machines (a Tailscale address works).
+- **Limits:** 8 connections, 15 s to prove a key, 16 KiB frames, about 1 frame a second with a burst of 20. Someone who
+  knows every public key can find the room and keep its connection slots busy; that stops the view, not the board.
+- Beats go out every 10 s and on any change. If the status file is over 60 s old they stop, so a stuck machine
+  reads as offline. A restart gets a higher `boot` number, and an older (boot, seq) is ignored.
+- It stops when its stdin closes and opens no TCP port; WebRTC uses one UDP socket per connection.
+
 ## Test
 
 ```
@@ -148,7 +166,7 @@ cargo test
 ```
 
 Tests use temp dirs, loopback sockets and harmless commands (`echo`, `sleep`, `cat`, `head`) only.
-`tests/seed_webrtc.rs` runs a fake MQTT broker and real WebRTC on 127.0.0.1; `tests/trystero_interop.rs`
+`tests/board_live.rs` runs the live view the same way, with strangers and a relay in the middle; `tests/seed_webrtc.rs` runs a fake MQTT broker and real WebRTC on 127.0.0.1; `tests/trystero_interop.rs`
 needs `node` and `npm install`.
 
 `src/proto.rs` re-exports the shared wire types and keeps the agent-only MCP and audit types.
