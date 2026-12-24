@@ -173,7 +173,7 @@ async function handleMessage(event) {
       // Shards the HF tree vouches for: main thread re-verifies and offers them via Helia.
       if (cfg.shareModel && modelShards.length) self.postMessage({ type: "share_provide", data: { shards: modelShards } });
       postProvider();
-      self.postMessage({ type: "ready", data: { engine: engine.name, model: loaded, plan, deviceMemoryGB: deviceMemoryGB ?? null } });
+      self.postMessage({ type: "ready", data: { engine: engine.name, model: loaded, plan, deviceMemoryGB: deviceMemoryGB ?? null, tools: engine.capabilities?.tools === true } });
     } else if (type === "catalog") {
       // The picker's data: every model either engine can run, judged against this device.
       const p = await probeWebGPU();
@@ -187,7 +187,17 @@ async function handleMessage(event) {
 
       let request;
       let context = null;
-      if (options.grammar) {
+      // The agent loop (main thread) trims its own history and sends tool specs; the reply
+      // goes back whole (text, toolCalls, finish), since the loop needs the tool calls.
+      const agentMode = Array.isArray(options.tools) && engine.capabilities?.tools === true;
+      if (agentMode) {
+        request = {
+          messages,
+          tools: options.tools,
+          temperature: options.temperature ?? 0.3,
+          maxTokens: options.maxTokens ?? currentConfig.maxNewTokens ?? 1024,
+        };
+      } else if (options.grammar) {
         // A named grammar (docs_choice): messages are built by the caller.
         ({ request, context } = prepareGrammarRequest(engine, messages, options, { contextBudget: plan?.budget, trim: trimToBudget }));
       } else if (options.ui === "json") {
@@ -223,7 +233,12 @@ async function handleMessage(event) {
       self.postMessage({
         type: "finished",
         req,
-        data: { elapsedMs: res.elapsedMs, tokens: res.tokens ?? tokenCount, context },
+        data: {
+          elapsedMs: res.elapsedMs,
+          tokens: res.tokens ?? tokenCount,
+          context,
+          ...(agentMode ? { text: res.text ?? "", toolCalls: res.toolCalls ?? [], finish: res.finish ?? null } : {}),
+        },
       });
       activeReq = null;
       postProvider();

@@ -1,0 +1,162 @@
+// globalThis.pocagiAgent: the B7 agent loop for the egui chat, on the main thread.
+//
+// The model runs in the webllm worker; the loop runs here, so its tools can reach the page
+// (the helper's highlight/click, web search). A small proxy engine sends each model call to
+// the worker (generate() with options.tools) and gets back { text, toolCalls, finish }.
+//
+//   available() -> bool          the loaded engine can call tools (server engines)
+//   run(messagesJson, optionsJson, onEvent) -> Promise<string>
+//       messages: [{role, content}] (user/assistant), newest last
+//       options:  { search: bool (opt-in), searchSettings: {...}, maxTurns, targets: [ids] }
+//       onEvent(json): {t:"text", text} | {t:"tool", name, phase:"start"|"end", ok}
+//                      | {t:"widget", node} | {t:"sources", items}
+//       resolves to JSON { text, stopReason, turns, error?: {code, message, retryAfterMs} }
+//   stop()                       aborts the running run (model call, tools, approval)
+//
+// Safety: read-only tools (render_widget, web_search, highlight) run on their own. The only
+// other tool offered is `click`, and it never clicks by itself: the helper shows "Click it"
+// and only the user's press clicks. Anything else is denied. Search is off unless options.search.
+// Nothing here logs prompts, replies, tool arguments or results.
+import { createAgentLoop } from "./agent/loop.js";
+import { createPocagiTools } from "./agent/tools.js";
+
+const MAX_TURNS_CAP = 12;
+
+function systemPrompt(targets) {
+  const lines = [
+    "You are the pocagi assistant inside a web app. Answer briefly.",
+    "Use web_search only when the question needs current or outside facts; cite sources by number.",
+    "Use render_widget only when a small widget clearly helps.",
+  ];
+  if (targets.length) {
+    lines.push(
+      `You can point at parts of the app with highlight({selector, note}) and, when the user asks you to do something, click({selector}). selector must be one of: ${targets.join(", ")}. note is a short sentence the helper says aloud.`,
+      "A click always waits for the user to press \"Click it\"; say what you are about to click.",
+    );
+  }
+  return lines.join("\n");
+}
+
+/**
+ * @param {{ generate: Function, interrupt: Function, loaded: () => any, helper?: () => any,
+ *           createSearch?: (o: object) => any }} deps
+ */
+export function createAgentBridge({ generate, interrupt, loaded, helper = () => globalThis.pocagiHelper, createSearch } = {}) {
+  let current = null; // AbortController of the running run
+
+  const engine = {
+    name: "worker",
+    get capabilities() {
+      return { constrained: false, tools: loaded()?.tools === true };
+    },
+    ctx: 8192,
+    async chat(req, onToken) {
+      if (req.signal?.aborted) return { text: "", tokens: 0, finish: "abort", elapsedMs: 0 };
+      const opts = { temperature: req.temperature, maxTokens: req.maxTokens };
+      if (Array.isArray(req.tools)) opts.tools = req.tools;
+      const res = await generate(JSON.stringify(req.messages), onToken, JSON.stringify(opts));
+      return {
+        text: res?.text ?? "",
+        toolCalls: Array.isArray(res?.toolCalls) ? res.toolCalls : [],
+        finish: req.signal?.aborted ? "abort" : res?.finish ?? null,
+        tokens: res?.tokens ?? 0,
+        elapsedMs: res?.elapsedMs ?? 0,
+      };
+    },
+    interrupt() {
+      try {
+        interrupt();
+      } catch {
+        /* nothing running */
+      }
+    },
+  };
+
+  const api = {
+    available() {
+      return loaded()?.tools === true;
+    },
+
+    stop() {
+      current?.abort();
+    },
+
+    async run(messagesJson, optionsJson, onEvent) {
+      const send = (e) => {
+        try {
+          onEvent?.(JSON.stringify(e));
+        } catch {
+          /* the egui side dropped its callback */
+        }
+      };
+      let opts = {};
+      try {
+        opts = JSON.parse(optionsJson || "{}") || {};
+      } catch {
+        opts = {};
+      }
+      if (current) return JSON.stringify({ text: "", stopReason: "error", turns: 0, error: { code: "busy", message: "An agent run is already going." } });
+      if (!api.available()) return JSON.stringify({ text: "", stopReason: "error", turns: 0, error: { code: "not_available", message: "The loaded model cannot call tools. Load a server model (OpenAI-compatible)." } });
+
+      let messages;
+      try {
+        messages = JSON.parse(messagesJson);
+        if (!Array.isArray(messages)) throw new Error("not an array");
+        messages = messages.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string");
+      } catch {
+        return JSON.stringify({ text: "", stopReason: "error", turns: 0, error: { code: "invalid_arguments", message: "messages must be a JSON array of {role, content}." } });
+      }
+
+      const targets = (Array.isArray(opts.targets) ? opts.targets : []).filter((t) => typeof t === "string" && /^[a-z0-9_.-]{1,64}$/.test(t)).slice(0, 32);
+      const h = helper();
+      const hooks = targets.length && h?.agentTools ? h.agentTools() : {};
+      // The agent tools name the element `selector` (and the spoken line `note`); the helper wants target/say.
+      const known = (sel) => targets.includes(String(sel ?? ""));
+      const guide = {
+        onHighlight: hooks.onHighlight && ((a) => (known(a?.selector) ? hooks.onHighlight({ target: a.selector, say: a.note }) : "not highlighted: unknown element")),
+        onClick: hooks.onClick && ((a) => (known(a?.selector) ? hooks.onClick({ target: a.selector }) : "not clicked: unknown element")),
+      };
+      const search = opts.search === true && createSearch ? createSearch({ settings: opts.searchSettings ?? {} }) : undefined;
+      const tools = createPocagiTools({
+        search,
+        fetch: { enabled: false },
+        onWidget: (node) => send({ t: "widget", node }),
+        onSources: (items) => send({ t: "sources", items }),
+        onHighlight: guide.onHighlight,
+        onClick: guide.onClick,
+      });
+      const maxTurns = Math.max(1, Math.min(MAX_TURNS_CAP, Number(opts.maxTurns) || 6));
+
+      const ac = new AbortController();
+      current = ac;
+      try {
+        const loop = createAgentLoop({
+          engine,
+          tools,
+          // The helper's own "Click it" is the approval for click; nothing else may run.
+          approve: async ({ tool }) => tool === "click" && !!guide.onClick,
+          limits: { maxTurns },
+          eventContent: true,
+          system: systemPrompt(targets),
+          onEvent: (e) => {
+            if (e?.type === "text_delta" && typeof e.text === "string") send({ t: "text", text: e.text });
+            else if (e?.type === "tool_start") send({ t: "tool", name: e.name, phase: "start" });
+            else if (e?.type === "tool_result") send({ t: "tool", name: e.name, phase: "end", ok: !!e.ok });
+          },
+        });
+        const out = await loop.run(messages, { signal: ac.signal });
+        return JSON.stringify({ text: out.text ?? "", stopReason: out.stopReason, turns: out.turns });
+      } catch (e) {
+        return JSON.stringify({
+          text: "",
+          stopReason: "error",
+          turns: e?.turns ?? 0,
+          error: { code: e?.code ?? "transient", message: String(e?.message ?? e).slice(0, 300), retryAfterMs: e?.retryAfterMs },
+        });
+      } finally {
+        if (current === ac) current = null;
+      }
+    },
+  };
+  return api;
+}

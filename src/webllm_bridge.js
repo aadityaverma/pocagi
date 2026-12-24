@@ -6,6 +6,8 @@ import { bootRelease } from "./release/update.js"; // p2p release updates: inert
 import "./release/hosting_settings.js"; // publishes globalThis.pocagiHosting for the egui "Help host pocagi" menu (browser only)
 import "./search_bridge.js"; // defines globalThis.pocagiSearch (web search for the egui chat)
 import "./docs/client.js"; // defines globalThis.pocagiDocs (thin loader; the docs worker is a separate bundle)
+import { createAgentBridge } from "./agent_bridge.js"; // globalThis.pocagiAgent (B7 agent loop for the egui chat), installed at the end
+import { createSearch } from "./ui/search/index.js";
 import "./helper_bridge.js"; // defines globalThis.pocagiHelper (B5: voice in/out and guide steps for the egui helper)
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
@@ -627,4 +629,24 @@ export function docsPrompt(kind, inputJson) {
 // loaded engine is not a server engine (or nothing is loaded). Never contains a key.
 export function lastProviderInfo() {
   return lastProvider;
+}
+
+// The agent loop for the egui chat: runs here, its model calls go to this worker.
+if (!globalThis.pocagiAgent) {
+  globalThis.pocagiAgent = createAgentBridge({
+    generate: (messagesJson, onToken, optionsJson) => generate(messagesJson, onToken, optionsJson),
+    interrupt: () => interruptGeneration(),
+    loaded: () => loadedInfo,
+    createSearch: ({ settings }) =>
+      createSearch({
+        settings,
+        onBytes: (b) => {
+          try {
+            globalThis.pocagiMeter?.record?.("other", b);
+          } catch (_) {
+            /* never break a search */
+          }
+        },
+      }),
+  });
 }
