@@ -125,7 +125,7 @@ let lastConfigJson = null;
 let lastProvider = "";
 let compiledProfile = "full";
 /** In-browser LFM3-Omni (lfm3_bridge.js): while it holds the GPU, generate/stop/loadedModel go to it. */
-const lfm3 = createLfm3Route();
+const lfm3 = createLfm3Route({ capacity: QUEUE_CAP });
 
 /** Waiting requests: {id, messages, options, onToken, resolve, reject}. */
 let queue = [];
@@ -620,6 +620,7 @@ export function lastContextInfo() {
 // caller. Expose depth and a normalized load so the swarm can gossip one
 // definition instead of counting in-flight tasks per surface.
 export function queueInfo() {
+  if (lfm3.active()) return lfm3.queue();
   return {
     running: running ? running.id : null,
     waiting: queue.length,
@@ -629,6 +630,10 @@ export function queueInfo() {
 }
 
 export function queueLoad() {
+  if (lfm3.active()) {
+    const q = lfm3.queue();
+    return Math.min(q.inFlight / q.capacity, 1);
+  }
   return Math.min(((running ? 1 : 0) + queue.length) / QUEUE_CAP, 1);
 }
 

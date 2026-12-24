@@ -216,3 +216,22 @@ test("route: a chat turn while the helper is speaking stops the speech and retri
   await r2.load(JSON.stringify({ engine: "lfm3" }));
   await assert.rejects(r2.generate("[]", null, ""), /Already generating/, "gives up after a while");
 });
+
+test("route: queue() counts the running and waiting replies, and refuses past the capacity", async () => {
+  const f = fakeLfm3();
+  let open;
+  f.hold = new Promise((x) => (open = x));
+  const r = createLfm3Route({ lfm3: () => f, capacity: 2 });
+  await r.load(JSON.stringify({ engine: "lfm3" }));
+  assert.deepEqual(r.queue(), { running: null, waiting: 0, capacity: 2, inFlight: 0 });
+  const a = r.generate("[]", null, "");
+  const b = r.generate("[]", null, "");
+  const q = r.queue();
+  assert.equal(q.inFlight, 2);
+  assert.equal(q.waiting, 1);
+  assert.match(q.running, /^lfm3-/);
+  await assert.rejects(r.generate("[]", null, ""), /generation queue full/);
+  open();
+  await Promise.all([a, b]);
+  assert.equal(r.queue().inFlight, 0);
+});

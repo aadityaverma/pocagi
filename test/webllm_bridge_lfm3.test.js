@@ -91,6 +91,11 @@ test("a webllm model first, then LFM3: the worker is freed and LFM3 answers; the
   assert.deepEqual(JSON.parse(bridge.loadedModel()), { engine: "lfm3", model: "lfm3-omni-2b-q4f16s", tools: true });
   assert.equal(await ask(), "L:");
   assert.ok(JSON.parse(bridge.lastContextInfo()).budget > 0);
+  const pending = bridge.generate(JSON.stringify([{ role: "user", content: "q" }]), () => {});
+  assert.equal(bridge.queueInfo().inFlight, 1, "the swarm sees LFM3's reply in its load figures");
+  assert.equal(bridge.queueLoad(), 0.25);
+  await pending;
+  assert.equal(bridge.queueInfo().inFlight, 0);
   bridge.interruptGeneration();
   assert.equal(lfm3.aborts, 1);
 

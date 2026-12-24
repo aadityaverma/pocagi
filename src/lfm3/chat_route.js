@@ -10,6 +10,7 @@
 //   active()                 pocagiLfm3.loaded(): while true, generate/interrupt/loadedModel come from here
 //   generate(messagesJson, onToken, optionsJson) -> the worker's "finished" shape
 //   interrupt()  release()  info() (loadedModel JSON)  context() (lastContextInfo JSON)
+//   queue()                  {running, waiting, capacity, inFlight}: the bridge's queueInfo() while LFM3 answers
 // Only one model holds the GPU: the bridge releases its own before an LFM3 load and LFM3 before any other.
 //
 // Generative UI keeps its rules: the harness builds the prompt (prepareUiRequest), and with no constrained
@@ -141,7 +142,11 @@ export function createLfm3Route({
   lfm3 = () => globalThis.pocagiLfm3,
   now = () => performance.now(),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  capacity = 4,
 } = {}) {
+  // The same admission rule as the bridge's own queue: one running, the rest waiting, `capacity` in all.
+  const ids = []; // in order; ids[0] runs
+  let nextId = 1;
   let model = null; // the id loaded (or loading)
   let lastContext = null;
   let chain = Promise.resolve(); // one generation at a time, like the bridge's queue
@@ -190,6 +195,9 @@ export function createLfm3Route({
     },
 
     generate(messagesJson, onToken, optionsJson) {
+      if (ids.length >= capacity) return Promise.reject(new Error("generation queue full"));
+      const id = `lfm3-${nextId++}`;
+      ids.push(id);
       const run = async () => {
         const b = bridge();
         if (!b.loaded()) throw new Error("No model loaded.");
@@ -235,10 +243,15 @@ export function createLfm3Route({
           throw e;
         }
       };
-      const p = chain.then(run, run);
+      const p = chain.then(run, run).finally(() => {
+        const i = ids.indexOf(id);
+        if (i >= 0) ids.splice(i, 1);
+      });
       chain = p.catch(() => {});
       return p;
     },
+
+    queue: () => ({ running: ids[0] ?? null, waiting: Math.max(0, ids.length - 1), capacity, inFlight: ids.length }),
 
     interrupt() {
       try {
