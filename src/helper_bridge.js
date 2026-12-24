@@ -38,7 +38,8 @@ export function pickLocalVoice(voices, lang = "") {
 /** The LFM3-Omni voice as a TTS source, looked up when used (the model may be loaded later). */
 export function lfm3Tts(g = globalThis) {
   return {
-    ready: () => Boolean(g.pocagiLfm3?.loaded?.()),
+    // After a failed voice download or load, the browser's voice until the person opts in again.
+    ready: () => Boolean(g.pocagiLfm3?.loaded?.()) && !g.pocagiLfm3?.voiceFailed?.(),
     speak: (text, opts) => g.pocagiLfm3.speak(text, opts),
     abort: () => g.pocagiLfm3?.abort?.(),
   };
@@ -115,6 +116,18 @@ export function createHelperBridge({ Queue = SpeechAudioQueue, Recognition, stor
           if (gen === ttsGen) ttsBusy = false;
         });
       return true;
+    },
+    /**
+     * Create or resume the audio output. Call it from a click (the "Use LFM3 voice" press), so the browser's
+     * autoplay rules allow replies to be spoken later without another click. Output only: no microphone.
+     */
+    unlockAudio() {
+      try {
+        q.unlock?.();
+        return true;
+      } catch {
+        return false;
+      }
     },
     /** A PCM chunk of the current utterance from a TTS source (B4 / LFM3-Omni). */
     pcm(chunk, sampleRate) {

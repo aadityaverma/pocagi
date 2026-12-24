@@ -1,6 +1,7 @@
 // Web worker: LFM3-Omni-2B text chat on WebGPU (onnxruntime-web 1.31, decoder_q4f16).
 // Messages in:  {type:"load", base?, wasmBase?}  {type:"generate", id, messages, maxTokens?, tools?}  {type:"abort"}  {type:"unload"}
 //               {type:"speak", id, text, language?, voice?, maxFrames?, allowDownload?}  {type:"voiceCached", id}
+//               {type:"prepareVoice", id} (the opt-in: download the speech files now) -> speech-progress..., {type:"voicePrepared", id}
 //               (without allowDownload, speak works only if the speech files are already cached: error code "voice-off")
 // Messages out: {type:"progress", loaded, total, file}  {type:"ready", cached, loadMs}  {type:"error", id?, message}
 //               {type:"token", id, text}  {type:"done", id, text, stop, promptTokens, tokens, prefillMs, decodeMs, toolCalls?}
@@ -31,6 +32,7 @@ let speech = null; // {speak} once the speech sessions are loaded
 let speechLoading = null;
 let depthSession = null;
 let codecSession = null;
+let prepareRun = null; // a running prepareVoice download
 
 async function load({ base, wasmBase, debug = false, model = DEFAULT_MODEL }) {
   const spec = MODELS[model];
@@ -198,11 +200,25 @@ async function generate({ id, messages, maxTokens = 512, tools }) {
   }
 }
 
+/**
+ * The person's opt-in, pressed in the app: fetch the speech files into the Cache API now, with progress. Only the
+ * download: not under `busy`, so chat keeps working meanwhile; the GPU sessions load on the first speak (from cache).
+ */
+async function prepareVoice({ id }) {
+  if (!speech) {
+    prepareRun ??= fetchSpeechFiles({ allowDownload: true, onProgress: (m) => post({ type: "speech-progress", id, ...m }) })
+      .finally(() => { prepareRun = null; });
+    await prepareRun;
+  }
+  post({ type: "voicePrepared", id });
+}
+
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === "load") await load(data);
     else if (data.type === "generate") await generate(data);
     else if (data.type === "speak") await speak(data);
+    else if (data.type === "prepareVoice") await prepareVoice(data);
     else if (data.type === "voiceCached") post({ type: "voiceCached", id: data.id, cached: await isCached({ base: SPEECH.base, files: SPEECH.files }) });
     else if (data.type === "abort") abort?.abort();
     else if (data.type === "unload") {

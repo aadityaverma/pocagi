@@ -248,3 +248,26 @@ test("speak with the LFM3 voice off (nothing cached, no opt-in) uses speech synt
   await tick();
   assert.equal(FakeQueue.last.spoken[0].text, "hello");
 });
+
+test("unlockAudio resumes the audio output (called from the opt-in click)", () => {
+  let unlocked = 0;
+  class Q extends FakeQueue {
+    unlock() {
+      unlocked += 1;
+    }
+  }
+  const h = createHelperBridge({ Queue: Q, tts: fakeTts() });
+  assert.equal(h.unlockAudio(), true);
+  assert.equal(unlocked, 1);
+  assert.equal(createHelperBridge({ Queue: FakeQueue, tts: fakeTts() }).unlockAudio(), true, "a queue without unlock is fine");
+});
+
+test("lfm3Tts: after a failed voice, the browser voice is used until the next opt-in", async () => {
+  const { lfm3Tts } = await import("../src/helper_bridge.js");
+  const g = { pocagiLfm3: { loaded: () => true, voiceFailed: () => false } };
+  const tts = lfm3Tts(g);
+  assert.equal(tts.ready(), true);
+  g.pocagiLfm3.voiceFailed = () => true;
+  assert.equal(tts.ready(), false);
+  assert.equal(lfm3Tts({ pocagiLfm3: { loaded: () => true } }).ready(), true, "an older bridge without voiceFailed");
+});

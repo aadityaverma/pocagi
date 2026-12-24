@@ -5,9 +5,14 @@
 //     The speech files (515 MB) download only after enableVoice() (the user's opt-in), reported to onProgress;
 //     without it, speak() works only if they are already cached, and otherwise rejects with code "voice-off".
 //   enableVoice()  voiceEnabled() -> boolean  voiceCached() -> Promise<boolean>
+//   prepareVoice() the opt-in that also starts the download now (at once if the model is loaded, else right after it
+//                  loads), so the app can show its progress; it never runs without the person's press.
+//   voiceStatus() -> JSON {state: off|waiting|downloading|ready|error, loaded, total, error} (voice_status.js)
+//   voiceFailed() -> boolean: the voice failed; speak() callers use the browser's voice until the next opt-in
 //   abort()   unload()   loaded() -> boolean
 // The worker (lfm3_worker.js) holds the model; a failed load or a crashed worker rejects every pending call.
 import { speechText } from "./speech.js";
+import { createVoiceStatus } from "./voice_status.js";
 
 const here = new URL(document.currentScript?.src ?? location.href);
 const stamp = here.searchParams.get("v");
@@ -19,6 +24,9 @@ let ready = false;
 let loading = null;
 let seq = 0;
 let voiceOptIn = false;
+let prepareWanted = false; // prepareVoice() before the model loaded: start once it is ready
+let preparing = null; // the running prepare, once
+const voice = createVoiceStatus();
 const pending = new Map(); // id -> {resolve, reject, onToken, onPcm, onProgress}
 
 function failAll(message) {
@@ -34,11 +42,11 @@ function spawn() {
   worker.onmessageerror = () => failAll("Worker sent an unreadable message");
   worker.onmessage = ({ data: m }) => {
     if (m.type === "progress") loading?.onProgress?.(m);
-    else if (m.type === "ready") { ready = true; loading?.resolve({ cached: m.cached, loadMs: m.loadMs }); loading = null; }
+    else if (m.type === "ready") { ready = true; loading?.resolve({ cached: m.cached, loadMs: m.loadMs }); loading = null; if (prepareWanted) startPrepare(); }
     else if (m.type === "token") pending.get(m.id)?.onToken?.(m.text);
     else if (m.type === "pcm") pending.get(m.id)?.onPcm?.(m.pcm, m.sampleRate);
     else if (m.type === "speech-progress") pending.get(m.id)?.onProgress?.(m);
-    else if (m.type === "done" || m.type === "voiceCached") { const p = pending.get(m.id); pending.delete(m.id); p?.resolve(m); }
+    else if (m.type === "done" || m.type === "voiceCached" || m.type === "voicePrepared") { const p = pending.get(m.id); pending.delete(m.id); p?.resolve(m); }
     else if (m.type === "error") {
       if (m.id != null && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); p.reject(Object.assign(new Error(m.message), m.code ? { code: m.code } : {})); }
       else if (loading) { loading.reject(new Error(m.message)); loading = null; worker?.terminate(); worker = null; ready = false; }
@@ -66,15 +74,52 @@ function generate(messages, { maxTokens, onToken, tools } = {}) {
   });
 }
 
-function speak(input, { onPcm, onProgress, language, voice, maxFrames, compareOffline } = {}) {
+function speak(input, { onPcm, onProgress, language, voice: voiceName, maxFrames, compareOffline } = {}) {
   if (!ready || !worker) return Promise.reject(new Error("No model loaded."));
   const text = speechText(input).trim();
   if (!text) return Promise.reject(new Error("Nothing to say."));
   const id = ++seq;
+  // A download that happens here (first use without prepareVoice) shows in voiceStatus() too.
+  const progress = (m) => {
+    if (voiceOptIn) voice.progress(m);
+    onProgress?.(m);
+  };
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, onPcm, onProgress });
-    worker.postMessage({ type: "speak", id, text, language, voice, maxFrames, compareOffline, allowDownload: voiceOptIn });
-  });
+    pending.set(id, { resolve, reject, onPcm, onProgress: progress });
+    worker.postMessage({ type: "speak", id, text, language, voice: voiceName, maxFrames, compareOffline, allowDownload: voiceOptIn });
+  }).then(
+    (r) => {
+      if (voiceOptIn) voice.done();
+      return r;
+    },
+    (e) => {
+      voice.fail(e);
+      throw e;
+    },
+  );
+}
+
+function startPrepare() {
+  prepareWanted = false;
+  if (preparing || !ready || !worker) return;
+  const id = ++seq;
+  voice.started();
+  preparing = new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject, onProgress: (m) => voice.progress(m) });
+    worker.postMessage({ type: "prepareVoice", id });
+  })
+    .then(() => voice.done(), (e) => voice.fail(e))
+    .finally(() => {
+      preparing = null;
+    });
+}
+
+function prepareVoice() {
+  voiceOptIn = true;
+  voice.optIn();
+  if (voice.snapshot().state === "ready") return; // already here
+  if (ready && worker) startPrepare();
+  else prepareWanted = true;
 }
 
 function voiceCached() {
@@ -92,9 +137,12 @@ function unload() {
   worker?.terminate();
   worker = null;
   failAll("Model unloaded");
+  voice.unloaded();
+  if (voiceOptIn && voice.snapshot().state === "waiting") prepareWanted = true; // resumes after the next load
 }
 
 globalThis.pocagiLfm3 = {
   load, generate, speak, abort, unload, loaded: () => ready,
-  enableVoice: () => { voiceOptIn = true; }, voiceEnabled: () => voiceOptIn, voiceCached,
+  enableVoice: () => { voiceOptIn = true; voice.optIn(); }, voiceEnabled: () => voiceOptIn, voiceCached,
+  prepareVoice, voiceStatus: () => JSON.stringify(voice.snapshot()), voiceFailed: () => voice.failed(),
 };
