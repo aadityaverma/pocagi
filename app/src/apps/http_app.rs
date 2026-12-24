@@ -64,7 +64,7 @@ impl crate::DemoApp for HttpApp {
         egui::Panel::bottom("http_bottom").show(ui, |ui| {
             let layout = egui::Layout::top_down(egui::Align::Center).with_main_justify(true);
             ui.allocate_ui_with_layout(ui.available_size(), layout, |ui| {
-                ui.add(egui_demo_lib::egui_github_link_file!())
+                ui.add(pocagi_source_link!())
             })
         });
 
@@ -132,10 +132,7 @@ fn ui_url(ui: &mut egui::Ui, frame: &eframe::Frame, url: &mut String) -> bool {
 
     ui.horizontal(|ui| {
         if ui.button("Source code for this example").clicked() {
-            *url = format!(
-                "https://raw.githubusercontent.com/emilk/egui/main/{}",
-                file!()
-            );
+            *url = pocagi_raw_source_url!().to_owned();
             trigger_fetch = true;
         }
         if ui.button("Random image").clicked() {

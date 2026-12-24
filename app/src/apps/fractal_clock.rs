@@ -90,7 +90,7 @@ impl FractalClock {
             "Inspired by a screensaver by Rob Mayoff",
             "http://www.dqd.com/~mayoff/programs/FractalClock/",
         );
-        ui.add(egui_demo_lib::egui_github_link_file!());
+        ui.add(pocagi_source_link!());
     }
 
     fn paint(&mut self, painter: &Painter) {

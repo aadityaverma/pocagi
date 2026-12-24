@@ -1,5 +1,24 @@
 //! Demo app for egui
 
+/// "(source code)" link to this file in the pocagi repo. The app now lives in pocagi (`app/`),
+/// so `egui_demo_lib::egui_github_link_file!` (which points at emilk/egui) gives a dead link.
+macro_rules! pocagi_source_link {
+    () => {
+        egui::github_link_file!(
+            "https://github.com/aadityaverma/pocagi/blob/main/",
+            egui::RichText::new("(source code)").small()
+        )
+    };
+}
+
+/// Raw URL of the calling file in the pocagi repo (the native HTTP demo fetches it).
+#[cfg_attr(target_arch = "wasm32", expect(unused_macros))]
+macro_rules! pocagi_raw_source_url {
+    () => {
+        concat!("https://raw.githubusercontent.com/aadityaverma/pocagi/main/", file!())
+    };
+}
+
 mod apps;
 mod backend_panel;
 mod frame_history;
@@ -36,3 +55,14 @@ mod web;
 
 #[cfg(target_arch = "wasm32")]
 pub use web::*;
+
+#[cfg(test)]
+mod source_link_tests {
+    #[test]
+    fn source_links_point_at_this_file_in_pocagi() {
+        // cargo passes workspace-relative paths, so file!() is "app/src/lib.rs" from the repo root.
+        let url = pocagi_raw_source_url!();
+        assert!(url.starts_with("https://raw.githubusercontent.com/aadityaverma/pocagi/main/"), "{url}");
+        assert!(url.ends_with("app/src/lib.rs"), "{url}");
+    }
+}
