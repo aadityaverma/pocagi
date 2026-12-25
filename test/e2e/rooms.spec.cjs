@@ -156,6 +156,24 @@ test("team room: invite, member list, outsider with the wrong secret sees nothin
   expect(others(gone)).toHaveLength(0);
 });
 
+// A signed setup frame used to carry a sealed key per known peer, so from the second link on it was
+// over floodsub's 2048-byte limit: the browser lost its relay connection and nobody else could join.
+test("four members joining one at a time all meet over the relay", async ({ browser }) => {
+  test.skip(!relay && !LIVE, `relay binary not built at ${RELAY_BIN}`);
+  test.setTimeout(400_000);
+  const first = await Peer.open(browser, "p1", { room: ROOM, action: "create_room" });
+  peers.push(first);
+  const created = await first.waitSnap((s) => s.room?.team && s.room.invite, 60_000, "room created");
+  const frag = new URL(created.room.invite).hash;
+  await first.command({ room: ROOM, action: "connect" });
+  await first.waitSnap((s) => s.has_agent, 60_000, "p1 connected");
+  for (const name of ["p2", "p3", "p4"]) {
+    peers.push(await Peer.open(browser, name, { action: "connect" }, frag));
+    const n = peers.length - 1;
+    for (const p of peers) await p.waitSnap((s) => others(s).length === n, 60_000, `${p.name} sees ${n} others`);
+  }
+});
+
 // H2: a borrowed turn is a direct task for the chosen lender only, and carries the chat text but
 // not the document answers from earlier in the conversation (unless the user opts in per turn).
 test("borrowed turn reaches only the chosen lender and leaves document answers out", async ({ browser }) => {

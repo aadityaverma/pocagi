@@ -62,6 +62,11 @@ export class SpeechAudioQueue {
     if (this.ctx.state === "suspended") this.ctx.resume?.();
   }
 
+  /** Create or resume the AudioContext now: call it inside a user gesture so later playback may start on its own. */
+  unlock() {
+    this._ensureContext();
+  }
+
   /** Enqueue a Float32Array PCM chunk of the current utterance. */
   enqueuePcm(pcm, sampleRate = this.sampleRate) {
     if (!pcm || pcm.length === 0) return;

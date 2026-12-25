@@ -1,8 +1,9 @@
 // globalThis.pocagiHelper: the page side of the on-screen helper (B5), polled by the egui chat each frame.
 //
-// Voice out: speak(text) / stop() through SpeechAudioQueue (src/voice_audio.js). Until a PCM source (B4 or the
-// LFM3-Omni TTS) is plugged in with pcm()/endPcm(), it uses the browser's speech synthesis, preferring a voice
-// the browser marks as local so the text stays on this device.
+// Voice out: speak(text) / stop() through SpeechAudioQueue (src/voice_audio.js). When the LFM3-Omni model is loaded
+// (globalThis.pocagiLfm3), speak() streams its own voice as PCM; otherwise, or if that fails before any audio, it uses
+// the browser's speech synthesis, preferring a voice the browser marks as local so the text stays on this device.
+// Other PCM sources can still feed pcm()/endPcm() directly.
 // Voice in: listen() / stopListening() with the browser's speech recognition, only after the user switched voice
 // input on (setSttConsent), because Chrome sends the audio to its speech service. Push-to-talk only: nothing
 // listens unless listen() was called for one utterance.
@@ -34,7 +35,19 @@ export function pickLocalVoice(voices, lang = "") {
     null;
 }
 
-export function createHelperBridge({ Queue = SpeechAudioQueue, Recognition, storage, lang = "", speech } = {}) {
+/** The LFM3-Omni voice as a TTS source, looked up when used (the model may be loaded later). */
+export function lfm3Tts(g = globalThis) {
+  return {
+    // After a failed voice download or load, the browser's voice until the person opts in again.
+    ready: () => Boolean(g.pocagiLfm3?.loaded?.()) && !g.pocagiLfm3?.voiceFailed?.(),
+    speak: (text, opts) => g.pocagiLfm3.speak(text, opts),
+    abort: () => g.pocagiLfm3?.abort?.(),
+  };
+}
+
+export function createHelperBridge({ Queue = SpeechAudioQueue, Recognition, storage, lang = "", speech, tts = lfm3Tts() } = {}) {
+  let ttsGen = 0; // bumps on every speak()/stop(), so a stale TTS stream never reaches the queue
+  let ttsBusy = false;
   let rms = 0;
   let speaking = false;
   let listening = false;
@@ -73,9 +86,48 @@ export function createHelperBridge({ Queue = SpeechAudioQueue, Recognition, stor
       const t = String(text ?? "").slice(0, MAX_TEXT).trim();
       if (!t) return false;
       speaking = true;
-      const voice = pickLocalVoice(speech?.getVoices?.(), lang);
-      q.speakFallback(t, { voice });
+      const gen = ++ttsGen;
+      const fallback = () => q.speakFallback(t, { voice: pickLocalVoice(speech?.getVoices?.(), lang) });
+      if (!tts?.ready?.()) {
+        fallback();
+        return true;
+      }
+      if (ttsBusy) tts.abort?.();
+      q.stop();
+      ttsBusy = true;
+      let played = false;
+      tts
+        .speak(t, {
+          onPcm: (pcm, sampleRate) => {
+            if (gen !== ttsGen) return;
+            played = true;
+            q.enqueuePcm(pcm, sampleRate);
+          },
+        })
+        .then(
+          () => gen === ttsGen && q.markStreamEnd(),
+          () => {
+            if (gen !== ttsGen) return;
+            if (played) q.markStreamEnd(); // cut short: let what was queued finish
+            else fallback(); // busy (the chat is generating), or the speech files failed to load
+          },
+        )
+        .finally(() => {
+          if (gen === ttsGen) ttsBusy = false;
+        });
       return true;
+    },
+    /**
+     * Create or resume the audio output. Call it from a click (the "Use LFM3 voice" press), so the browser's
+     * autoplay rules allow replies to be spoken later without another click. Output only: no microphone.
+     */
+    unlockAudio() {
+      try {
+        q.unlock?.();
+        return true;
+      } catch {
+        return false;
+      }
     },
     /** A PCM chunk of the current utterance from a TTS source (B4 / LFM3-Omni). */
     pcm(chunk, sampleRate) {
@@ -89,6 +141,11 @@ export function createHelperBridge({ Queue = SpeechAudioQueue, Recognition, stor
     stop() {
       speaking = false;
       rms = 0;
+      ttsGen++;
+      if (ttsBusy) {
+        ttsBusy = false;
+        tts?.abort?.();
+      }
       q.stop();
     },
 

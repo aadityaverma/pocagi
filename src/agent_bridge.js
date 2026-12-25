@@ -10,6 +10,8 @@
 //       options:  { search: bool (opt-in), searchSettings: {...}, maxTurns, targets: [ids],
 //                   widgets: bool (offer render_widget; off by default: the chat shows text) }
 //       onEvent(json): {t:"text", text} | {t:"tool", name, phase:"start"|"end", ok}
+//                      | {t:"tool", name, phase:"detail", detail}  (a short summary for the
+//                        transcript: the search query or the app element, never raw arguments)
 //                      | {t:"widget", node} | {t:"sources", items}
 //       resolves to JSON { text, stopReason, turns, error?: {code, message, retryAfterMs} }
 //   stop()                       aborts the running run (model call, tools, approval)
@@ -23,10 +25,13 @@ import { createPocagiTools } from "./agent/tools.js";
 
 const MAX_TURNS_CAP = 12;
 
-function systemPrompt(targets, widgets) {
+export function systemPrompt(targets, widgets) {
   const lines = [
     "You are the pocagi assistant inside a web app. Answer briefly.",
     "Use web_search only when the question needs current or outside facts; cite sources by number.",
+    // Seen on the Macs (2026-12-25): a made-up forecast after a failed search, and a [1] with no
+    // search behind it. The same rule is in the phone T1 tool instruction.
+    "If a tool fails or returns nothing, say so plainly; never make up a result, and cite only sources a search actually returned.",
   ];
   if (widgets) lines.push("Use render_widget only when a small widget clearly helps.");
   if (targets.length) {
@@ -158,18 +163,36 @@ export function createAgentBridge({ generate, interrupt, loaded, helper = () => 
       // The agent tools name the element `selector` (and the spoken line `note`); the helper wants target/say.
       const known = (sel) => targets.includes(String(sel ?? ""));
       const unknown = (verb) => `not ${verb}: unknown element; selector must be one of ${targets.join(", ")}`;
+      // What the transcript's step row says the tool works on. Capped; the chat masks anything key-like.
+      const detail = (name, text) => send({ t: "tool", name, phase: "detail", detail: String(text ?? "").slice(0, 200) });
       const guide = {
         // A short result that tells a small model it is done, or it keeps pointing.
         onHighlight:
           hooks.onHighlight &&
           (async (a) => {
             if (!known(a?.selector)) return unknown("highlighted");
+            detail("highlight", a.selector);
             await hooks.onHighlight({ target: a.selector, say: a.note });
             return `Pointed at ${a.selector} for the user. Now answer in one short sentence; do not point again.`;
           }),
-        onClick: hooks.onClick && ((a) => (known(a?.selector) ? hooks.onClick({ target: a.selector }) : unknown("clicked"))),
+        onClick:
+          hooks.onClick &&
+          ((a) => {
+            if (!known(a?.selector)) return unknown("clicked");
+            detail("click", a.selector);
+            return hooks.onClick({ target: a.selector });
+          }),
       };
-      const search = opts.search === true && createSearch ? capFailures(createSearch({ settings: opts.searchSettings ?? {} })) : undefined;
+      const capped = opts.search === true && createSearch ? capFailures(createSearch({ settings: opts.searchSettings ?? {} })) : undefined;
+      const search = capped?.search
+        ? {
+            ...capped,
+            search(query) {
+              detail("web_search", typeof query === "string" ? query : query?.query);
+              return capped.search(query);
+            },
+          }
+        : capped;
       const widgets = opts.widgets === true;
       // render_widget only when the caller shows widgets: offered anyway, a small model keeps calling it.
       const tools = createPocagiTools({

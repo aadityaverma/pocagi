@@ -143,6 +143,21 @@ web-sys = { workspace = true, features = [
   "BinaryType",
   "CloseEvent",
   "ErrorEvent",
+  # Chat export/import (lane L6): a download link and a file picker, made in the page.
+  "Blob",
+  "BlobPropertyBag",
+  "CssStyleDeclaration",
+  "Document",
+  "Element",
+  "EventTarget",
+  "File",
+  "FileList",
+  "HtmlAnchorElement",
+  "HtmlElement",
+  "HtmlInputElement",
+  "Node",
+  "Url",
+  "Window",
 ] }
 libp2p = { version = "0.53", default-features = false, features = ["macros", "noise", "yamux", "websocket-websys", "floodsub", "ping", "ed25519"] }
 futures = "0.3"

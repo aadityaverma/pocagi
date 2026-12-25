@@ -189,3 +189,38 @@ test("capFailures counts only failures, and a fresh turn starts at zero", async 
   const fresh = capFailures({ search: async () => ({ results: [{ title: "a" }], errors: [] }) }, 2);
   assert.equal((await fresh.search("q")).results.length, 1);
 });
+
+test("tool steps get a short detail: the search query and the element pointed at, never other arguments", async () => {
+  const helper = { agentTools: () => ({ onHighlight: async () => "highlighted" }) };
+  const queue = [
+    { toolCalls: [call("web_search", '{"query":"egui mobile layout","apiKey":"sk-secret"}', "s1")] },
+    { toolCalls: [call("highlight", '{"selector":"send","note":"secret note"}', "h1")] },
+    { text: "Done." },
+  ];
+  const bridge = createAgentBridge({
+    generate: async () => {
+      const r = queue.shift() ?? { text: "x" };
+      return { text: r.text ?? "", toolCalls: r.toolCalls ?? [], finish: "stop" };
+    },
+    interrupt() {},
+    loaded: () => ({ tools: true }),
+    helper: () => helper,
+    createSearch: () => ({ search: async (q) => ({ query: q, results: [{ title: "t", url: "https://e.x", snippet: "s" }], errors: [] }) }),
+  });
+  const { events } = await run(bridge, [{ role: "user", content: "q" }], { search: true, targets: ["send"] });
+  const details = events.filter((e) => e.t === "tool" && e.phase === "detail");
+  assert.deepEqual(details.map((e) => [e.name, e.detail]), [["web_search", "egui mobile layout"], ["highlight", "send"]]);
+  assert.ok(!JSON.stringify(events).includes("sk-secret"));
+  assert.ok(!JSON.stringify(events).includes("secret note"));
+  // detail comes between start and end of its step
+  const i = events.findIndex((e) => e.phase === "detail");
+  assert.equal(events[i - 1].phase, "start");
+});
+
+test("the agent prompt forbids made-up tool results and sources", async () => {
+  const { systemPrompt } = await import("../src/agent_bridge.js");
+  for (const p of [systemPrompt([], false), systemPrompt(["send"], true)]) {
+    assert.match(p, /never make up a result/);
+    assert.match(p, /cite only sources a search actually returned/);
+  }
+});

@@ -7,9 +7,9 @@
 //
 // Signalling here is the local hub of the test server (same as swarm.spec); the room only matters
 // for the public backends (transports.spec, helia.spec). The chat tabs are plain egui canvases:
-// helpers.cjs drives them by position and reads the rendered state from the app's autosave.
+// helpers.cjs clicks them by name and reads the rendered state from the app's autosave.
 const { test, expect } = require("@playwright/test");
-const { ROOM, sleep, DocsPage, SwarmPeer, PORT, POS } = require("./helpers.cjs");
+const { ROOM, sleep, DocsPage, SwarmPeer, PORT, UI } = require("./helpers.cjs");
 
 // Recent Chrome gates page -> 127.0.0.1 sockets behind Local Network Access checks; test (e) talks to a
 // local libp2p node (as helia.spec.cjs does), so turn them off (test-only flag).
@@ -102,10 +102,10 @@ test("c shared poll: tab A shares it, tab B sees it, votes from both tabs reach 
   test.setTimeout(300_000);
   const a = track(await DocsPage.open(browser, { host: "p1", params: CHAT, seed: POLL_SEED }));
   const b = track(await DocsPage.open(browser, { host: "p2", params: CHAT }));
-  await a.tickAskSwarm(POS.pollAskSwarm); // A: "Ask the swarm" (joins the session; shared widgets only sync while it is open)
+  await a.tickAskSwarm(UI.pollAskSwarm); // A: "Ask the swarm" (joins the session; shared widgets only sync while it is open)
   await b.tickAskSwarm();
   await sleep(5_000);
-  await a.click(...POS.pollShare); // A: "Share poll "Lunch?""
+  await a.press(UI.pollShare); // A: "Share poll "Lunch?""
   await sleep(2_500);
   await a.shot(testInfo, "A-shared");
   await b.shot(testInfo, "B-sees-poll");
@@ -113,8 +113,8 @@ test("c shared poll: tab A shares it, tab B sees it, votes from both tabs reach 
   const bs = await b.savedState(/Lunch\?/, 45_000);
   expect(votesOf(bs)).toContain("pizza");
   // B votes "sushi", A votes "pizza"
-  await b.click(...POS.pollVoteSushi);
-  await a.click(...POS.pollVotePizza);
+  await b.press(UI.pollVoteSushi);
+  await a.press(UI.pollVotePizza);
   await sleep(2_500);
   await a.shot(testInfo, "A-after-votes");
   await b.shot(testInfo, "B-after-votes");
@@ -191,7 +191,7 @@ test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B over the WebRTC mesh
   const b = track(await SwarmPeer.open(browser, "p2", MESH, { chatFirst: true, route: (c) => c.route(weights, (r) => r.abort()) }));
   await a.waitSnap((s) => s.peers.length >= 1, 60_000, "A sees B");
   await b.waitSnap((s) => s.peers.length >= 1, 60_000, "B sees A");
-  const toChat = (p) => p.click(...POS.toolbarChat); // the "LLM Chat" tab; the swarm session keeps running
+  const toChat = (p) => p.press(UI.tabChat); // the "LLM Chat" tab; the swarm session keeps running
   const t0 = Date.now();
   let tB = t0;
   const dump = () => {
@@ -201,13 +201,13 @@ test("e [E2E_MODEL=1] a model loaded in tab A reaches tab B over the WebRTC mesh
   try {
     await toChat(a);
     await sleep(1500);
-    await a.click(...POS.loadModel); // A: Load model (downloads from Hugging Face)
+    await a.press(UI.loadModel); // A: Load model (downloads from Hugging Face)
     await a.waitConsole(/Model initialized/, 900_000);
     await sleep(10_000); // A advertises its shards to its peers
     await toChat(b);
     await sleep(1500);
     tB = Date.now();
-    await b.click(...POS.loadModel); // B: Load model; the weights can only come from A
+    await b.press(UI.loadModel); // B: Load model; the weights can only come from A
     await b.waitConsole(/Model share: \d+ shard/, 300_000);
     const share = b.console.find((l) => /Model share: \d+ shard/.test(l));
     console.log(`[model transfer] B: ${share} (${Math.round((Date.now() - t0) / 1000)} s after starting A's load)`);

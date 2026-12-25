@@ -6,9 +6,11 @@ import { bootRelease } from "./release/update.js"; // p2p release updates: inert
 import "./release/hosting_settings.js"; // publishes globalThis.pocagiHosting for the egui "Help host pocagi" menu (browser only)
 import "./search_bridge.js"; // defines globalThis.pocagiSearch (web search for the egui chat)
 import "./docs/client.js"; // defines globalThis.pocagiDocs (thin loader; the docs worker is a separate bundle)
+import { usesLightGrammar, GRAMMAR_LIMIT_MS } from "./ui/grammar_policy.js";
 import { createAgentBridge } from "./agent_bridge.js"; // globalThis.pocagiAgent (B7 agent loop for the egui chat), installed at the end
 import { createSearch } from "./ui/search/index.js";
 import "./helper_bridge.js"; // defines globalThis.pocagiHelper (B5: voice in/out and guide steps for the egui helper)
+import { createLfm3Route, addToCatalog as addLfm3ToCatalog } from "./lfm3/chat_route.js"; // engine "lfm3": in-browser LFM3-Omni via globalThis.pocagiLfm3
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
 // the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
@@ -114,6 +116,7 @@ const QUEUE_CAP = 4;
 let worker = null;
 let resolveInit = null;
 let rejectInit = null;
+let grammarTimer = null;
 /** The current worker's load failed or was cut off: the next initModel must start a fresh one. */
 let workerSpent = false;
 let onProgressCallback = null;
@@ -123,6 +126,8 @@ let lastContext = null;
 let lastConfigJson = null;
 let lastProvider = "";
 let compiledProfile = "full";
+/** In-browser LFM3-Omni (lfm3_bridge.js): while it holds the GPU, generate/stop/loadedModel go to it. */
+const lfm3 = createLfm3Route({ capacity: QUEUE_CAP });
 
 /** Waiting requests: {id, messages, options, onToken, resolve, reject}. */
 let queue = [];
@@ -163,6 +168,7 @@ function failAll(reason) {
 // reject initModel: the Rust side awaits that promise and otherwise stays on the
 // last progress line ("done") with Send disabled.
 function failInit(reason) {
+  clearTimeout(grammarTimer);
   const r = rejectInit;
   resolveInit = rejectInit = null;
   if (!r) return false;
@@ -244,8 +250,10 @@ function onWorkerMessage(event) {
     switch (type) {
       case "progress":
         safeCall(onProgressCallback, data.text, data.progress);
+        if (data.stage === "full_grammar") limitGrammar();
         break;
       case "ready": {
+        clearTimeout(grammarTimer);
         const r = resolveInit;
         resolveInit = rejectInit = null;
         // Progress events can still be in flight behind "ready"; release the
@@ -348,13 +356,38 @@ function withUrlOverrides(configJson) {
     const cfg = JSON.parse(configJson);
     if (modelShare) cfg.shareModel = true;
     if (engine === "transformers" || engine === "webllm") cfg.engine = engine;
+    if (usesLightGrammar()) cfg.lightGrammar = true;
     return JSON.stringify(cfg);
   } catch {
     return configJson;
   }
 }
 
+const withLightGrammar = (configJson) => JSON.stringify({ ...JSON.parse(configJson), lightGrammar: true });
+const GRAMMAR_LIGHTER = "Preparing widget replies is slow on this device; switching to simpler rules";
+
+/** The grammar step blocks the worker and cannot be interrupted: past the limit, replace the worker. */
+function limitGrammar() {
+  clearTimeout(grammarTimer);
+  const stuck = worker;
+  grammarTimer = setTimeout(() => {
+    if (worker !== stuck || !resolveInit) return;
+    stuck.onmessage = stuck.onerror = null;
+    stuck.terminate();
+    worker = null;
+    lastConfigJson = withLightGrammar(lastConfigJson);
+    safeCall(onProgressCallback, GRAMMAR_LIGHTER, 0);
+    ensureWorker().postMessage({ type: "init", data: { config: lastConfigJson } });
+  }, GRAMMAR_LIMIT_MS);
+}
+
 export async function initModel(configJson, onProgress) {
+  if (lfm3.wants(configJson)) {
+    // One model on the GPU: drop the worker's (and any load still running) before LFM3 loads.
+    releaseWorkerModel();
+    return lfm3.load(configJson, onProgress);
+  }
+  lfm3.release();
   configJson = withUrlOverrides(configJson);
   lastConfigJson = configJson;
   lastProvider = "";
@@ -409,13 +442,15 @@ function whenIdle() {
  */
 export async function switchModel(configJson, onProgress, hintsJson) {
   if (switching) throw new Error("A model switch is already running");
+  if (lfm3.wants(configJson) || lfm3.active()) return initModel(configJson, onProgress);
   if (!worker || !loadedInfo) return initModel(configJson, onProgress);
   configJson = withUrlOverrides(configJson);
   const oldConfigJson = lastConfigJson;
   const old = worker;
   const hints = hintsJson ? JSON.parse(hintsJson) : {};
   const mode = switchMode({ ...hints, deviceMemoryGB: globalThis.navigator?.deviceMemory });
-  const staging = new Worker(`./webllm_worker.js${BUILD_QUERY}`, { type: "module" });
+  let staging = null;
+  let stagingTimer = null;
   switching = true;
   let released = false;
   let finished = false;
@@ -436,6 +471,7 @@ export async function switchModel(configJson, onProgress, hintsJson) {
     const fail = async (message, typed = null) => {
       if (finished) return;
       finished = true;
+      clearTimeout(stagingTimer);
       staging.terminate();
       let note = "";
       if (released) {
@@ -457,62 +493,78 @@ export async function switchModel(configJson, onProgress, hintsJson) {
       if (typed?.retryAfterMs != null) err.retryAfterMs = typed.retryAfterMs;
       reject(err);
     };
-    staging.onerror = (event) => fail(`Worker error: ${event?.message || "worker failed to start"}`);
-    staging.onmessageerror = () => fail("Worker message could not be deserialized");
-    staging.onmessage = async (event) => {
-      const { type, data } = event.data;
-      if (type === "meter") {
-        try { globalThis.pocagiMeter?.record?.("other", data); } catch (_) { /* ignore */ }
-      } else if (type === "progress") {
-        const st = stageProgress(data, { mode, oldReleased: released });
-        if (st.phase !== "download") releaseOld();
-        safeCall(onProgress, st.text, st.fraction);
-      } else if (type === "share_get") {
-        const reply = (bytes) => staging.postMessage({ type: "share_data", data: { id: data.id, bytes } }, bytes ? [bytes.buffer] : []);
-        if (!shardSource) reply(null);
-        else shardSource.get(data.url, data.expected).then(reply, () => reply(null));
-      } else if (type === "share_provide") {
-        if (shardSource) provideCached(data.shards);
-      } else if (type === "provider") {
-        stagedProvider = JSON.stringify({ host: String(data?.host ?? ""), switched: !!data?.switched });
-      } else if (type === "error") {
-        fail(String(data), event.data);
-      } else if (type === "ready") {
-        if (finished) return;
-        if (!released) await whenIdle();
-        finished = true;
-        if (!released) old.terminate();
-        worker = staging;
-        staging.onmessage = onWorkerMessage;
-        staging.onerror = (e) => {
-          const reason = `Worker error: ${e?.message || "worker failed"}`;
-          worker = null;
-          loadedInfo = null;
-          failInit(reason);
-          failAll(reason);
-        };
-        staging.onmessageerror = () => {
-          const reason = "Worker message could not be deserialized";
-          failInit(reason);
-          failAll(reason);
-        };
-        loadedInfo = data ?? null;
-        lastConfigJson = configJson;
-        lastProvider = stagedProvider;
-        try {
-          compiledProfile = JSON.parse(configJson).profile || "full";
-        } catch {
-          compiledProfile = "full";
+    const stage = () => {
+      staging = new Worker(`./webllm_worker.js${BUILD_QUERY}`, { type: "module" });
+      staging.onerror = (event) => fail(`Worker error: ${event?.message || "worker failed to start"}`);
+      staging.onmessageerror = () => fail("Worker message could not be deserialized");
+      staging.onmessage = async (event) => {
+        const { type, data } = event.data;
+        if (type === "meter") {
+          try { globalThis.pocagiMeter?.record?.("other", data); } catch (_) { /* ignore */ }
+        } else if (type === "progress") {
+          const st = stageProgress(data, { mode, oldReleased: released });
+          if (st.phase !== "download") releaseOld();
+          safeCall(onProgress, st.text, st.fraction);
+          if (data.stage === "full_grammar") {
+            clearTimeout(stagingTimer);
+            stagingTimer = setTimeout(() => {
+              if (finished) return;
+              staging.onmessage = staging.onerror = null;
+              staging.terminate();
+              configJson = withLightGrammar(configJson);
+              safeCall(onProgress, GRAMMAR_LIGHTER, 0);
+              stage();
+            }, GRAMMAR_LIMIT_MS);
+          }
+        } else if (type === "share_get") {
+          const reply = (bytes) => staging.postMessage({ type: "share_data", data: { id: data.id, bytes } }, bytes ? [bytes.buffer] : []);
+          if (!shardSource) reply(null);
+          else shardSource.get(data.url, data.expected).then(reply, () => reply(null));
+        } else if (type === "share_provide") {
+          if (shardSource) provideCached(data.shards);
+        } else if (type === "provider") {
+          stagedProvider = JSON.stringify({ host: String(data?.host ?? ""), switched: !!data?.switched });
+        } else if (type === "error") {
+          fail(String(data), event.data);
+        } else if (type === "ready") {
+          if (finished) return;
+          clearTimeout(stagingTimer);
+          if (!released) await whenIdle();
+          finished = true;
+          if (!released) old.terminate();
+          worker = staging;
+          staging.onmessage = onWorkerMessage;
+          staging.onerror = (e) => {
+            const reason = `Worker error: ${e?.message || "worker failed"}`;
+            worker = null;
+            loadedInfo = null;
+            failInit(reason);
+            failAll(reason);
+          };
+          staging.onmessageerror = () => {
+            const reason = "Worker message could not be deserialized";
+            failInit(reason);
+            failAll(reason);
+          };
+          loadedInfo = data ?? null;
+          lastConfigJson = configJson;
+          lastProvider = stagedProvider;
+          try {
+            compiledProfile = JSON.parse(configJson).profile || "full";
+          } catch {
+            compiledProfile = "full";
+          }
+          modelShare?.advertiseAll();
+          switching = false;
+          openGate?.();
+          gate = null;
+          startNext();
+          resolve();
         }
-        modelShare?.advertiseAll();
-        switching = false;
-        openGate?.();
-        gate = null;
-        startNext();
-        resolve();
-      }
+      };
+      staging.postMessage({ type: "init", data: { config: configJson } });
     };
-    staging.postMessage({ type: "init", data: { config: configJson } });
+    stage();
   });
 }
 
@@ -534,11 +586,12 @@ async function recycleForProfile(profile) {
 // key so the worker can echo it on every token and completion. Without it the
 // bridge generates one internally, which still keeps attribution correct.
 export async function generate(messagesJson, onToken, optionsJson, reqId) {
+  if (lfm3.active()) return lfm3.generate(messagesJson, onToken, optionsJson);
   // While a model switch has released the old model (swap mode), wait for the new one.
   if (gate) await gate;
   const messages = JSON.parse(messagesJson);
   const options = optionsJson ? JSON.parse(optionsJson) : {};
-  if (options.ui === "json" && options.constrain !== false && options.profile && options.profile !== compiledProfile && lastConfigJson) {
+  if (options.ui === "json" && options.constrain !== false && options.profile && options.profile !== compiledProfile && lastConfigJson && !JSON.parse(lastConfigJson).lightGrammar) {
     // A different profile needs a fresh worker (grammar compile), which cannot
     // coexist with queued requests; fail them rather than silently drop.
     await recycleForProfile(options.profile);
@@ -559,10 +612,16 @@ export function uiSystemPrompt(profile) {
 }
 
 export function interruptGeneration() {
+  if (lfm3.active()) lfm3.interrupt();
   if (running && worker) worker.postMessage({ type: "interrupt", req: running.id });
 }
 
 export async function unloadModel() {
+  lfm3.release();
+  releaseWorkerModel();
+}
+
+function releaseWorkerModel() {
   if (queue.length > 0 || running) failAll("Model unload cancels queued generations");
   lastConfigJson = null; // it may hold an API key
   lastProvider = "";
@@ -581,19 +640,21 @@ export async function unloadModel() {
 export async function listModels() {
   const w = ensureWorker();
   return new Promise((resolve) => {
-    resolveCatalog = resolve;
+    resolveCatalog = (json) => resolve(addLfm3ToCatalog(json));
     w.postMessage({ type: "catalog" });
   });
 }
 
 // What actually loaded (the worker may fall back): JSON {engine, model} or "".
 export function loadedModel() {
+  if (lfm3.active()) return lfm3.info();
   return loadedInfo ? JSON.stringify(loadedInfo) : "";
 }
 
 // What the last request actually sent: JSON {used, budget, dropped, shortened}
 // (tokens are estimates), or "" before the first request.
 export function lastContextInfo() {
+  if (lfm3.active()) return lfm3.context();
   return lastContext ? JSON.stringify(lastContext) : "";
 }
 
@@ -601,6 +662,7 @@ export function lastContextInfo() {
 // caller. Expose depth and a normalized load so the swarm can gossip one
 // definition instead of counting in-flight tasks per surface.
 export function queueInfo() {
+  if (lfm3.active()) return lfm3.queue();
   return {
     running: running ? running.id : null,
     waiting: queue.length,
@@ -610,6 +672,10 @@ export function queueInfo() {
 }
 
 export function queueLoad() {
+  if (lfm3.active()) {
+    const q = lfm3.queue();
+    return Math.min(q.inFlight / q.capacity, 1);
+  }
   return Math.min(((running ? 1 : 0) + queue.length) / QUEUE_CAP, 1);
 }
 
@@ -636,7 +702,8 @@ if (!globalThis.pocagiAgent) {
   globalThis.pocagiAgent = createAgentBridge({
     generate: (messagesJson, onToken, optionsJson) => generate(messagesJson, onToken, optionsJson),
     interrupt: () => interruptGeneration(),
-    loaded: () => loadedInfo,
+    // LFM3-Omni calls tools too: with it loaded, available() is true and generate() above routes to it.
+    loaded: () => (lfm3.active() ? lfm3.loadedInfo() : loadedInfo),
     createSearch: ({ settings }) =>
       createSearch({
         settings,

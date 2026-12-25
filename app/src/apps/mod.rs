@@ -38,6 +38,14 @@ pub mod helper_agent;
 /// The helper's wiring: the `pocagiHelper` bridge, the chat app and the overlay.
 /// Agent turns (B8): the chat side of the page's agent loop (`pocagiAgent`).
 pub mod agent_turn;
+/// Agent tool steps shown in the transcript, with the reply (lane L6).
+pub mod tool_steps;
+/// Several named conversations kept on this device (lane L6).
+pub mod chat_store;
+/// Export a conversation as Markdown or JSON, import JSON (lane L6).
+pub mod chat_export;
+/// The chat's narrow-screen (phone) layout rules (lane L6).
+pub mod chat_layout;
 pub mod helper_ui;
 /// The helper's 3D mascot (B6): procedural mesh, pose from the helper state, glow callback.
 pub mod mascot;
@@ -57,6 +65,10 @@ pub mod share_ui;
 mod chat_swarm;
 pub mod shared_widgets;
 pub mod model_picker;
+/// In-browser LFM3-Omni in the chat (lane L3): its picker section and texts.
+pub mod lfm3_choice;
+/// The live LFM3 voice: speak new replies, mute, and the voice download's progress.
+pub mod live_voice;
 pub mod providers;
 pub mod llm_errors;
 pub mod web_search;

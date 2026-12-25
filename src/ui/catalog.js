@@ -536,6 +536,26 @@ export function replySchema({ profile = "full", first } = {}) {
 }
 
 /**
+ * The shape of a reply without the fields of each node: text first, then a widget, then any node,
+ * each an object whose `type` is a real one. Compiles in 0.3 s where replySchema took 36 s (see
+ * grammar_policy.js); parseAndValidate repairs or drops what the fields get wrong.
+ */
+export function lightReplySchema({ profile = "full" } = {}) {
+  const allowed = typesFor(profile);
+  const node = (types) => ({ type: "object", properties: { type: { enum: types } }, required: ["type"], additionalProperties: true });
+  return {
+    type: "array",
+    minItems: 2,
+    maxItems: LIMITS.topLevelNodes,
+    prefixItems: [
+      { type: "object", properties: { type: { const: "text" }, md: { type: "string" } }, required: ["type", "md"], additionalProperties: false },
+      node(WIDGET_TYPES.filter((t) => allowed.includes(t))),
+    ],
+    items: node(BODY_TYPES.filter((t) => allowed.includes(t))),
+  };
+}
+
+/**
  * The same schema wrapped in an object, for engines whose `json_object` mode
  * insists on an object root. The harness unwraps `nodes`.
  */
