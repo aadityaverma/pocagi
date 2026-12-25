@@ -921,6 +921,8 @@ impl Core {
             return;
         };
         agent.enable_paid(super::swarm::identity::Identity::from_bytes(&seed));
+        #[cfg(target_arch = "wasm32")]
+        agent.set_rail(super::billing_bridge::host_rail());
         if query_param(&search, "test").as_deref() == Some("1") {
             if let Some(p) = query_param(&search, "sell") {
                 self.sell_price_mc = p.parse().ok().filter(|p| *p > 0).unwrap_or(DEFAULT_SELL_PRICE_MC);
@@ -2128,7 +2130,7 @@ impl SwarmDemo {
                     }) / 1000.0;
                     let a = ui
                         .checkbox(&mut sell, "Sell idle GPU")
-                        .on_hover_text("Serve the Priority lane for mock credits: not money, kept in this browser and reset per browser. Free requests are always served.");
+                        .on_hover_text("Serve the Priority lane for mock or test credits: not money. Free requests are always served.");
                     let b = ui
                         .add_enabled(
                             !sell,
@@ -2138,8 +2140,9 @@ impl SwarmDemo {
                     if a.changed() || b.changed() {
                         core.set_selling(sell, (price * 1000.0).round() as u32);
                     }
+                    let unit = if v.test_chain { "test credits (no value)" } else { "mock credits (reset per browser)" };
                     ui.label(format!(
-                        "balance {} mock credits (reset per browser) · answered {} priority, {} free · earned {} mock credits",
+                        "balance {} {unit} · answered {} priority, {} free · earned {}",
                         super::swarm::paid::credits(v.balance_mc),
                         v.served_priority,
                         v.served_free,

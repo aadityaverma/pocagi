@@ -608,6 +608,9 @@ impl Agent {
                 lane,
                 models: vec![],
                 price_per_1k,
+                #[cfg(feature = "swarm-paid")]
+                accepted_rails: self.paid_rails(),
+                #[cfg(not(feature = "swarm-paid"))]
                 accepted_rails: vec!["mock".into()],
                 room_caps: self.room_caps.clone(),
             },
@@ -993,18 +996,19 @@ impl Agent {
         // In a team room a peer only answers others while "lend my GPU" is on.
         let accept = inf.is_ready() && inf.load() < super::leases::MAX_LOAD && self.is_lending();
         #[cfg(feature = "swarm-paid")]
-        let (accept, reason, bid_lane, bid_price, bid_rail) = {
+        let (accept, reason, bid_lane, bid_price, bid_rail, bid_account) = {
             let t = self.paid_bid_terms(&env);
             match t.decline {
-                Some(why) if accept => (false, Some(why), t.lane, t.price_per_1k, t.rail),
-                _ => (accept, (!accept).then_some(RejectReason::Busy), t.lane, t.price_per_1k, t.rail),
+                Some(why) if accept => (false, Some(why), t.lane, t.price_per_1k, t.rail, t.account),
+                _ => (accept, (!accept).then_some(RejectReason::Busy), t.lane, t.price_per_1k, t.rail, t.account),
             }
         };
         #[cfg(not(feature = "swarm-paid"))]
-        let (reason, bid_lane, bid_price, bid_rail) = (
+        let (reason, bid_lane, bid_price, bid_rail, bid_account) = (
             (!accept).then_some(RejectReason::Busy),
             super::proto::Lane::Free,
             None::<u32>,
+            None::<String>,
             None::<String>,
         );
         let bid = Envelope {
@@ -1030,6 +1034,7 @@ impl Agent {
                 lane: bid_lane,
                 price_per_1k: bid_price,
                 rail: bid_rail,
+                rail_account: bid_account,
             },
         };
         #[cfg(feature = "swarm-paid")]
@@ -4871,7 +4876,7 @@ mod tests {
                 max_ctx: 8192,
                 accept: true,
                 reason: None,
-                attempt: 1, lane: crate::apps::swarm::proto::Lane::Free, price_per_1k: None, rail: None,
+                attempt: 1, lane: crate::apps::swarm::proto::Lane::Free, price_per_1k: None, rail: None, rail_account: None,
             },
         };
         let out = {
