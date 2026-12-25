@@ -28,6 +28,8 @@ export const PDFJS_SAFE_OPTIONS = Object.freeze({
   verbosity: 0,
 });
 
+// Always the legacy build, in the browser too, for the library and its worker file alike: the default build needs
+// Iterator, Math.sumPrecise, Map.getOrInsert and others that Safari 17 lacks; the legacy one carries polyfills.
 let pdfjsPromise;
 /** Swap the pdf.js module (e.g. the browser build) before first use. */
 export function setPdfjs(lib) { pdfjsPromise = Promise.resolve(lib); }

@@ -3,7 +3,7 @@
 // Parsers, the formula engine, the query engine, tesseract.js and transformers.js are dynamic imports, so each
 // lands in its own chunk and loads only when first needed. Prints minified and gzip sizes.
 import { build } from "esbuild";
-import { mkdirSync, copyFileSync, readdirSync, statSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, copyFileSync, readdirSync, statSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { createRequire } from "node:module";
 import { dirname, join, resolve, relative } from "node:path";
@@ -13,16 +13,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(root, process.env.OUT_DIR || "web_demo", "docs");
 const req = createRequire(join(root, "package.json"));
 mkdirSync(out, { recursive: true });
-
-// The Node builds are for tests and scripts; in the browser bundles they must not be pulled in.
-const stub = join(out, "..", ".empty_stub.mjs");
-writeFileSync(stub, "export default {};\n");
-const browserOnly = {
-  name: "browser-only",
-  setup(b) {
-    b.onResolve({ filter: /^pdfjs-dist\/legacy\// }, () => ({ path: stub }));
-  },
-};
 
 await build({
   entryPoints: { worker: join(root, "src/docs/worker.js"), ocr_worker: join(root, "src/docs/ocr_worker.js") },
@@ -35,13 +25,12 @@ await build({
   minify: true,
   target: "es2022",
   legalComments: "none",
-  plugins: [browserOnly],
   logLevel: "warning",
   external: ["node:*"],
 });
 
-rmSync(stub, { force: true });
-copyFileSync(req.resolve("pdfjs-dist/build/pdf.worker.min.mjs"), join(out, "pdf.worker.min.mjs"));
+// The legacy worker, matching the library build the bundles import (see src/docs/ingest/pdf.js).
+copyFileSync(req.resolve("pdfjs-dist/legacy/build/pdf.worker.min.mjs"), join(out, "pdf.worker.min.mjs"));
 
 function* walk(d) {
   for (const n of readdirSync(d)) {

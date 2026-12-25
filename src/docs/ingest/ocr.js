@@ -213,7 +213,7 @@ export async function ocrImage(bytes, name, { onProgress, signal, tess } = {}) {
 
 let pdfjsPromise;
 async function getPdfjs() {
-  pdfjsPromise ||= IS_NODE ? import("pdfjs-dist/legacy/build/pdf.mjs") : import("pdfjs-dist/build/pdf.mjs");
+  pdfjsPromise ||= import("pdfjs-dist/legacy/build/pdf.mjs");
   return pdfjsPromise;
 }
 

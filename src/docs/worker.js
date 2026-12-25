@@ -814,7 +814,7 @@ if (IS_WORKER) {
   const cfg = {};
   const pdfWorker = new URL("pdf.worker.min.mjs" + self.location.search, here).href;
   let pdfjsP = null;
-  const browserPdfjs = () => (pdfjsP ||= import("pdfjs-dist/build/pdf.mjs").then((lib) => {
+  const browserPdfjs = () => (pdfjsP ||= import("pdfjs-dist/legacy/build/pdf.mjs").then((lib) => {
     lib.GlobalWorkerOptions.workerSrc = pdfWorker;
     return lib;
   }));

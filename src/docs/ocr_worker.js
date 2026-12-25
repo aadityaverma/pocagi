@@ -11,11 +11,11 @@ import { ocrImage, ocrPdfPages } from "./ingest/ocr.js";
 let controller = null;
 
 // In the browser worker pdf.js needs its own worker file (web_demo/docs/pdf.worker.min.mjs, next to this file);
-// Node (tests) keeps ocr.js's default legacy build.
+// Node (tests) runs pdf.js without one. Both use the legacy build, see ingest/pdf.js.
 const IN_BROWSER_WORKER = typeof WorkerGlobalScope !== "undefined" && typeof self !== "undefined" && self instanceof WorkerGlobalScope;
 let pdfjsP = null;
 function browserPdfjs() {
-  return (pdfjsP ||= import("pdfjs-dist/build/pdf.mjs").then((lib) => {
+  return (pdfjsP ||= import("pdfjs-dist/legacy/build/pdf.mjs").then((lib) => {
     lib.GlobalWorkerOptions.workerSrc = new URL("pdf.worker.min.mjs" + self.location.search, self.location.href).href;
     return lib;
   }));
