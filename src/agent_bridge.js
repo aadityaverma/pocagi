@@ -25,10 +25,13 @@ import { createPocagiTools } from "./agent/tools.js";
 
 const MAX_TURNS_CAP = 12;
 
-function systemPrompt(targets, widgets) {
+export function systemPrompt(targets, widgets) {
   const lines = [
     "You are the pocagi assistant inside a web app. Answer briefly.",
     "Use web_search only when the question needs current or outside facts; cite sources by number.",
+    // Seen on the Macs (2026-12-25): a made-up forecast after a failed search, and a [1] with no
+    // search behind it. The same rule is in the phone T1 tool instruction.
+    "If a tool fails or returns nothing, say so plainly; never make up a result, and cite only sources a search actually returned.",
   ];
   if (widgets) lines.push("Use render_widget only when a small widget clearly helps.");
   if (targets.length) {

@@ -216,3 +216,11 @@ test("tool steps get a short detail: the search query and the element pointed at
   const i = events.findIndex((e) => e.phase === "detail");
   assert.equal(events[i - 1].phase, "start");
 });
+
+test("the agent prompt forbids made-up tool results and sources", async () => {
+  const { systemPrompt } = await import("../src/agent_bridge.js");
+  for (const p of [systemPrompt([], false), systemPrompt(["send"], true)]) {
+    assert.match(p, /never make up a result/);
+    assert.match(p, /cite only sources a search actually returned/);
+  }
+});
