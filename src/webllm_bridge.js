@@ -12,6 +12,7 @@ import { createSearch } from "./ui/search/index.js";
 import "./helper_bridge.js"; // defines globalThis.pocagiHelper (B5: voice in/out and guide steps for the egui helper)
 import { createLfm3Route, addToCatalog as addLfm3ToCatalog } from "./lfm3/chat_route.js"; // engine "lfm3": in-browser LFM3-Omni via globalThis.pocagiLfm3
 import "./device_bridge.js"; // defines globalThis.pocagiDevice (M1: phone tier + default model, probed only when asked)
+import { withDeviceTier, needsDeviceTier } from "./mobile/load_plan.js";
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
 // the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
@@ -356,7 +357,7 @@ function withUrlOverrides(configJson) {
     const engine = new URLSearchParams(globalThis.location?.search ?? "").get("engine");
     const cfg = JSON.parse(configJson);
     if (modelShare) cfg.shareModel = true;
-    if (engine === "transformers" || engine === "webllm") cfg.engine = engine;
+    if (engine === "transformers" || engine === "webllm" || engine === "wllama") cfg.engine = engine;
     if (usesLightGrammar()) cfg.lightGrammar = true;
     return JSON.stringify(cfg);
   } catch {
@@ -390,6 +391,9 @@ export async function initModel(configJson, onProgress) {
   }
   lfm3.release();
   configJson = withUrlOverrides(configJson);
+  // M2: on a phone (or with ?tier=T1|T2|T3), load what the device tier allows. Desktop skips
+  // this entirely (no await), so its load starts exactly as before.
+  if (needsDeviceTier()) configJson = await withDeviceTier(configJson, { onNote: (t) => safeCall(onProgress, t, 0) });
   lastConfigJson = configJson;
   lastProvider = "";
   try {
@@ -446,6 +450,7 @@ export async function switchModel(configJson, onProgress, hintsJson) {
   if (lfm3.wants(configJson) || lfm3.active()) return initModel(configJson, onProgress);
   if (!worker || !loadedInfo) return initModel(configJson, onProgress);
   configJson = withUrlOverrides(configJson);
+  if (needsDeviceTier()) configJson = await withDeviceTier(configJson, { onNote: (t) => safeCall(onProgress, t, 0) });
   const oldConfigJson = lastConfigJson;
   const old = worker;
   const hints = hintsJson ? JSON.parse(hintsJson) : {};

@@ -6,12 +6,15 @@
 //   await pocagiDevice.choose("T2")    -> the user's tier override (honoured where possible)
 //   pocagiDevice.setModel("qwen3-0.6b") remembers the user's model (null clears it)
 //   pocagiDevice.stepDown(tier, error) -> next tier + message after OOM / device lost, or null
+//   pocagiDevice.route({localLoaded, swarmOptIn, peers, userPrefersNearby}) -> T3 routing:
+//                                        { via: local|swarm|needs_opt_in|wait_for_peer, leavesDevice, reason }
 //   pocagiDevice.agentWidgetsSetting     { key, label, default } for the settings screen
 //   pocagiDevice.agentWidgets() / setAgentWidgets(bool): "Let the agent draw widgets (may not
 //                                        render on small models)", off by default
 import { probeDevice, chooseTier, tierLabel, stepDown } from "./device_tier.js";
 import { defaultModelFor, modelOptions, modelById, AGENT_WIDGETS_SETTING } from "./mobile_models.js";
 import { readAgentWidgetsPref, writeAgentWidgetsPref } from "./mobile/agent_prefs.js";
+import { chatRoute } from "./mobile/load_plan.js";
 
 export const MODEL_PREF_KEY = "pocagi.phoneModel";
 
@@ -64,6 +67,9 @@ export function createDeviceBridge({ probe = () => probeDevice(), storage = defa
       return JSON.stringify(await api.choose(override, opts));
     },
     stepDown,
+    /** T3 "use a nearby device": where a chat message goes; JSON in/out for the Rust side. */
+    route: (state) => chatRoute({ tier: api.last?.tier, ...state }),
+    routeJson: (stateJson) => JSON.stringify(chatRoute({ tier: api.last?.tier, ...JSON.parse(stateJson || "{}") })),
     agentWidgetsSetting: AGENT_WIDGETS_SETTING,
     agentWidgets: () => readAgentWidgetsPref(storage),
     setAgentWidgets: (on) => writeAgentWidgetsPref(on === true, storage),

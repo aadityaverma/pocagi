@@ -6,6 +6,7 @@ import { prepareUiRequest, warmUp } from "./ui/harness.js";
 import { assertEngine } from "./ui/engine.js";
 import { chooseEngine, isGpuCapabilityError, probeWebGPU } from "./ui/engines/select.js";
 import { stepDown } from "./device_tier.js";
+import { capContext } from "./mobile/load_plan.js";
 import { buildCatalog, cpuEquivalent, CPU_MODELS } from "./ui/catalog_models.js";
 import { contextPlan, trimToBudget } from "./ui/context.js";
 import { prepareGrammarRequest, warmDocsGrammar } from "./ui/docs_grammar.js";
@@ -121,7 +122,8 @@ async function handleMessage(event) {
         if (engName === "transformers") return CPU_MODELS.find((m) => m.id === c.modelId)?.ctx ?? 4096;
         if (engName === "wllama") return Number(c.contextWindow) > 0 ? Number(c.contextWindow) : 2048;
         const id = resolveMlcModelId(c);
-        return prebuiltAppConfig.model_list.find((m) => m.model_id === id)?.overrides?.context_window_size ?? 4096;
+        // M2: a phone T1 load caps the KV window (cfg.maxContextWindow, 1k); desktop sets none.
+        return capContext(prebuiltAppConfig.model_list.find((m) => m.model_id === id)?.overrides?.context_window_size ?? 4096, c);
       };
       plan = contextPlan({ modelCtx: modelCtxFor(engine.name, cfg), engine: engine.name, deviceMemoryGB });
       if (engine.name === "webllm") cfg.contextWindow = plan.loadCtx;

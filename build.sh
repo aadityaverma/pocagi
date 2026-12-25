@@ -51,6 +51,11 @@ if [ "$(cd "$OUT_DIR" && pwd -P)" != "$(cd web_demo && pwd -P)" ]; then
     [ -f "web_demo/$f" ] && cp "web_demo/$f" "$OUT_DIR/"
   done
   mkdir -p "$OUT_DIR/lfm3" && cp web_demo/lfm3/* "$OUT_DIR/lfm3/"
+  # M2: the T2 engine (wllama bundle + both wasm builds, hash-checked by build:wllama).
+  if [ -d web_demo/wllama ]; then
+    mkdir -p "$OUT_DIR/wllama"
+    cp -R web_demo/wllama/. "$OUT_DIR/wllama/"
+  fi
 fi
 
 echo "=== Copying OCR assets (tesseract worker, core, English data -> $OUT_DIR/ocr) ==="
