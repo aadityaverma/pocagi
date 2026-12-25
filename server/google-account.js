@@ -6,6 +6,9 @@ const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2
 const random = () => randomBytes(32).toString("hex");
 const digest = value => createHash("sha256").update(value).digest("hex");
 const ttl = 7 * 86400;
+// Pending sign-ins: 5 minutes each, at most PER_IP per client address, at most MAX_PENDING in all.
+// When full, the oldest is dropped instead of refusing, so nobody can fill the table to block sign-in.
+export const SIGNIN_TTL_MS = 300000, SIGNIN_PER_IP = 8, MAX_PENDING = 2048;
 function check(condition) {
   if (!condition) throw new Error("Account verification failed");
 }
@@ -26,7 +29,7 @@ export function googleAccounts(clientId, keys = googleKeys) {
       typeof p.sub === "string" && p.sub.length > 0 && p.sub.length <= 255);
     return { subject:digest("google:" + p.sub), email:p.email };
   }
-  async function handle(d, token, q, guestId) {
+  async function handle(d, token, q, guestId, ip = null) {
     const now = Date.now(), key = digest(token);
     d.accounts ??= {};
     d.sessions ??= {};
@@ -50,11 +53,14 @@ export function googleAccounts(clientId, keys = googleKeys) {
     check(clientId && !user);
     const next = random();
     if (q.op === "googleStart") {
-      check(Object.keys(d.signins).length < 2048);
       delete d.signins[key];
+      const from = ip ? digest("ip:" + ip) : null;
+      if (from) check(Object.values(d.signins).filter(r => r.from === from).length < SIGNIN_PER_IP);
+      const pending = Object.entries(d.signins).sort((x, y) => x[1].expires - y[1].expires);
+      while (pending.length >= MAX_PENDING) delete d.signins[pending.shift()[0]];
       const nonce = random();
-      d.signins[digest(next)] = {nonce, expires:now+300000, guestId:attachable ? guestId : null};
-      return {data:{clientId,nonce}, token:next, age:300};
+      d.signins[digest(next)] = {nonce, expires:now+SIGNIN_TTL_MS, guestId:attachable ? guestId : null, from};
+      return {data:{clientId,nonce}, token:next, age:SIGNIN_TTL_MS/1000};
     }
     const flow = d.signins[key];
     check(q.op === "googleFinish" && flow && flow.expires > now);

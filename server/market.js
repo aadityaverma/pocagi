@@ -454,7 +454,9 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
     try {
       const q = await req.json();
       if (!second && ["identity","googleStart","googleFinish","logout"].includes(q.op)) {
-        const reply = await transact(d => auth.handle(d,token,q,!live && pay.mode==="simulate" ? guest : null));
+        // Live: the TLS proxy (authenticated above) supplies the client address; it strips any inbound copy.
+        const ip = live ? req.headers.get("x-pocagi-client-ip") : null;
+        const reply = await transact(d => auth.handle(d,token,q,!live && pay.mode==="simulate" ? guest : null,ip));
         if (q.op==="identity") reply.data.required = !!live;
         if (reply.token !== undefined) {
           headers["Set-Cookie"] = authCookie+"="+reply.token+"; HttpOnly; SameSite=Strict; Max-Age="+reply.age+

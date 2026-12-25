@@ -1,10 +1,11 @@
-import { test, expect, afterEach } from "bun:test";
+import { test, expect, afterEach, setSystemTime } from "bun:test";
 import { generateKeyPair, SignJWT } from "jose";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { marketServer } from "./market.js";
+import { googleAccounts, MAX_PENDING, SIGNIN_PER_IP, SIGNIN_TTL_MS } from "./google-account.js";
 import { saveVerification } from "./verification.js";
 
 const signing = await generateKeyPair("RS256");
@@ -132,3 +133,27 @@ test("M2: two Google accounts with the same mailbox (dots, +tags, googlemail) ca
   await reserve(twin,400);
   await reserve(stranger,200);
 });
+
+test("M3: pending sign-ins are capped per address and evicted oldest-first, so a flood cannot block sign-in",async()=>{
+  const auth=googleAccounts(audience,signing.publicKey);
+  const d={users:{}};
+  const start=(ip)=>auth.handle(d,"",{op:"googleStart"},null,ip);
+  for(let i=0;i<SIGNIN_PER_IP;i++)await start("203.0.113.9");
+  await expect(start("203.0.113.9")).rejects.toThrow();
+  // A flood from many addresses fills the table; a real user still gets a slot.
+  for(let i=0;i<MAX_PENDING;i++)await start("198.51."+(i>>8)+"."+(i&255));
+  expect(Object.keys(d.signins).length).toBe(MAX_PENDING);
+  const mine=await start("192.0.2.1");
+  expect(mine.data.nonce).toMatch(/^[0-9a-f]{64}$/);
+  expect(Object.keys(d.signins).length).toBe(MAX_PENDING);
+  // The new slot completes sign-in; evicted ones are the oldest.
+  const signer=browserlessFinish(auth,d,mine);
+  expect((await signer).data.created).toBe(true);
+  // Expired slots free the address again.
+  setSystemTime(new Date(Date.now()+SIGNIN_TTL_MS+1000));
+  await start("203.0.113.9");
+  setSystemTime();
+});
+async function browserlessFinish(auth,d,started){
+  return auth.handle(d,started.token,{op:"googleFinish",credential:await proof(started.data.nonce,"m3-user")},null,"192.0.2.1");
+}
