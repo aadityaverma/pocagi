@@ -184,18 +184,34 @@ pub fn export_lines(steps: &[ToolStep]) -> Vec<String> {
         .collect()
 }
 
+/// What to force the row to this frame: open while running, folded on the first frame after the
+/// reply ends, and nothing (the user's choice) otherwise.
+fn fold_state(ended: bool, was_forced_open: bool) -> Option<bool> {
+    match (ended, was_forced_open) {
+        (false, _) => Some(true),
+        (true, true) => Some(false),
+        (true, false) => None,
+    }
+}
+
 /// The steps as one compact collapsible row above the reply. Open while the turn runs, so the
 /// user sees what the agent is doing; folded afterwards unless they open it.
-pub fn ui(ui: &mut egui::Ui, steps: &[ToolStep], ended: bool) {
+/// Returns the header's id (for tests), or None when there are no steps.
+pub fn ui(ui: &mut egui::Ui, steps: &[ToolStep], ended: bool) -> Option<egui::Id> {
     if steps.is_empty() {
-        return;
+        return None;
     }
     let header = egui::RichText::new(summary(steps, ended)).small().weak();
     let mut h = egui::CollapsingHeader::new(header).id_salt("tool_steps");
-    if !ended {
-        h = h.open(Some(true));
+    // Forcing it open while running makes egui remember it as open, so fold it once when the
+    // reply ends; after that the user's own open/close sticks.
+    let forced = ui.id().with("tool_steps_forced_open");
+    let was_forced = ui.data(|d| d.get_temp::<bool>(forced).unwrap_or(false));
+    if let Some(open) = fold_state(ended, was_forced) {
+        h = h.open(Some(open));
     }
-    h.show(ui, |ui| {
+    ui.data_mut(|d| d.insert_temp(forced, !ended));
+    let shown = h.show(ui, |ui| {
         for (i, step) in steps.iter().enumerate() {
             ui.push_id(("step", i), |ui| {
                 ui.horizontal_wrapped(|ui| {
@@ -217,6 +233,7 @@ pub fn ui(ui: &mut egui::Ui, steps: &[ToolStep], ended: bool) {
             });
         }
     });
+    Some(shown.header_response.id)
 }
 
 #[cfg(test)]
@@ -229,6 +246,38 @@ mod tests {
             apply(&mut s, e);
         }
         s
+    }
+
+    #[test]
+    fn the_row_folds_once_when_the_reply_ends_then_the_user_decides() {
+        assert_eq!(fold_state(false, false), Some(true));
+        assert_eq!(fold_state(false, true), Some(true));
+        assert_eq!(fold_state(true, true), Some(false));
+        assert_eq!(fold_state(true, false), None);
+
+        let ctx = egui::Context::default();
+        let steps = run(vec![StepEvent::Start("web_search".into())]);
+        let frame = |ended: bool| {
+            let mut open = None;
+            let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+                ui.push_id("turn", |ui| {
+                    let id = super::ui(ui, &steps, ended).expect("steps shown");
+                    open = Some(
+                        egui::collapsing_header::CollapsingState::load_with_default_open(
+                            ui.ctx(),
+                            id,
+                            false,
+                        )
+                        .is_open(),
+                    );
+                });
+            });
+            open
+        };
+        frame(false);
+        assert_eq!(frame(false), Some(true), "open while running");
+        assert_eq!(frame(true), Some(false), "folded when the reply ends");
+        assert_eq!(frame(true), Some(false), "stays folded");
     }
 
     #[test]
