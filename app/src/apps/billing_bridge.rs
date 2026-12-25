@@ -69,25 +69,25 @@ impl Wallet for HostWallet {
     }
 }
 
-/// The page's on-chain rail (`src/chain_rail.js`), reached through the same bridge.
-#[cfg(target_arch = "wasm32")]
+/// The page's on-chain rail (`src/chain_rail.js`), reached through the same bridge. A market build has its hosted wallet instead.
+#[cfg(all(target_arch = "wasm32", not(feature = "market-test")))]
 struct HostRail {
     id: String,
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(feature = "market-test")))]
 fn rail_call(req: &serde_json::Value) -> Option<serde_json::Value> {
     serde_json::from_str(&js::billing_call(&req.to_string()).ok()?).ok()
 }
 
 /// The rail this page was set up with; `None` is mock credits.
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(feature = "market-test")))]
 pub fn host_rail() -> Option<Box<dyn super::swarm::paid::Rail>> {
     let id = rail_call(&serde_json::json!({"op": "rail"}))?.get("rail")?.as_str()?.to_owned();
     Some(Box::new(HostRail { id }))
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(feature = "market-test")))]
 impl super::swarm::paid::Rail for HostRail {
     fn id(&self) -> String {
         self.id.clone()

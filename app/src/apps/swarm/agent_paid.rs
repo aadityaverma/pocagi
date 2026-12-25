@@ -74,6 +74,7 @@ impl Agent {
     }
 
     /// Trade on `rail` instead of mock credits.
+    #[cfg_attr(all(target_arch = "wasm32", feature = "market-test"), allow(dead_code))] // market builds use the hosted wallet
     pub fn set_rail(&mut self, rail: Option<Box<dyn Rail>>) {
         self.paid.rail = rail;
     }
