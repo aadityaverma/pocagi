@@ -17,6 +17,7 @@ import { sniff } from "./ingest/sniff.js";
 import { unitsFor, unitsSignature } from "./search/chunk.js";
 import { SearchIndex } from "./search/hybrid.js";
 import { packVectors } from "./search/embed.js";
+import { cpuRuntimePaths } from "../pipeline_options.js";
 
 export const PREVIEW_MAX_ROWS = 200;
 export const PREVIEW_MAX_COLS = 30;
@@ -820,7 +821,7 @@ if (IS_WORKER) {
   const makeCore = async (config) => {
     const { createTransformersEmbedder } = await import("./search/embed.js");
     const embedder = config.embed === false ? null : createTransformersEmbedder({
-      wasmPaths: new URL("../", here).href, // web_demo/: build.sh copies ort-wasm-simd-threaded.* there
+      wasmPaths: cpuRuntimePaths(new URL("../", here).href), // web_demo/: build.sh copies ort-wasm-simd-threaded.* there
       onProgress: (r) => core?.modelProgress(r),
       ...(config.embed || {}),
     });
