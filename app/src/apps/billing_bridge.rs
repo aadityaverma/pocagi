@@ -128,8 +128,9 @@ fn request(c: &WalletCall) -> (serde_json::Value, WalletResult) {
             WalletResult::Settled { channel_id: channel_id.clone(), debited_mc: 0, balance_mc: 0 },
         ),
         WalletCall::Release { hold_id } => (json!({"op": "release", "hold_id": hold_id}), WalletResult::Released { balance_mc: 0 }),
-        WalletCall::Earn { channel_id, seq, amount_mc, cap_mc } => (
-            json!({"op": "earn", "channel_id": channel_id, "seq": seq, "amount_mc": amount_mc, "cap_mc": cap_mc}),
+        WalletCall::Earn { channel_id, seq, amount_mc, cap_mc, receipt_json } => (
+            json!({"op": "earn", "channel_id": channel_id, "seq": seq, "amount_mc": amount_mc, "cap_mc": cap_mc,
+                "receipt": receipt_json}),
             WalletResult::Earned { channel_id: channel_id.clone(), credited_mc: 0, balance_mc: 0 },
         ),
         WalletCall::MeterFiles { bytes } => (json!({"op": "meter_files", "bytes": bytes}), WalletResult::Metered),

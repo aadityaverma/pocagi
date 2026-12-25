@@ -885,10 +885,11 @@ impl Agent {
         if let (true, Some(r)) = (amount > 0, st.last_receipt.as_ref()) {
             // Never more than the voucher's terms allow (the buyer's hold covers that much).
             let cap_mc = amount_for(st.voucher.max_tokens, st.voucher.price_per_1k);
-            self.paid.wallet_out.push(WalletCall::Earn { channel_id: ch.to_owned(), seq: r.seq, amount_mc: amount, cap_mc });
+            let receipt_json = serde_json::to_string(r).ok();
+            self.paid.wallet_out.push(WalletCall::Earn { channel_id: ch.to_owned(), seq: r.seq, amount_mc: amount, cap_mc, receipt_json });
         } else if self.paid.rail.is_some() {
             // Nothing earned: still free what `admit` set aside.
-            self.paid.wallet_out.push(WalletCall::Earn { channel_id: ch.to_owned(), seq: 0, amount_mc: 0, cap_mc: 0 });
+            self.paid.wallet_out.push(WalletCall::Earn { channel_id: ch.to_owned(), seq: 0, amount_mc: 0, cap_mc: 0, receipt_json: None });
         }
         self.paid.served_priority = self.paid.served_priority.saturating_add(1);
     }

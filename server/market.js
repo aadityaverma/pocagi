@@ -10,6 +10,8 @@ const nonce = () => randomBytes(32).toString("hex");
 const hash = x => createHash("sha256").update(x).digest("hex");
 const integer = (x, max = 1e9) => Number.isSafeInteger(x) && x > 0 && x <= max;
 const cost = (tokens, price) => Math.ceil(tokens * price / 1000);
+// How long the unreceipted rest of a hold waits for the other side's last receipt.
+export const SETTLE_GRACE_MS = 120000;
 function requireThat(ok) {
   if (!ok) throw new Error("Rejected");
 }
@@ -188,16 +190,37 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
       user[field] += delta;
       requireThat(Number.isSafeInteger(user[field]) && user[field] >= 0);
     };
-    function close(h, debit) {
-      const buyer = d.users[h.owner], provider = d.users[h.seller];
-      add(buyer, "balance_mc", h.amount - debit);
-      add(provider, "earned_mc", debit);
-      h.debit = debit;
-      log(buyer, debit ? "Inference" : "Hold released", -debit, h.id);
-      if (debit) log(provider, "Compute earned", debit, h.id);
+    // A hold is paid from the best buyer-signed receipt either side reports. The buyer was
+    // debited the whole hold at reserve; each better receipt moves the difference to the
+    // provider at once. The rest returns to the buyer only when both sides have reported, the
+    // receipt covers the whole hold, or the grace window or the hold itself runs out, so a
+    // buyer who releases early cannot void tokens it already signed for.
+    function payHold(h, receipt) {
+      const { buyer_sig, channel_id, seq, cumulative_tokens, cumulative_amount } = JSON.parse(receipt);
+      requireThat(channel_id === h.id && integer(seq) && integer(cumulative_tokens, h.max) &&
+        cumulative_amount === cost(cumulative_tokens, h.price) && cumulative_amount <= h.amount);
+      signed(h.pk, buyer_sig, wire("receipt", { channel_id, seq, cumulative_tokens, cumulative_amount, voucher_hash: h.digest }));
+      const delta = cumulative_amount - (h.paid ?? 0);
+      if (delta <= 0) return 0;
+      add(d.users[h.seller], "earned_mc", delta);
+      h.paid = cumulative_amount;
+      log(d.users[h.owner], "Inference", -delta, h.id);
+      log(d.users[h.seller], "Compute earned", delta, h.id);
+      return delta;
+    }
+    function finish(h) {
+      const rest = h.amount - (h.paid ?? 0);
+      add(d.users[h.owner], "balance_mc", rest);
+      h.debit = h.paid ?? 0;
+      if (rest) log(d.users[h.owner], "Hold released", rest, h.id);
+    }
+    function reported(h, side) {
+      h[side] = true;
+      h.grace ??= Date.now() + SETTLE_GRACE_MS;
+      if ((h.paid ?? 0) === h.amount || (h.buyerDone && h.sellerDone)) finish(h);
     }
     for (const h of Object.values(d.holds)) {
-      if (h.debit == null && h.until < Date.now()) close(h, 0);
+      if (h.debit == null && (h.until < Date.now() || h.grace < Date.now())) finish(h);
     }
     switch (q.op) {
       case "state":
@@ -268,19 +291,18 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
         const h = d.holds[q.op === "release" ? q.hold_id : q.channel_id];
         requireThat(h && h.owner === uid);
         if (h.debit != null) return { ...balance(), debited_mc: 0 };
-        let debit = 0;
-        if (q.op === "settle" && q.receipt !== null) {
-          const { buyer_sig, channel_id, seq, cumulative_tokens, cumulative_amount } = JSON.parse(q.receipt);
-          requireThat(channel_id === h.id && integer(seq) && integer(cumulative_tokens, h.max) &&
-            cumulative_amount === cost(cumulative_tokens, h.price) && cumulative_amount <= h.amount);
-          signed(h.pk, buyer_sig, wire("receipt", { channel_id, seq, cumulative_tokens, cumulative_amount, voucher_hash: h.digest }));
-          debit = cumulative_amount;
-        }
-        close(h, debit);
+        const debit = q.op === "settle" && q.receipt !== null ? payHold(h, q.receipt) : 0;
+        reported(h, "buyerDone");
         return { ...balance(), debited_mc: debit };
       }
-      // Only settlement credits the provider, never client-declared earnings.
-      case "earn": return { ...balance(), credited_mc: 0 };
+      // The provider reports the last receipt the buyer signed. Client-declared amounts are ignored.
+      case "earn": {
+        const h = d.holds[q.channel_id];
+        if (!h || h.seller !== uid || h.debit != null || typeof q.receipt !== "string") return { ...balance(), credited_mc: 0 };
+        const credited = payHold(h, q.receipt);
+        reported(h, "sellerDone");
+        return { ...balance(), credited_mc: credited };
+      }
       case "withdraw": {
         requireThat(!live || (live.payouts && live.providers[uid]));
         requireThat(u.provider && integer(q.mc) && /^[a-f0-9-]{36}$/.test(q.id));

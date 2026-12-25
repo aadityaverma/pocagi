@@ -1,13 +1,13 @@
-import { test, expect, afterEach } from "bun:test";
+import { test, expect, afterEach, setSystemTime } from "bun:test";
 import { createHash, createHmac, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gateway, marketServer } from "./market.js";
+import { gateway, marketServer, SETTLE_GRACE_MS } from "./market.js";
 import { saveVerification } from "./verification.js";
 
 const dirs = [];
-afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive:true, force:true }); });
+afterEach(() => { setSystemTime(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive:true, force:true }); });
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const random = () => randomBytes(24).toString("hex");
 function liveFixture() {
@@ -254,6 +254,9 @@ test("isolated wallets, signed usage, unused hold, replays and withdrawal revers
   expect((await a("settle",settle(buyer.proof(msg)))).debited_mc).toBe(4);
   server = start();
   expect((await a("settle",settle(buyer.proof(msg)))).debited_mc).toBe(0);
+  // The unreceipted 36 stay held while the provider may still report a later receipt.
+  expect((await a("state")).balance_mc).toBe(9960);
+  setSystemTime(new Date(Date.now()+SETTLE_GRACE_MS+1000));
   expect((await a("state")).balance_mc).toBe(9996);
   expect((await b("state")).earned_mc).toBe(4);
   await b("withdraw",{id:randomUUID(),mc:5},400);
@@ -269,6 +272,57 @@ test("isolated wallets, signed usage, unused hold, replays and withdrawal revers
   }
 });
 
+test("H1: the provider is paid for receipted tokens even if the buyer releases, settles low or goes silent",async()=>{
+  const server=marketServer({POCAGI_MARKET:"simulate"},temp());
+  const a=client(server), b=client(server), c=client(server);
+  const buyer=await bind(a), seller=await bind(b);
+  await bind(c);
+  await b("onboard",{accept:true});
+  const {id}=await a("order",{pack:0});
+  await a("confirm",{id,simulate:true});
+  const open=async()=>{
+    const channel_id=randomBytes(8).toString("hex");
+    const v={attempt:1,buyer:buyer.peer,buyer_pk:buyer.pk,channel_id,expires_ms:Date.now()+30000,
+      max_tokens:1000,model_id:"stub",price_per_1k:40,provider:seller.peer,rail:"pocagi-test",session:false,task_id:"h1",v:1};
+    const bytes="pocagi.swarm.voucher.v1\0"+JSON.stringify(v);
+    await a("reserve",{channel_id,amount_mc:40,voucher:{...v,sig:buyer.proof(bytes)}});
+    const receipt=(seq,tokens,signer=buyer)=>{
+      const r={channel_id,cumulative_amount:Math.ceil(tokens*40/1000),cumulative_tokens:tokens,seq};
+      return JSON.stringify({...r,buyer_sig:signer.proof("pocagi.swarm.receipt.v1\0"+JSON.stringify({...r,voucher_hash:sha(bytes)}))});
+    };
+    return {channel_id,receipt};
+  };
+  const earned=async()=>(await b("state")).earned_mc, bal=async()=>(await a("state")).balance_mc;
+
+  // 1. Buyer releases first with nothing; the provider's later receipt still pays.
+  let h=await open();
+  await a("release",{hold_id:h.channel_id});
+  expect(await bal()).toBe(9960);
+  expect((await b("earn",{channel_id:h.channel_id,seq:1,amount_mc:40,receipt:h.receipt(1,500)})).credited_mc).toBe(20);
+  expect(await earned()).toBe(20);
+  expect(await bal()).toBe(9980);
+
+  // 2. Buyer settles an older receipt; the provider's newer one wins, once.
+  h=await open();
+  expect((await a("settle",{channel_id:h.channel_id,receipt:h.receipt(1,250)})).debited_mc).toBe(10);
+  expect((await b("earn",{channel_id:h.channel_id,receipt:h.receipt(2,750)})).credited_mc).toBe(20);
+  expect((await b("earn",{channel_id:h.channel_id,receipt:h.receipt(2,750)})).credited_mc).toBe(0);
+  expect(await earned()).toBe(50);
+  expect(await bal()).toBe(9950);
+
+  // 3. Only the seller may report, only with the buyer's signature, never a declared amount.
+  h=await open();
+  expect((await c("earn",{channel_id:h.channel_id,receipt:h.receipt(1,1000)})).credited_mc).toBe(0);
+  expect((await b("earn",{channel_id:h.channel_id,amount_mc:40})).credited_mc).toBe(0);
+  await b("earn",{channel_id:h.channel_id,receipt:h.receipt(1,1000,seller)},400);
+  // 4. Buyer releases and the provider never reports: the hold returns after the grace window.
+  await a("release",{hold_id:h.channel_id});
+  expect(await bal()).toBe(9910);
+  setSystemTime(new Date(Date.now()+SETTLE_GRACE_MS+1000));
+  expect(await bal()).toBe(9950);
+  expect((await b("earn",{channel_id:h.channel_id,receipt:h.receipt(1,1000)})).credited_mc).toBe(0);
+  expect(await earned()).toBe(50);
+});
 test("Razorpay adapter rejects live mode, bad callback and mismatched payment evidence",async()=>{
   const secret = randomBytes(32).toString("hex");
   const env = { POCAGI_MARKET:"razorpay-test", POCAGI_RAZORPAY_KEY_ID:"rzp_test_"+randomBytes(8).toString("hex"),

@@ -83,8 +83,10 @@ pub enum WalletCall {
     /// `(channel, seq)`: a `seq` at or below one already credited is ignored, a
     /// higher one credits only the difference. `cap_mc` is the most the voucher's
     /// terms allow (`amount_for(max_tokens, price)`); the wallet never credits
-    /// beyond it.
-    Earn { channel_id: String, seq: u64, amount_mc: u64, cap_mc: u64 },
+    /// beyond it. `receipt_json` is that receipt as the buyer signed it: a hosted
+    /// wallet credits only what the buyer's signature covers, so the provider is
+    /// paid even when the buyer never settles.
+    Earn { channel_id: String, seq: u64, amount_mc: u64, cap_mc: u64, receipt_json: Option<String> },
     /// Privacy meter: `bytes` of the user's files left the device (a spot check
     /// re-sent a document-derived prompt). Moves no money.
     MeterFiles { bytes: u64 },
@@ -126,12 +128,14 @@ pub struct MockWallet {
     earned_by: HashMap<String, (u64, u64)>,
     /// Bytes reported to the privacy meter.
     pub metered_bytes: u64,
+    /// The buyer-signed receipt the provider sent with its latest `Earn`.
+    pub last_earn_receipt: Option<String>,
 }
 
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 impl MockWallet {
     pub fn new(balance_mc: u64) -> Self {
-        Self { balance_mc, earned_mc: 0, spent_mc: 0, holds: HashMap::new(), earned_by: HashMap::new(), metered_bytes: 0 }
+        Self { balance_mc, earned_mc: 0, spent_mc: 0, holds: HashMap::new(), earned_by: HashMap::new(), metered_bytes: 0, last_earn_receipt: None }
     }
 
     fn held(&self) -> u64 {
@@ -176,7 +180,8 @@ impl Wallet for MockWallet {
                 self.holds.remove(&hold_id);
                 WalletResult::Released { balance_mc: self.balance_mc.saturating_sub(self.held()) }
             }
-            WalletCall::Earn { channel_id, seq, amount_mc, cap_mc } => {
+            WalletCall::Earn { channel_id, seq, amount_mc, cap_mc, receipt_json } => {
+                self.last_earn_receipt = receipt_json;
                 let (last_seq, credited) = self.earned_by.get(&channel_id).copied().unwrap_or((0, 0));
                 let target = amount_mc.min(cap_mc);
                 let delta = if seq > last_seq { target.saturating_sub(credited) } else { 0 };

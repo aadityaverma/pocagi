@@ -250,6 +250,26 @@ fn three_peer_paid_swarm_end_to_end() {
     assert!(matches!(&assigns[0].payload, Payload::Assign { voucher: Some(v), .. } if v.price_per_1k == PRICE && v.provider == net.nodes[1].id()));
 }
 
+/// A hosted wallet pays the provider from the buyer's signature, not from the buyer's
+/// settle (P7 H1): the provider's Earn carries the last receipt the buyer signed.
+#[test]
+fn provider_earn_carries_the_last_buyer_signed_receipt() {
+    let mut net = three(vec![long_text(1000)]);
+    net.nodes[1].mdl.per_poll = 4;
+    let root = net.submit(0, "write something long");
+    net.run(8_000, 50);
+    assert!(net.closed(0, &root));
+    let json = net.nodes[1].wallet.last_earn_receipt.clone().expect("the provider sent the receipt");
+    let r: crate::apps::swarm::proto::Receipt = serde_json::from_str(&json).unwrap();
+    assert_eq!(r.cumulative_amount, amount_for(250, PRICE));
+    assert_eq!(r.cumulative_tokens, 250);
+    let last = net.of_kind(Kind::Receipt).into_iter().filter_map(|e| match &e.payload {
+        Payload::Receipt { receipt, .. } => Some(receipt.clone()),
+        _ => None,
+    }).max_by_key(|r| r.seq).expect("a receipt was sent");
+    assert_eq!(r, last, "exactly the receipt the buyer signed and sent");
+}
+
 #[test]
 fn a_free_peer_without_the_paid_lane_still_asks_and_is_answered() {
     let mut net = three(vec![]);
@@ -885,7 +905,7 @@ fn a_provider_refuses_a_renewal_that_raises_the_cap() {
 fn earn_is_idempotent_per_channel_seq_and_capped() {
     use crate::apps::swarm::paid::{Wallet, WalletCall, WalletResult};
     let mut w = MockWallet::new(0);
-    let earn = |seq, amount_mc, cap_mc| WalletCall::Earn { channel_id: "c".into(), seq, amount_mc, cap_mc };
+    let earn = |seq, amount_mc, cap_mc| WalletCall::Earn { channel_id: "c".into(), seq, amount_mc, cap_mc, receipt_json: None };
     let credited = |r: WalletResult| match r {
         WalletResult::Earned { credited_mc, .. } => credited_mc,
         other => panic!("{other:?}"),
