@@ -146,6 +146,8 @@
          `#share=` viewer. Needs pocagiDocs (webllm_bridge.js) and pocagiMeter at call time, not at load. -->
     <script src="./share_bridge.js?v=__BUILD__"></script>
     <!-- Mock wallet for the paid Priority lane (src/billing_bridge.js): credits only, no money. -->
+    <!-- Only in a browser set up on pay.html: the test-network payment rail. It must be ready before the wallet. -->
+    <script>try { if (localStorage.getItem("pocagi.chain.config")) document.write('<script src="./chain_bridge.js?v=__BUILD__"><\/script>'); } catch (_) {}</script>
     <script src="./billing_bridge.js?v=__BUILD__"></script>
     <!-- Benchmarking circles (pocagi src/circles_bridge.js): globalThis.pocagiCircles. Wraps pocagiSignal.start to take
          inbound circle text, so it must load after webllm_bridge.js and before the wasm app starts the swarm. -->

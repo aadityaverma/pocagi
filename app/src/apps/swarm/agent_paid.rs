@@ -18,7 +18,7 @@ use crate::apps::swarm::billing::{
 };
 use crate::apps::swarm::identity::Identity;
 use crate::apps::swarm::leases::{SessionLease, SESSION_MAX_TOKENS};
-use crate::apps::swarm::paid::{tokens_for_chars, BuyTerms, Link, SpotCheck, PaidView, Queued, WalletCall, WalletResult, MOCK_RAIL};
+use crate::apps::swarm::paid::{tokens_for_chars, BuyTerms, Link, SpotCheck, PaidView, Queued, Rail, WalletCall, WalletResult};
 use crate::apps::swarm::proto::{Lane, PayStopReason, Receipt, Voucher};
 use crate::apps::swarm::reputation::{self, answer_ok, answers_agree, plain_text_ok, spot_sampled};
 use crate::apps::swarm::stream::ACK_ALL;
@@ -35,6 +35,8 @@ pub(super) enum Admit {
 
 /// What a provider answers to an `Offer`.
 pub(super) struct BidTerms {
+    /// Where `rail` pays this peer (`None` on mock).
+    pub account: Option<String>,
     pub lane: Lane,
     pub price_per_1k: Option<u32>,
     pub rail: Option<String>,
@@ -67,6 +69,16 @@ impl Agent {
         }
         // Test hook (`test=1&garbage=1` in the page URL): this provider garbles its stream.
         self.paid.garbage = reputation_storage::url_flag("garbage");
+    }
+
+    /// Trade on `rail` instead of mock credits.
+    pub fn set_rail(&mut self, rail: Option<Box<dyn Rail>>) {
+        self.paid.rail = rail;
+    }
+
+    /// Payment methods to advertise.
+    pub(super) fn paid_rails(&self) -> Vec<String> {
+        vec![self.paid.rail_id()]
     }
 
     /// Share of Priority turns that also get a spot check (basis points,
@@ -171,6 +183,7 @@ impl Agent {
         let rows = self.paid.rep.rows(self.paid.now_hint);
         PaidView {
             enabled: self.paid_active(),
+            test_chain: self.paid.rail.is_some(),
             selling: self.paid.sell.is_some(),
             price_per_1k: self.paid.sell.unwrap_or(0),
             buying_priority: self.paid.buy.is_some(),
@@ -202,7 +215,7 @@ impl Agent {
 
     pub(super) fn paid_hello(&self) -> (Lane, Option<u32>) {
         match self.paid.sell {
-            Some(p) if self.paid_active() => (Lane::Priority, Some(p)),
+            Some(p) if self.paid_active() && self.paid.rail_ready() => (Lane::Priority, Some(p)),
             _ => (Lane::Free, None),
         }
     }
@@ -225,7 +238,7 @@ impl Agent {
         };
         info.sells_priority()
             && !self.paid.rep.provider_refused(peer, self.paid.now_hint)
-            && info.accepted_rails.iter().any(|r| r == MOCK_RAIL)
+            && info.accepted_rails.contains(&self.paid.rail_id())
             && info.price_per_1k.is_some_and(|p| p <= buy.max_price_per_1k && self.paid_affordable(p) >= RECEIPT_EVERY_MIN)
     }
 
@@ -272,17 +285,22 @@ impl Agent {
                 Lane::Priority,
                 Some(b.max_price_per_1k),
                 Some(self.paid_affordable(b.max_price_per_1k)),
-                Some(MOCK_RAIL.to_owned()),
+                Some(self.paid.rail_id()),
             ),
             _ => (Lane::Free, None, None, None),
         }
     }
 
+    /// An absent rail means mock (older peers).
+    fn paid_rail_matches(&self, rail: Option<&str>) -> bool {
+        rail.map_or(self.paid.rail.is_none(), |r| r == self.paid.rail_id())
+    }
+
     /// Does this bid match what was asked? A Free bid to a Priority offer is
     /// fine (the buyer falls back to Free and is never charged); a Priority bid
-    /// must be within the buyer's price and on the mock rail.
+    /// must be within the buyer's price, on this peer's rail, and (off the mock) say where to pay.
     pub(super) fn paid_bid_ok(&self, task_id: &str, bid: &Payload) -> bool {
-        let Payload::Bid { lane, price_per_1k, rail, .. } = bid else {
+        let Payload::Bid { lane, price_per_1k, rail, rail_account, .. } = bid else {
             return true;
         };
         if !self.paid_active() {
@@ -292,7 +310,8 @@ impl Agent {
         match (asked, *lane) {
             (Lane::Priority, Lane::Priority) => {
                 price_per_1k.is_some_and(|p| self.paid.buy.as_ref().is_some_and(|b| p <= b.max_price_per_1k))
-                    && rail.as_deref().is_none_or(|r| r == MOCK_RAIL)
+                    && self.paid_rail_matches(rail.as_deref())
+                    && (self.paid.rail.is_none() || rail_account.is_some())
             }
             (Lane::Free, Lane::Priority) => false,
             _ => true,
@@ -316,37 +335,46 @@ impl Agent {
             return Ok(None);
         }
         let asked = self.paid.buy_lane.get(task_id).copied().unwrap_or(Lane::Free);
-        let Some(Payload::Bid { lane: bid_lane, price_per_1k, model_id, .. }) = winner else {
+        let Some(Payload::Bid { lane: bid_lane, price_per_1k, model_id, rail_account, .. }) = winner else {
             return Ok(None);
         };
         if billing::resolve_bid_lane(asked, *bid_lane) == Lane::Free {
             return Ok(None);
         }
         let price = price_per_1k.ok_or(())?;
-        let buy = self.paid.buy.clone().ok_or(())?;
+        let mut buy = self.paid.buy.clone().ok_or(())?;
+        // A renewal outlives the hold a rail took for the first voucher; the running tab already spares it.
+        buy.session &= self.paid.rail.is_none();
         let max_tokens = self.paid_affordable(price);
         if max_tokens == 0 {
             return Err(());
         }
         // An earlier attempt of this task is over: settle what it signed.
         self.paid_close_buyer_task(task_id, now_ms);
-        let terms = billing::VoucherTerms {
+        let mut terms = billing::VoucherTerms {
             provider: provider.to_owned(),
             task_id: task_id.to_owned(),
             attempt,
             model_id: model_id.clone(),
             max_tokens,
             price_per_1k: price,
-            rail: MOCK_RAIL.to_owned(),
+            rail: self.paid.rail_id(),
+            rail_data: None,
             session: buy.session,
             nonce: self.paid.next_nonce(),
             // A session voucher is short-lived and renewed with each lease heartbeat.
             ttl_ms: if buy.session { self.lease_ms } else { deadline.saturating_sub(now_ms).saturating_add(self.lease_ms) },
         };
         let identity = self.paid.identity.as_ref().ok_or(())?;
+        if let Some(rail) = self.paid.rail.as_mut() {
+            let channel = billing::channel_id(identity, &terms);
+            let payee = rail_account.as_deref().ok_or(())?;
+            terms.rail_data = Some(rail.voucher(&channel, payee, amount_for(max_tokens, price), now_ms.saturating_add(terms.ttl_ms)).ok_or(())?);
+        }
         let v = billing::sign_voucher(identity, &terms, now_ms);
         let st = ChannelState::new(v.clone(), Role::Buyer, self.paid.receipt_every, now_ms);
         if !self.paid.open_channel(st) {
+            self.paid.wallet_out.push(WalletCall::Release { hold_id: v.channel_id });
             return Err(());
         }
         let mut link = Link::new(v.channel_id.clone(), Role::Buyer, task_id.to_owned(), _root_id.to_owned(), attempt, provider.to_owned());
@@ -369,7 +397,7 @@ impl Agent {
     // -------------------------------------------------------- provider: bidding
 
     pub(super) fn paid_bid_terms(&self, offer: &Envelope) -> BidTerms {
-        let free = BidTerms { lane: Lane::Free, price_per_1k: None, rail: None, decline: None };
+        let free = BidTerms { account: None, lane: Lane::Free, price_per_1k: None, rail: None, decline: None };
         let Payload::Offer { lane, max_price_per_1k, rail, .. } = &offer.payload else {
             return free;
         };
@@ -383,13 +411,14 @@ impl Agent {
             }
             Lane::Priority => match self.paid.sell {
                 Some(mine)
-                    if rail.as_deref().is_none_or(|r| r == MOCK_RAIL) && max_price_per_1k.is_some_and(|m| m >= mine) =>
+                    if self.paid_rail_matches(rail.as_deref()) && self.paid.rail_ready() && max_price_per_1k.is_some_and(|m| m >= mine) =>
                 {
                     let full = self.paid.lanes.queued(Lane::Priority) >= super::lanes::PRIORITY_QUEUE_CAP;
                     BidTerms {
+                        account: self.paid.rail.as_ref().and_then(|r| r.account()),
                         lane: Lane::Priority,
                         price_per_1k: Some(mine),
-                        rail: Some(MOCK_RAIL.to_owned()),
+                        rail: Some(self.paid.rail_id()),
                         decline: full.then_some(RejectReason::PriorityFull),
                     }
                 }
@@ -439,6 +468,15 @@ impl Agent {
                 let ctx = VerifyCtx { me: &self.peer_id, sender: &env.origin, task_id: task, attempt: *attempt, my_price, now_ms };
                 if billing::verify_voucher(v, &ctx).is_err() {
                     return Admit::Reject(RejectReason::BadVoucher);
+                }
+                if v.rail != self.paid.rail_id() {
+                    return Admit::Reject(RejectReason::BadVoucher);
+                }
+                if let Some(rail) = self.paid.rail.as_mut() {
+                    let cap = amount_for(v.max_tokens, v.price_per_1k);
+                    if !v.rail_data.as_deref().is_some_and(|d| rail.admit(&v.channel_id, d, cap)) {
+                        return Admit::Reject(RejectReason::BadVoucher);
+                    }
                 }
                 let st = ChannelState::new(v.clone(), Role::Provider, self.paid.receipt_every, now_ms);
                 if !self.paid.open_channel(st) {
@@ -839,6 +877,9 @@ impl Agent {
             // Never more than the voucher's terms allow (the buyer's hold covers that much).
             let cap_mc = amount_for(st.voucher.max_tokens, st.voucher.price_per_1k);
             self.paid.wallet_out.push(WalletCall::Earn { channel_id: ch.to_owned(), seq: r.seq, amount_mc: amount, cap_mc });
+        } else if self.paid.rail.is_some() {
+            // Nothing earned: still free what `admit` set aside.
+            self.paid.wallet_out.push(WalletCall::Earn { channel_id: ch.to_owned(), seq: 0, amount_mc: 0, cap_mc: 0 });
         }
         self.paid.served_priority = self.paid.served_priority.saturating_add(1);
     }
@@ -1052,13 +1093,32 @@ impl Agent {
             Some(st) if st.role == Role::Provider && st.voucher.buyer == env.origin => {}
             _ => return Vec::new(),
         }
-        let _ = self.paid.channels.on_receipt(receipt, now_ms);
+        self.paid_take_receipt(receipt, now_ms);
         let (acts, halt) = self.paid_drain(ch, now_ms);
         if let (Some(r), Some(l)) = (halt, self.paid.links.get_mut(ch)) {
             l.halt.get_or_insert(r);
         }
         self.paid_try_settle(ch, now_ms);
         acts
+    }
+
+    /// Count a receipt only if the rail can also collect on it.
+    fn paid_take_receipt(&mut self, receipt: &Receipt, now_ms: u64) {
+        let ch = receipt.channel_id.as_str();
+        let paid = &mut self.paid;
+        let fresh = paid.channels.get(ch).is_some_and(|st| receipt.seq > st.last_seq);
+        if let (true, Some(rail)) = (fresh, paid.rail.as_mut()) {
+            // Try it on a copy: the rail must not record a total the swarm receipt does not back.
+            let Some(mut trial) = paid.channels.get(ch).cloned() else { return };
+            let ok = matches!(billing::verify_receipt(&mut trial, receipt, now_ms), Ok(billing::Accepted::New));
+            if ok && !receipt.rail_sig.as_deref().is_some_and(|s| rail.check(ch, receipt.cumulative_amount, s)) {
+                if let Some(st) = paid.channels.get_mut(ch) {
+                    st.invalid_count += 1;
+                }
+                return;
+            }
+        }
+        let _ = paid.channels.on_receipt(receipt, now_ms);
     }
 
     /// Either side ended a channel.
@@ -1152,7 +1212,11 @@ impl Agent {
                 return Action::Publish(self.paid_envelope(Kind::PayStop, task, root, &peer, Payload::PayStop { attempt, channel_id: ch.to_owned(), reason: PayStopReason::Cancelled }));
             };
             let st = self.paid.channels.get_mut(ch).expect("channel is open");
-            let r = billing::sign_receipt(id, &st.voucher, st.next_seq(), tokens);
+            let mut r = billing::sign_receipt(id, &st.voucher, st.next_seq(), tokens);
+            if let Some(rail) = self.paid.rail.as_mut() {
+                // Without it the provider will not count the receipt, and stops at its window.
+                r.rail_sig = rail.sign(ch, r.cumulative_amount);
+            }
             st.note_signed(&r);
             r
         };

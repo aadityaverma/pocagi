@@ -156,3 +156,14 @@ test("meter_files marks the privacy meter", () => {
     assert.deepEqual(marks, [["files", 321]]);
   } finally { delete globalThis.pocagiMeter; }
 });
+
+test("a configured chain rail answers instead of the mock, and its errors never become mock credits", () => {
+  const mem = new Map(), localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) };
+  const rail = { railId: "evm-1", call: (q) => { if (q.op === "earn") throw new Error("boom"); return q.op === "balance" ? { balance_mc: 7 } : null; } };
+  const w = install({ localStorage, pocagiChainRail: () => rail });
+  assert.equal(JSON.parse(w.call('{"op":"balance"}')).balance_mc, 7);
+  assert.deepEqual(JSON.parse(w.call('{"op":"earn","channel_id":"c","amount_mc":5,"seq":1}')), { error: "boom" });
+  assert.deepEqual(w.rails(), ["evm-1"]);
+  const plain = install({ localStorage, pocagiChainRail: () => null });
+  assert.ok(JSON.parse(plain.call('{"op":"rail"}')).error, "no rail: the app stays on mock");
+});

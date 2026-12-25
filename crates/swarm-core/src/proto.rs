@@ -212,6 +212,9 @@ pub enum Payload {
         price_per_1k: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rail: Option<String>,
+        /// Where `rail` pays the bidder (a wallet address); absent on `mock`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rail_account: Option<String>,
     },
     /// Root assignment: peer runs this attempt for `lease_ms`.
     Assign {
@@ -341,6 +344,9 @@ pub struct Voucher {
     pub expires_ms: u64,
     pub session: bool,
     pub buyer_pk: String,
+    /// What the rail needs to collect (opaque here; covered by `sig`); absent on `mock`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rail_data: Option<String>,
     pub sig: String,
 }
 
@@ -353,6 +359,9 @@ pub struct Receipt {
     /// Millicredits: ceil(cumulative_tokens * price_per_1k / 1000).
     pub cumulative_amount: u64,
     pub buyer_sig: String,
+    /// The rail's own signature for this total. Not covered by `buyer_sig`: it proves itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rail_sig: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -1369,6 +1378,17 @@ mod paid_wire_tests {
         }
     }
 
+    #[test]
+    fn rail_fields_are_absent_on_mock_and_optional_when_read() {
+        let v = voucher();
+        let json = serde_json::to_string(&v).unwrap();
+        assert!(!json.contains("rail_data"), "a mock voucher's bytes (and so its signature) are unchanged");
+        assert_eq!(serde_json::from_str::<Voucher>(&json).unwrap(), v);
+        let r: Receipt = serde_json::from_str(r#"{"channel_id":"c","seq":1,"cumulative_tokens":64,"cumulative_amount":3,"buyer_sig":"s"}"#).unwrap();
+        assert_eq!(r.rail_sig, None);
+        assert!(!serde_json::to_string(&r).unwrap().contains("rail_sig"));
+    }
+
     fn voucher() -> Voucher {
         Voucher {
             v: 1,
@@ -1384,6 +1404,7 @@ mod paid_wire_tests {
             expires_ms: 99_000,
             session: false,
             buyer_pk: "ab".repeat(32),
+            rail_data: None,
             sig: "cd".repeat(64),
         }
     }
@@ -1445,6 +1466,7 @@ mod paid_wire_tests {
             lane: Lane::Free,
             price_per_1k: None,
             rail: None,
+            rail_account: None,
         };
         assert_eq!(
             serde_json::to_string(&bid).unwrap(),
@@ -1470,7 +1492,7 @@ mod paid_wire_tests {
         assert_eq!(back, a);
         let r = Payload::Receipt {
             attempt: 1,
-            receipt: Receipt { channel_id: "c".into(), seq: 1, cumulative_tokens: 64, cumulative_amount: 3, buyer_sig: "s".into() },
+            receipt: Receipt { channel_id: "c".into(), seq: 1, cumulative_tokens: 64, cumulative_amount: 3, buyer_sig: "s".into(), rail_sig: None },
         };
         let back: Payload = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
         assert_eq!(back, r);
@@ -1528,7 +1550,7 @@ mod paid_wire_tests {
                 kind: Kind::Receipt,
                 payload: Payload::Receipt {
                     attempt: 1,
-                    receipt: Receipt { channel_id: "c".into(), seq: 1, cumulative_tokens: 64, cumulative_amount: 3, buyer_sig: "s".into() },
+                    receipt: Receipt { channel_id: "c".into(), seq: 1, cumulative_tokens: 64, cumulative_amount: 3, buyer_sig: "s".into(), rail_sig: None },
                 },
                 ..env(&id, free_hello())
             },

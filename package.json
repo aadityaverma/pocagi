@@ -9,10 +9,11 @@
     "build:share": "esbuild src/share_bridge.js --bundle --format=iife --minify --outfile=web_demo/share_bridge.js",
     "build:circles": "esbuild src/circles_bridge.js --bundle --format=iife --minify --outfile=web_demo/circles_bridge.js",
     "build:billing": "esbuild src/billing_bridge.js --bundle --format=iife --minify --outfile=web_demo/billing_bridge.js",
+    "build:pay": "esbuild src/chain_pay_page.js --bundle --format=iife --minify --outfile=web_demo/chain_pay.js && esbuild src/chain_bridge.js --bundle --format=iife --minify --outfile=web_demo/chain_bridge.js",
     "build:helia": "esbuild src/helia_node.js --bundle --format=esm --minify --outfile=web_demo/helia_node.js",
     "build:docs": "node scripts/build_docs.mjs",
     "build:ocr-assets": "node scripts/copy_ocr_assets.mjs",
-    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal && npm run build:meter && npm run build:share && npm run build:billing && npm run build:circles && npm run build:helia && npm run build:docs",
+    "build:js": "esbuild src/webllm_bridge.js --bundle --format=iife --global-name=webllm --outfile=web_demo/webllm_bridge.js && esbuild src/webllm_worker.js --bundle --format=esm --outfile=web_demo/webllm_worker.js && npm run build:eval && npm run build:signal && npm run build:meter && npm run build:share && npm run build:billing && npm run build:pay && npm run build:circles && npm run build:helia && npm run build:docs",
     "test": "node --test test/*.test.js",
     "build:eval": "esbuild src/ui/eval/browser.js --bundle --format=iife --outfile=web_demo/ui_eval.js && esbuild src/ui/eval/worker.js --bundle --format=esm --outfile=web_demo/ui_eval_worker.js",
     "test:e2e": "bash test/e2e/run.sh"
@@ -29,6 +30,7 @@
   },
   "dependencies": {
     "@noble/curves": "^2.5.1",
+    "@noble/hashes": "^2.5.1",
     "@formulajs/formulajs": "^4.6.1",
     "@helia/unixfs": "^8.0.9",
     "@huggingface/transformers": "^3.3.3",

@@ -867,6 +867,7 @@ fn a_provider_refuses_a_renewal_that_raises_the_cap() {
         max_tokens: 2048,
         price_per_1k: PRICE,
         rail: "mock".into(),
+        rail_data: None,
         session: true,
         nonce: 1,
         ttl_ms: 20_000,
@@ -1045,4 +1046,114 @@ fn e2e_sized_answer_in_one_tick_is_paid() {
     assert!(net.closed(0, &root));
     assert!(net.nodes[0].wallet.spent_mc > 0);
     assert_eq!(net.nodes[0].wallet.spent_mc, net.nodes[1].wallet.earned_mc);
+}
+
+// ------------------------------------------------------------------ a signing rail
+
+/// A stand-in for the on-chain rail: "signatures" are strings that name channel and amount.
+struct FakeRail {
+    account: Option<String>,
+    admit: bool,
+    sign: bool,
+    checked: std::rc::Rc<std::cell::RefCell<Vec<u64>>>,
+}
+
+impl FakeRail {
+    fn boxed(account: &str) -> Box<Self> {
+        Box::new(Self { account: Some(account.into()), admit: true, sign: true, checked: Default::default() })
+    }
+}
+
+impl super::super::paid::Rail for FakeRail {
+    fn id(&self) -> String {
+        "evm-31337-test".into()
+    }
+    fn account(&self) -> Option<String> {
+        self.account.clone()
+    }
+    fn voucher(&mut self, channel: &str, payee: &str, amount_mc: u64, _expires_ms: u64) -> Option<String> {
+        Some(format!("{channel}|{payee}|{amount_mc}"))
+    }
+    fn admit(&mut self, channel: &str, data: &str, amount_mc: u64) -> bool {
+        self.admit && data == format!("{channel}|{}|{amount_mc}", self.account.as_deref().unwrap_or(""))
+    }
+    fn sign(&mut self, channel: &str, amount_mc: u64) -> Option<String> {
+        self.sign.then(|| format!("{channel}:{amount_mc}"))
+    }
+    fn check(&mut self, channel: &str, amount_mc: u64, sig: &str) -> bool {
+        let ok = sig == format!("{channel}:{amount_mc}");
+        if ok {
+            self.checked.borrow_mut().push(amount_mc);
+        }
+        ok
+    }
+}
+
+fn railed(buyer: Option<Box<FakeRail>>, prov: Option<Box<FakeRail>>, chars: usize) -> Net {
+    let mut net = three(vec![long_text(chars)]);
+    net.nodes[1].mdl.per_poll = 4;
+    net.nodes[0].agent.set_rail(buyer.map(|r| r as Box<dyn super::super::paid::Rail>));
+    net.nodes[1].agent.set_rail(prov.map(|r| r as Box<dyn super::super::paid::Rail>));
+    net.run(30_000, 1_000); // fresh Hellos carry the rail
+    net.log.clear();
+    net
+}
+
+#[test]
+fn a_signing_rail_carries_its_data_and_signatures_end_to_end() {
+    let prov = FakeRail::boxed("0xprov");
+    let seen = prov.checked.clone();
+    let mut net = railed(Some(FakeRail::boxed("0xbuyer")), Some(prov), 1000);
+    let root = net.submit(0, "write something long");
+    net.run(8_000, 50);
+    assert!(net.closed(0, &root));
+    assert_eq!(net.nodes[1].agent.paid_view().served_priority, 1);
+    assert_eq!(net.nodes[1].wallet.earned_mc, amount_for(250, PRICE));
+    assert_eq!(seen.borrow().last(), Some(&amount_for(250, PRICE)), "the provider holds a signature for the full amount");
+    let assigns = net.of_kind(Kind::Assign);
+    let Payload::Assign { voucher: Some(v), .. } = &assigns[0].payload else { panic!("no voucher") };
+    assert_eq!(v.rail, "evm-31337-test");
+    assert!(v.rail_data.as_deref().is_some_and(|d| d.contains("|0xprov|")), "pays the address in the bid");
+    let ctx = billing::VerifyCtx { me: &v.provider, sender: &v.buyer, task_id: &v.task_id, attempt: v.attempt, my_price: PRICE, now_ms: v.expires_ms - 1 };
+    assert_eq!(billing::verify_voucher(v, &ctx), Ok(()));
+    let mut forged = v.clone();
+    forged.rail_data = Some("x".into());
+    assert_eq!(billing::verify_voucher(&forged, &ctx), Err(billing::BillErr::BadSig), "rail_data is inside the signed voucher");
+}
+
+#[test]
+fn a_receipt_the_rail_cannot_collect_on_halts_the_provider() {
+    let mut buyer = FakeRail::boxed("0xbuyer");
+    buyer.sign = false;
+    let mut net = railed(Some(buyer), Some(FakeRail::boxed("0xprov")), 4000);
+    net.submit(0, "write something long");
+    net.run(12_000, 50);
+    assert!(!net.of_kind(Kind::Receipt).is_empty(), "swarm receipts did arrive");
+    assert_eq!(net.nodes[1].wallet.earned_mc, 0);
+    assert!(!net.of_kind(Kind::PayStop).is_empty(), "the provider stopped at its window");
+    assert!(net.nodes[1].agent.paid.links.is_empty());
+}
+
+#[test]
+fn a_provider_whose_rail_refuses_the_voucher_does_no_paid_work() {
+    let mut prov = FakeRail::boxed("0xprov");
+    prov.admit = false;
+    let mut net = railed(Some(FakeRail::boxed("0xbuyer")), Some(prov), 1000);
+    net.submit(0, "write something long");
+    net.run(4_000, 50);
+    assert_eq!(net.nodes[1].agent.paid_view().served_priority, 0);
+    assert_eq!(net.nodes[1].wallet.earned_mc, 0);
+}
+
+#[test]
+fn peers_on_different_rails_never_trade_and_an_unlinked_wallet_does_not_sell() {
+    let mut unlinked = FakeRail::boxed("");
+    unlinked.account = None;
+    for (b, p) in [(None, Some(FakeRail::boxed("0xprov"))), (Some(FakeRail::boxed("0xbuyer")), None), (Some(FakeRail::boxed("0xbuyer")), Some(unlinked))] {
+        let mut net = railed(b, p, 200);
+        net.submit(0, "hello");
+        net.run(5_000, 50);
+        assert!(net.of_kind(Kind::Assign).iter().all(|a| matches!(&a.payload, Payload::Assign { voucher: None, .. })));
+        assert_eq!(net.nodes[1].wallet.earned_mc, 0);
+    }
 }

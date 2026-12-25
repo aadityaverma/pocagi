@@ -36,6 +36,25 @@ pub fn credits(mc: u64) -> String {
 /// The mock rail's name in vouchers, bids and `accepted_rails`.
 pub const MOCK_RAIL: &str = "mock";
 
+// --------------------------------------------------------------------- rail
+
+/// A payment method that needs its own signatures (the mock rail has none). Calls are
+/// synchronous: they run while an answer streams. Amounts are millicredits for one channel.
+pub trait Rail {
+    /// The name in vouchers, bids and `accepted_rails`.
+    fn id(&self) -> String;
+    /// Where this peer is paid; `None` cannot sell or buy on this rail.
+    fn account(&self) -> Option<String>;
+    /// Buyer: commit up to `amount_mc` on `channel` to `payee`. The data for [`super::proto::Voucher::rail_data`].
+    fn voucher(&mut self, channel: &str, payee: &str, amount_mc: u64, expires_ms: u64) -> Option<String>;
+    /// Provider: is `data` good for `amount_mc` on `channel`?
+    fn admit(&mut self, channel: &str, data: &str, amount_mc: u64) -> bool;
+    /// Buyer: sign that `channel` now totals `amount_mc`.
+    fn sign(&mut self, channel: &str, amount_mc: u64) -> Option<String>;
+    /// Provider: does `sig` pay `amount_mc` on `channel`?
+    fn check(&mut self, channel: &str, amount_mc: u64, sig: &str) -> bool;
+}
+
 // ------------------------------------------------------------------- wallet
 
 /// What the agent asks of a wallet. Keyed by `channel_id`; millicredits.
@@ -289,6 +308,8 @@ pub struct PaidState {
     /// `Some(price)`: sells Priority at that many millicredits per 1000 tokens.
     pub(crate) sell: Option<u32>,
     pub(crate) buy: Option<BuyTerms>,
+    /// `None`: mock credits.
+    pub(crate) rail: Option<Box<dyn Rail>>,
     /// The request expects UI JSON: the buyer validates the stream prefix.
     pub(crate) expect_ui_json: bool,
     pub(crate) receipt_every: u32,
@@ -339,6 +360,7 @@ impl Default for PaidState {
             identity: None,
             sell: None,
             buy: None,
+            rail: None,
             expect_ui_json: false,
             receipt_every: RECEIPT_EVERY_DEFAULT,
             channels: Channels::default(),
@@ -373,6 +395,16 @@ impl Default for PaidState {
 }
 
 impl PaidState {
+    /// The one rail this peer trades on. Peers on another rail serve each other as Free.
+    pub(crate) fn rail_id(&self) -> String {
+        self.rail.as_ref().map_or_else(|| MOCK_RAIL.to_owned(), |r| r.id())
+    }
+
+    /// The rail can move money for this peer (the mock always can).
+    pub(crate) fn rail_ready(&self) -> bool {
+        self.rail.as_ref().is_none_or(|r| r.account().is_some())
+    }
+
     /// Millicredits the buyer may still commit (the wallet's spendable balance;
     /// opening a channel deducts its hold at once, results then correct it).
     pub(crate) fn available_mc(&self) -> u64 {
@@ -413,6 +445,8 @@ pub(crate) fn stop_label(r: PayStopReason) -> &'static str {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PaidView {
     pub enabled: bool,
+    /// Trades test tokens on a chain, not mock credits.
+    pub test_chain: bool,
     pub selling: bool,
     pub price_per_1k: u32,
     pub buying_priority: bool,

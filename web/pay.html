@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Test payments · Pocagi</title>
+<style>
+:root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 18%, transparent); }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 2rem 1rem; }
+h1 { font-size: 1.5rem; } h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+label { display: block; margin: .75rem 0; }
+input, select { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; margin-top: .25rem; }
+#amount { width: 10rem; }
+button { font: inherit; padding: .5rem .9rem; margin: .25rem .25rem .25rem 0; min-height: 2.75rem; cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+ul { list-style: none; padding: 0; } li { padding: .75rem 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; } dt { opacity: .7; } dd { margin: 0; overflow-wrap: anywhere; }
+.mono, #who { font-family: ui-monospace, monospace; } .dim { opacity: .7; }
+#msg { min-height: 1.5em; } .bad { color: light-dark(#a40000, #ff9d9d); }
+</style>
+</head>
+<body>
+<h1>Test payments</h1>
+<p>Pay for Priority answers, or get paid for them, with test credits on a test blockchain. They have no value. What goes on the chain is public and permanent: wallet addresses, amounts and times. Your chats never do.</p>
+<p id="msg" role="status"></p>
+
+<form id="setup" hidden>
+  <label>Test network <select id="chain"></select></label>
+  <label>Network address (RPC) <input id="rpc" type="url" required placeholder="https://"></label>
+  <label>Payment contract <input id="contract" required placeholder="0x" autocomplete="off"></label>
+  <label>Test credit contract <input id="token" required placeholder="0x" autocomplete="off"></label>
+  <button>Save</button>
+</form>
+
+<div id="main" hidden>
+  <dl><dt>Network</dt><dd id="net"></dd><dt>Wallet</dt><dd id="who"></dd></dl>
+  <button id="connect">Connect wallet</button><button id="refresh">Refresh</button><button id="off">Turn off</button>
+  <div id="wallet" hidden>
+    <h2>Pay for answers</h2>
+    <dl><dt>Deposit not locked</dt><dd id="free"></dd><dt>Ready to spend</dt><dd id="spendable"></dd></dl>
+    <p id="key"></p>
+    <label>Credits <input id="amount" type="number" min="0.001" step="0.001" value="100"></label>
+    <button id="mint">Get test credits</button><button id="deposit">Deposit</button><button id="withdraw">Withdraw</button><button id="revoke">Stop this browser spending</button>
+    <ul id="buy"></ul>
+    <h2>Get paid for answers</h2>
+    <p>Lock a tab to be sure of payment. Before that, this browser serves a buyer at most 0.5 credits. Claim within 3 days of the date shown.</p>
+    <ul id="sell"></ul>
+  </div>
+</div>
+<script src="./chain_pay.js?v=__BUILD__"></script>
+</body>
+</html>
