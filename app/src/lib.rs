@@ -22,6 +22,8 @@ macro_rules! pocagi_raw_source_url {
 mod apps;
 mod backend_panel;
 mod frame_history;
+#[cfg(feature = "test-hooks")]
+pub mod test_controls;
 mod wrap_app;
 
 pub use wrap_app::{Anchor, WrapApp};

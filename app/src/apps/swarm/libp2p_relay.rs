@@ -228,10 +228,7 @@ impl SwarmTransport for Libp2pRelay {
     }
 
     fn publish(&mut self, env: &Envelope) {
-        let bytes = super::identity::wire::encode(env).into_bytes();
-        if self.outbound.unbounded_send(bytes).is_err() {
-            *self.dropped.borrow_mut() += 1;
-        }
+        self.publish_raw(&super::identity::wire::encode(env));
     }
 
     fn drain(&mut self) -> Vec<Envelope> {
@@ -248,8 +245,14 @@ impl SwarmTransport for Libp2pRelay {
 }
 
 impl Libp2pRelay {
-    /// Publish pre-encoded text on the swarm topic (signalling messages).
+    /// Publish pre-encoded text on the swarm topic (envelopes and signalling messages). Text the
+    /// relay would not forward is dropped and counted here.
     pub fn publish_raw(&self, text: &str) {
+        if text.len() > super::fallback::MAX_RELAY_FRAME {
+            log::warn!("message of {} bytes is too large for the relay; dropped", text.len());
+            *self.dropped.borrow_mut() += 1;
+            return;
+        }
         if self.outbound.unbounded_send(text.as_bytes().to_vec()).is_err() {
             *self.dropped.borrow_mut() += 1;
         }

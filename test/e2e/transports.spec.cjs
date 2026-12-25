@@ -197,6 +197,33 @@ test.describe("libp2p transport A over a local relay", () => {
   });
   test.afterAll(() => relay?.kill());
 
+  // Upstream floodsub caps a message at 2048 bytes and closes the connection on a larger one, so an ordinary long
+  // question used to cost the asker its relay connection. This relay has its message rate limit raised: a long answer
+  // streams more messages than the default 20/s allows, which is a separate limit from the one under test.
+  test("a question and an answer well over 2 KB cross the relay and the connection stays up", async ({ browser }) => {
+    test.skip(!relay, `relay binary not built at ${RELAY_BIN} (cd relay && cargo build --release)`);
+    test.setTimeout(120_000);
+    const port = String(Number(RELAY_PORT) + 1);
+    const own = spawn(RELAY_BIN, [], { env: { ...process.env, RELAY_PORT: port, RELAY_FLOOD_RATE: "5000", RELAY_FLOOD_BURST: "5000" }, stdio: "ignore" });
+    try {
+      await sleep(1500);
+      const params = { plan_first: "0", hub: DEAD_HUB, relay: `/ip4/127.0.0.1/tcp/${port}/ws`, signal: "nostr" };
+      peers = [];
+      for (const name of ["p1", "p2"]) peers.push(await Peer.open(browser, name, params));
+      const [p1] = peers;
+      const onRelay = (s) => /^A · libp2p/.test(s.status);
+      for (const p of peers) await p.waitSnap((s) => s.peers.length >= 1 && onRelay(s), 60_000, "A up");
+      await p1.submit("long " + "lorem ipsum dolor sit amet ".repeat(100) + "THE-END"); // ~2.7 KB
+      const s = await p1.waitSnap((x) => quorum(x) || !onRelay(x), 45_000, "long task closed over A");
+      expect(s.status, "the asker is still on the relay").toMatch(/^A · libp2p/);
+      expect(quorum(s), "answered").toBe(true);
+      expect(log(s).some((t) => /\[stub\]/.test(t) && t.includes("THE-END")), "the whole question came back in the answer").toBe(true);
+      expect((await peers[1].snap()).status, "the other peer never left the relay").toMatch(/^A · libp2p/);
+    } finally {
+      own.kill();
+    }
+  });
+
   test("streams partial lines over libp2p, then fails over to WebRTC (C) when the relay dies", async ({ browser }) => {
     test.skip(!relay, `relay binary not built at ${RELAY_BIN} (cd relay && cargo build --release)`);
     test.setTimeout(300_000);

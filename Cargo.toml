@@ -2,7 +2,7 @@
 resolver = "2"
 members = ["app", "crates/swarm-core"]
 # These keep their own Cargo.lock and are built on their own.
-exclude = ["agent", "relay"]
+exclude = ["agent", "relay", "vendor"]
 
 [workspace.package]
 edition = "2024"
@@ -380,6 +380,8 @@ wildcard_imports = "allow" # `use crate::*` is useful to avoid merge conflicts w
 # egui is pinned to the upstream commit the app was developed on. egui_plot and egui_graphs ask for the published egui;
 # this patch gives the whole build one egui, otherwise their `Ui` and ours are different types. Change every `rev` together.
 [patch.crates-io]
+# Upstream caps a message at 2 KB and drops the connection above it (vendor/libp2p-floodsub/README.md).
+libp2p-floodsub = { path = "vendor/libp2p-floodsub" }
 ecolor = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
 egui = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }
 emath = { git = "https://github.com/emilk/egui", rev = "b865da1942ee2b2b4ebed9bdcadb67a1fbb5da1d" }

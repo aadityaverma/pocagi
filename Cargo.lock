@@ -2868,8 +2868,6 @@ dependencies = [
 [[package]]
 name = "libp2p-floodsub"
 version = "0.44.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2fd9bc67af5415858262de3b37eb777159f10c0c349ff3214842faf8179ee087"
 dependencies = [
  "asynchronous-codec 0.6.2",
  "bytes",

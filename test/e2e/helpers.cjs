@@ -14,8 +14,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------------------------------------
 // Driving the chat app (an egui canvas) in a browser. egui draws everything to a canvas, so the
-// tests click at fixed positions (viewport 1200x800, scale 1; the layout is stable for an empty
-// transcript) and read state from the JS bridges instead of pixels:
+// tests click controls by name (UI and press() below, from the list a test-hooks build publishes)
+// and read state from the JS bridges instead of pixels:
 //   - `pocagiDocs.list()` for the files and their stages;
 //   - a wrapper installed before the app starts records every `resolve` / `run` / `search` the
 //     chat makes (window.__docsLog), i.e. what the app really asked and got back;
@@ -32,25 +32,82 @@ const LIVE = (process.env.E2E_LIVE || "").replace(/\/$/, "");
 const origin = (name) => (LIVE ? LIVE : `http://${name}.pocagi.com.localhost:${PORT}`);
 const FX = path.join(__dirname, "..", "fixtures", "docs");
 const VIEWPORT = { width: 1200, height: 800 };
-// canvas coordinates (viewport 1200x800)
-const POS = {
-  addFiles: [944, 58],
-  newChat: [575, 115],
-  composer: [400, 216],
-  askSwarm: [15, 271], // checkbox, empty transcript (the row under "Voice input")
-  toolbarChat: [250, 13], // the "LLM Chat" tab in the top bar
-  toolbarSwarm: [328, 13], // the "Swarm" tab
-  loadModel: [321, 76],
-  // a saved conversation holding one poll (swarm_extra c)
-  pollAskSwarm: [15, 346], // "Ask the swarm" under that conversation
-  pollShare: [75, 247], // "Share poll" in tab A
-  pollVotePizza: [45, 319], // tab A (its own conversation above), first option
-  pollVoteSushi: [45, 265], // tab B (empty transcript), second option
-  askDocs: [269, 271], // "use peers' documents" (after "Ask the swarm" is ticked; calibrated by screenshot)
+// The controls the specs click, by role and by a piece of their label. A test-hooks build publishes where every control
+// is (app/src/test_controls.rs), so a moved row does not matter. `at` is the old fixed position (viewport 1200x800),
+// used only for a build that publishes nothing: the deployed site (E2E_LIVE) or a build without POCAGI_TEST_HOOKS=1.
+// `nth` picks among several matches, top to bottom (-1: the lowest).
+const UI = {
+  addFiles: { role: "button", label: "Add files", at: [944, 58] },
+  removeFile: { role: "button", label: "Remove", at: [997, 265] }, // the only file, a csv
+  yesRemove: { role: "button", label: "Yes, remove", at: [1098, 265] },
+  newChat: { role: "button", label: "New chat", at: [575, 115] },
+  composer: { role: "text", label: "press Send", at: [400, 216] },
+  askSwarm: { role: "checkbox", label: "Ask the swarm", at: [15, 271] }, // empty transcript, under "Voice input"
+  askDocs: { role: "checkbox", label: "use peers' documents", at: [269, 271] }, // shown once "Ask the swarm" is ticked
+  tabChat: { role: "button", label: "LLM Chat", at: [250, 13] },
+  tabSwarm: { role: "button", label: "Swarm", at: [328, 13] },
+  loadModel: { role: "button", label: "Load model", at: [321, 76] },
+  // swarm_extra c: tab A holds a saved conversation with a poll, tab B an empty one
+  pollAskSwarm: { role: "checkbox", label: "Ask the swarm", at: [15, 346] },
+  pollShare: { role: "button", label: "Share poll", at: [75, 247] },
+  pollVotePizza: { role: "button", label: "pizza", at: [45, 319] }, // the shared copy; the reply's own poll has radio buttons
+  pollVoteSushi: { role: "button", label: "sushi", at: [45, 265] },
 };
 
+/** What a test-hooks build says is on screen, or null when the build publishes nothing. */
+const controls = (page) => page.evaluate(() => (globalThis.__pocagiControls ? JSON.parse(globalThis.__pocagiControls) : null));
+
+/** The matches for a UI entry, top to bottom then left to right, leaving out what is off screen. Controls named exactly
+ *  that win over ones that only contain it ("New chat" is also part of a menu button "💬 New chat"). */
+function findControls(all, { role, label }) {
+  const hits = all
+    .filter((c) => c.role === role && c.label.includes(label))
+    .filter(({ rect: [x0, y0, x1, y1] }) => x1 > x0 && y1 > y0 && (x0 + x1) / 2 < VIEWPORT.width && (y0 + y1) / 2 < VIEWPORT.height && x0 >= 0 && y0 >= 0)
+    .sort((p, q) => p.rect[1] - q.rect[1] || p.rect[0] - q.rect[0]);
+  const exact = hits.filter((c) => c.label === label);
+  return exact.length ? exact : hits;
+}
+
+let saidFixed = false;
+/** Wait until the control is there, enabled and not moving, and return it with its centre. A build that publishes
+ *  nothing gives the fixed position. */
+async function locate(page, ui, timeout = 15_000) {
+  const end = Date.now() + timeout;
+  let last = "";
+  let all;
+  for (;;) {
+    all = await controls(page);
+    if (!all) {
+      if (!saidFixed) console.log("[e2e] this build publishes no control list (no test hooks): clicking fixed positions");
+      saidFixed = true;
+      return { at: ui.at, fixed: true };
+    }
+    const hits = findControls(all, ui);
+    const hit = ui.nth === undefined ? (hits.length === 1 ? hits[0] : undefined) : hits.at(ui.nth);
+    const now = hit && !hit.disabled ? JSON.stringify(hit.rect) : "";
+    if (now && now === last) {
+      const [x0, y0, x1, y1] = hit.rect;
+      return { ...hit, at: [(x0 + x1) / 2, (y0 + y1) / 2] };
+    }
+    last = now;
+    if (Date.now() > end) {
+      const what = hit ? "is disabled or keeps moving" : `matches ${hits.length} controls`;
+      const seen = all.filter((c) => c.role === ui.role).map((c) => c.label);
+      throw new Error(`the ${ui.role} "${ui.label}" ${what}; on screen: ${JSON.stringify(seen)}`);
+    }
+    await sleep(150);
+  }
+}
+
+/** Click a UI entry; returns what was clicked. */
+async function press(t, ui) {
+  const c = await locate(t.page, ui);
+  await t.click(...c.at);
+  return c;
+}
+
 /** The chat draws its "Voice input" row, which moves everything below it, only when the browser has speech
- *  recognition. Pin it to present (an inert stand-in), so the positions above hold in every browser. */
+ *  recognition. Pin it to present (an inert stand-in), so the fixed positions above hold in every browser. */
 const PIN_SPEECH = () => {
   class SpeechRecognitionStub extends EventTarget { start() {} stop() {} abort() {} }
   for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { value: SpeechRecognitionStub, configurable: true, writable: true });
@@ -103,14 +160,15 @@ class DocsPage {
     this.errors = [];
     this.sockets = []; // every WebSocket this page opened
   }
+  press(ui) { return press(this, ui); }
   /** Tick "Ask the swarm" and make sure the click landed: joining opens the hub socket (/swarm) at once. */
-  async tickAskSwarm(pos = POS.askSwarm) {
+  async tickAskSwarm(ui = UI.askSwarm) {
     const hub = () => this.sockets.filter((u) => new URL(u).pathname === "/swarm").length;
     const before = hub();
-    await this.click(...pos);
+    const { at } = await this.press(ui);
     const end = Date.now() + 5_000;
     while (hub() === before) {
-      if (Date.now() > end) throw new Error(`missed Ask the swarm: no /swarm socket opened after the click at ${pos}; did the chat layout move? (POS in helpers.cjs)`);
+      if (Date.now() > end) throw new Error(`missed Ask the swarm: no /swarm socket opened after the click at ${at}`);
       await sleep(100);
     }
   }
@@ -153,7 +211,7 @@ class DocsPage {
   }
   /** Through the real file picker: click "Add files..." and answer the chooser. */
   async pick(files) {
-    const [fc] = await Promise.all([this.page.waitForEvent("filechooser"), this.click(...POS.addFiles)]);
+    const [fc] = await Promise.all([this.page.waitForEvent("filechooser"), this.press(UI.addFiles)]);
     await fc.setFiles(files.map(fileArg));
   }
   /** A synthetic drag-and-drop of files onto the canvas (egui reads `dataTransfer.files`). */
@@ -172,8 +230,8 @@ class DocsPage {
   }
   /** Start a fresh chat so the composer is at its fixed position, type, and press Enter. */
   async ask(text, { fresh = true } = {}) {
-    if (fresh) await this.click(...POS.newChat);
-    await this.click(...POS.composer);
+    if (fresh) await this.press(UI.newChat);
+    await this.press(UI.composer);
     await this.page.keyboard.type(text, { delay: 5 });
     await sleep(150);
     await this.page.keyboard.press("Enter");
@@ -238,7 +296,7 @@ class SwarmPeer {
     // chatFirst: no `anchor=` (that pins the Swarm tab); open the chat, visit Swarm once so the session connects.
     const q = swarmQuery({ ...params, action });
     await page.goto(`${origin(name)}/${chatFirst ? q.replace("anchor=swarm&", "") + "#llmchat" : q}`);
-    if (chatFirst) { await sleep(4000); await peer.click(...POS.toolbarSwarm); }
+    if (chatFirst) { await sleep(4000); await peer.press(UI.tabSwarm); }
     await peer.waitSnap((s) => s.has_agent, 60_000);
     peer.id = await page.evaluate(() => sessionStorage.getItem("pocagi.swarm.peer_id"));
     return peer;
@@ -262,6 +320,7 @@ class SwarmPeer {
     }
     throw new Error(`${this.name}: timeout waiting for ${what}; last snap: ${JSON.stringify(last)?.slice(0, 1500)}`);
   }
+  press(ui) { return press(this, ui); }
   async click(x, y) {
     await this.page.mouse.move(x, y);
     await sleep(120);
@@ -290,4 +349,4 @@ function fileArg(f) {
 
 const fx = (...p) => path.join(FX, ...p);
 
-module.exports = { ROOM, sleep, PORT, FX, fx, DocsPage, SwarmPeer, swarmQuery, POS, VIEWPORT, origin, LIVE };
+module.exports = { ROOM, sleep, PORT, FX, fx, DocsPage, SwarmPeer, swarmQuery, UI, findControls, locate, VIEWPORT, origin, LIVE };

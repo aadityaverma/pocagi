@@ -302,6 +302,10 @@ impl WrapApp {
         cc.egui_ctx
             .add_plugin(crate::accessibility_inspector::AccessibilityInspectorPlugin::default());
 
+        #[cfg(feature = "test-hooks")]
+        cc.egui_ctx
+            .add_plugin(crate::test_controls::TestControls::default());
+
         #[allow(clippy::allow_attributes, unused_mut)]
         let mut slf = Self {
             state: State::default(),
