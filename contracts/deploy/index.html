@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy the test payment contracts</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 2rem 1rem; }
+h1 { font-size: 1.5rem; } h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+select { display: block; font: inherit; padding: .5rem; margin: .25rem 0 1rem; }
+button { font: inherit; padding: .5rem .9rem; margin: .25rem .25rem .25rem 0; min-height: 2.75rem; cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; } dt { opacity: .7; }
+dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+#msg { min-height: 1.5em; } .bad { color: light-dark(#a40000, #ff9d9d); }
+</style>
+</head>
+<body>
+<h1>Deploy the test payment contracts</h1>
+<p>Your wallet signs two transactions: the test credit, then the payment contract that uses it. They cost test network gas only. Contracts and your wallet address are public on that network, permanently.</p>
+<p>This page never needs your private key or recovery phrase. Never type either one anywhere.</p>
+<label>Test network <select id="chain"></select></label>
+<button id="connect">Connect wallet</button><button id="deploy">Deploy (two approvals)</button><button id="reset" hidden>Start over</button>
+<dl><dt>Wallet</dt><dd id="who">not connected</dd></dl>
+<p id="msg" role="status"></p>
+<div id="done" hidden>
+  <h2>Enter these on pay.html</h2>
+  <dl><dt>Test network</dt><dd id="net"></dd><dt>Payment contract</dt><dd id="contract"></dd><dt>Test credit contract</dt><dd id="token"></dd></dl>
+  <p>For the network address (RPC), use an https address for this network, such as the one in your wallet's network settings.</p>
+  <h2>Transactions</h2>
+  <dl><dt>TestCredit</dt><dd id="tx1"></dd><dt>PocagiTabs</dt><dd id="tx2"></dd></dl>
+</div>
+<script src="./page.js"></script>
+</body>
+</html>
