@@ -37,7 +37,7 @@ impl ChatApp {
     /// that scroll, so they never scroll out of reach.
     pub(super) fn narrow_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.add_enabled_ui(!self.generating, |ui| self.conversation_buttons(ui));
+            self.conversation_buttons(ui, !self.generating);
             self.chats_menu(ui);
             self.stop_button(ui);
         });
@@ -404,6 +404,48 @@ mod tests {
             assert!(
                 h.query_by_label_contains("Web search").is_some(),
                 "{w}: options open"
+            );
+        }
+    }
+
+    #[test]
+    fn the_transcript_follows_the_window_when_it_narrows() {
+        let mut app = app_with(&["Describe the sea in two sentences."]);
+        app.transcript[0].reply.raw = "The sea stretches endlessly, its surface shimmering with \
+            sunlight and rippling with gentle waves. It stretches from the horizon to the depths, \
+            a vast and ever-changing expanse."
+            .into();
+        let mut h = harness(app, 900.0, 600.0);
+        for _ in 0..3 {
+            h.run();
+        }
+        for (w, hgt) in [(375.0, 812.0), (430.0, 932.0)] {
+            h.set_size(egui::vec2(w, hgt));
+            for _ in 0..5 {
+                h.run();
+            }
+            for label in ["Describe the sea", "The sea stretches"] {
+                for n in h.query_all_by_label_contains(label) {
+                    let r = n.rect();
+                    assert!(r.max.x <= w + 0.5, "{w}: {label:?} fits the width: {r:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_desktop_toolbar_stays_on_one_line_at_900() {
+        let mut h = harness(app_with(&["a"]), 900.0, 600.0);
+        h.run();
+        h.run();
+        let y = |h: &Harness<'static, ChatApp>, label: &str| {
+            h.get_by_label_contains(label).rect().center().y
+        };
+        let row = y(&h, "Generative UI");
+        for label in ["📄 Documents", "New chat", "💬 "] {
+            assert!(
+                (y(&h, label) - row).abs() < 4.0,
+                "{label:?} is on the toolbar line"
             );
         }
     }

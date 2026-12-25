@@ -669,6 +669,7 @@ impl ChatApp {
                 self.narrow_bar(ui);
                 egui::ScrollArea::vertical()
                     .id_salt("chat_top_narrow")
+                    .max_width(ui.available_width())
                     .max_height(chat_layout::top_max_height(ui.available_height()))
                     .show(ui, |ui| {
                         // First, so opening it shows the options without scrolling.
@@ -689,8 +690,12 @@ impl ChatApp {
             } else {
                 (ui.available_height() - COMPOSER_HEIGHT).max(160.0)
             };
+            // max_width: a vertical scroll area otherwise keeps the width its content had last
+            // frame, and wrapped text fills that width, so after the window narrows (a phone
+            // rotated, a desktop window dragged narrow) the transcript stays too wide.
             let pressed = egui::ScrollArea::vertical()
                 .id_salt("chat_transcript")
+                .max_width(ui.available_width())
                 .max_height(height)
                 .auto_shrink([false, true])
                 .stick_to_bottom(true)
@@ -1172,43 +1177,49 @@ impl ChatApp {
 
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         // Always wraps: an overflowing row would widen every row under it (and push Send under
-        // the Documents panel). On one line it looks the same as before.
-        ui.horizontal_wrapped(|ui| {
-            ui.add_enabled_ui(!self.generating, |ui| {
-                ui.checkbox(&mut self.ui_mode, "Generative UI")
-                    .on_hover_text("Ask for structured output and render it as widgets");
-                ui.add_enabled(
-                    self.ui_mode,
-                    egui::Checkbox::new(&mut self.constrain, "Constrain output"),
-                )
-                .on_hover_text("Constrain decoding with the node schema (off = A/B baseline)");
-                ui.add_enabled_ui(self.ui_mode, |ui| {
-                    let before = self.profile.clone();
-                    egui::ComboBox::from_label("Elements")
-                        .selected_text(request::profile_label(&self.profile))
-                        .show_ui(ui, |ui| {
-                            for (value, label, hover) in request::PROFILES {
-                                ui.selectable_value(&mut self.profile, value.to_owned(), label)
-                                    .on_hover_text(hover);
-                            }
-                        });
-                    if before != self.profile {
-                        // The displayed prompt and the compiled grammar both depend on it.
-                        self.ui_prompt = None;
-                        self.profile_changed = true;
-                    }
-                });
-                // On a narrow screen these are in the bar that never scrolls away.
-                if !self.layout.narrow {
-                    self.conversation_buttons(ui);
+        // the Documents panel). On one line it looks the same as before. On a narrow screen the
+        // row stacks: a wrapped row of scopes keeps the width it had when the window was wide,
+        // which widened the whole chat after narrowing (a phone rotated, a window dragged narrow).
+        let narrow = self.layout.narrow;
+        let mut body = |ui: &mut egui::Ui| {
+            // Each control is enabled on its own: a scope around several of them is placed as one
+            // block in a wrapped row, so it took a whole line and pushed the rest down.
+            let free = !self.generating;
+            ui.add_enabled(free, egui::Checkbox::new(&mut self.ui_mode, "Generative UI"))
+                .on_hover_text("Ask for structured output and render it as widgets");
+            ui.add_enabled(
+                free && self.ui_mode,
+                egui::Checkbox::new(&mut self.constrain, "Constrain output"),
+            )
+            .on_hover_text("Constrain decoding with the node schema (off = A/B baseline)");
+            ui.add_enabled_ui(free && self.ui_mode, |ui| {
+                let before = self.profile.clone();
+                egui::ComboBox::from_label("Elements")
+                    .selected_text(request::profile_label(&self.profile))
+                    .show_ui(ui, |ui| {
+                        for (value, label, hover) in request::PROFILES {
+                            ui.selectable_value(&mut self.profile, value.to_owned(), label)
+                                .on_hover_text(hover);
+                        }
+                    });
+                if before != self.profile {
+                    // The displayed prompt and the compiled grammar both depend on it.
+                    self.ui_prompt = None;
+                    self.profile_changed = true;
                 }
             });
-
-            if !self.layout.narrow {
+            // On a narrow screen these are in the bar that never scrolls away.
+            if !narrow {
+                self.conversation_buttons(ui, free);
                 self.stop_button(ui);
                 self.chats_menu(ui);
             }
-        });
+        };
+        if narrow {
+            ui.vertical(|ui| body(ui));
+        } else {
+            ui.horizontal_wrapped(|ui| body(ui));
+        }
 
         if self.profile_changed && self.ui_mode {
             ui.weak("changing elements recompiles the output grammar (~10 s on the next message)");
@@ -1216,11 +1227,11 @@ impl ChatApp {
     }
 
     /// The Documents toggle and New chat.
-    fn conversation_buttons(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(self.docs_toggle(), "📄 Documents")
+    fn conversation_buttons(&mut self, ui: &mut egui::Ui, enabled: bool) {
+        ui.add_enabled(enabled, egui::Checkbox::new(self.docs_toggle(), "📄 Documents"))
             .on_hover_text("Show the panel to add and manage your spreadsheets and documents");
         if ui
-            .button("New chat")
+            .add_enabled(enabled, egui::Button::new("New chat"))
             .on_hover_text("Start a new conversation; this one stays in the 💬 menu")
             .clicked()
         {
