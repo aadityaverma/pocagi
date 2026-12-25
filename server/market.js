@@ -12,6 +12,20 @@ const integer = (x, max = 1e9) => Number.isSafeInteger(x) && x > 0 && x <= max;
 const cost = (tokens, price) => Math.ceil(tokens * price / 1000);
 // How long the unreceipted rest of a hold waits for the other side's last receipt.
 export const SETTLE_GRACE_MS = 120000;
+// Identity markers for self-dealing checks (P7 M2). Hashed, so the ledger keeps no raw contact data.
+export function normalEmail(email) {
+  const [local, domain] = String(email).toLowerCase().trim().split("@");
+  if (!local || !domain) return null;
+  const base = local.split("+")[0];
+  const gmail = domain === "gmail.com" || domain === "googlemail.com";
+  return (gmail ? base.replaceAll(".", "") : base) + "@" + (gmail ? "gmail.com" : domain);
+}
+const mark = (kind, value) => value ? kind + ":" + hash("pocagi:mark:" + kind + ":" + value) : null;
+function payerMarks(p) {
+  const phone = String(p.contact ?? "").replace(/\D/g, "").slice(-10);
+  return [mark("email", p.email && normalEmail(p.email)), mark("phone", phone.length === 10 && phone),
+    mark("vpa", p.vpa && String(p.vpa).toLowerCase().trim())].filter(Boolean);
+}
 function requireThat(ok) {
   if (!ok) throw new Error("Rejected");
 }
@@ -39,10 +53,21 @@ function liveOptions(env) {
       env.POCAGI_X_KEY_SECRET && env.POCAGI_X_ACCOUNT && env.POCAGI_X_WEBHOOK_SECRET?.length >= 16 &&
       Object.keys(providers).length > 0);
   }
-  for (const [user, fund] of Object.entries(providers)) {
-    requireThat(/^[a-f0-9]{64}$/.test(user) && /^fa_[a-zA-Z0-9]+$/.test(fund));
+  // A provider maps to "fa_..." or {"fund":"fa_...","vpa":"name@bank"}. No fund account or
+  // payout VPA may serve two wallets.
+  const seen = new Set(), vpas = {};
+  for (const [user, entry] of Object.entries(providers)) {
+    const { fund, vpa } = typeof entry === "string" ? { fund: entry } : entry ?? {};
+    requireThat(/^[a-f0-9]{64}$/.test(user) && /^fa_[a-zA-Z0-9]+$/.test(fund) &&
+      (vpa === undefined || /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/.test(vpa)));
+    for (const key of ["fund:" + fund, vpa && "vpa:" + vpa.toLowerCase()].filter(Boolean)) {
+      requireThat(!seen.has(key));
+      seen.add(key);
+    }
+    providers[user] = fund;
+    if (vpa) vpas[user] = vpa.toLowerCase();
   }
-  return { packs, payouts, providers, rate, dailyCap };
+  return { packs, payouts, providers, vpas, rate, dailyCap };
 }
 function signed(pk, sig, bytes) {
   requireThat(/^[a-f0-9]{64}$/.test(pk) && /^[a-f0-9]{128}$/.test(sig));
@@ -64,7 +89,7 @@ export function gateway(env, send = fetch) {
     mode, key: null, create: async () => "sim_" + nonce(),
     confirm: async (o, q) => {
       requireThat(q.simulate === true && o.id.startsWith("sim_"));
-      return "local_" + o.id;
+      return { id: "local_" + o.id, marks: [] };
     },
   };
   const key = env.POCAGI_RAZORPAY_KEY_ID, secret = env.POCAGI_RAZORPAY_KEY_SECRET;
@@ -101,7 +126,7 @@ export function gateway(env, send = fetch) {
       const p = await api("payments/" + payment);
       requireThat(p.id === payment && p.order_id === o.id && p.amount === o.amount &&
         p.currency === "INR" && p.status === "captured" && p.captured === true && p.amount_refunded === 0);
-      return payment;
+      return { id: payment, marks: payerMarks(p) };
     },
     async payout(w) {
       requireThat(live?.payouts && live.providers[w.owner] === w.fund && w.paise >= 100);
@@ -139,11 +164,13 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
     return job;
   }
   const log = (user, event, mc, ref) => user.history.unshift({ event, mc, ref, time: Date.now() });
-  function credit(d, o, payment) {
+  function credit(d, o, evidence) {
+    const payment = evidence.id;
     if (o.payment) return requireThat(o.payment === payment);
     requireThat(!Object.values(d.orders).some(other => other.payment === payment));
     const u = d.users[o.owner];
     requireThat(Number.isSafeInteger(u.balance_mc + o.mc));
+    u.marks = [...new Set([...(u.marks ?? []), ...evidence.marks])];
     o.payment = payment;
     u.balance_mc += o.mc;
     log(u, "Top-up", o.mc, o.id);
@@ -266,6 +293,14 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
     for (const h of Object.values(d.holds)) {
       if (h.debit == null && (h.until < Date.now() || h.grace < Date.now())) finish(h);
     }
+    // Everything that ties a wallet to a person: its Google email, the payers that topped it
+    // up, and its payout fund account and VPA. Two wallets that share one cannot trade.
+    function marksOf(id) {
+      const account = Object.values(d.accounts ?? {}).find(a => a.uid === id);
+      return new Set([...(d.users[id]?.marks ?? []), mark("email", account?.email && normalEmail(account.email)),
+        mark("fund", live?.providers[id]), mark("vpa", live?.vpas[id])].filter(Boolean));
+    }
+    const related = (x, y) => { const mx = marksOf(x); return [...marksOf(y)].some(m => mx.has(m)); };
     switch (q.op) {
       case "state":
         return { ...balance(), earned_mc: u.earned_mc, provider: u.provider, peers: u.peers,
@@ -320,7 +355,8 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
           v.expires_ms > Date.now() && v.expires_ms <= Date.now() + 3600000);
         const seller = Object.keys(d.users).find(k => d.users[k].provider && d.users[k].peers.includes(v.provider));
         const amount = cost(v.max_tokens, v.price_per_1k);
-        requireThat(seller && seller !== uid && q.amount_mc === amount && (!live || live.providers[seller]));
+        requireThat(seller && seller !== uid && q.amount_mc === amount && (!live || live.providers[seller]) &&
+          !related(uid, seller));
         if (!d.holds[id]) {
           add(u, "balance_mc", -amount);
           d.holds[id] = { owner: uid, seller, amount, id, digest: hash(bytes), pk: v.buyer_pk,
@@ -350,6 +386,8 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
       case "withdraw": {
         requireThat(!live || (live.payouts && live.providers[uid]));
         requireThat(u.provider && u.balance_mc >= 0 && integer(q.mc) && /^[a-f0-9-]{36}$/.test(q.id));
+        // Markers can appear after a trade (a later top-up), so check again before money leaves.
+        requireThat(!Object.values(d.holds).some(h => h.seller === uid && (h.paid ?? 0) > 0 && related(uid, h.owner)));
         const existing = d.withdrawals[q.id];
         if (existing) requireThat(existing.owner === uid && existing.mc === q.mc);
         else {

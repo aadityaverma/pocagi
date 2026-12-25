@@ -209,6 +209,63 @@ test("M1: refunds and chargebacks take credits back once per id, block spending 
   expect(await bal()).toBe(1000);
   expect((await seller("state")).earned_mc).toBe(8000);
 });
+test("M2: wallets that share a payer, a payout VPA or a fund account cannot trade or withdraw",async()=>{
+  const f=liveFixture();
+  const seller=sha("pocagi:seller"), other=sha("pocagi:other");
+  Object.assign(f.env,{POCAGI_PUBLIC_MARKET:"1",POCAGI_LIVE_PACKS:"1",POCAGI_LIVE_PAYOUTS:"1",POCAGI_MAX_DAILY_PAYOUT_PAISE:"100000"});
+  for (const bad of [{[seller]:"fa_S",[other]:"fa_S"},{[seller]:{fund:"fa_S",vpa:"a@ok"},[other]:{fund:"fa_O",vpa:"A@OK"}},
+      {[seller]:{fund:"fa_S",vpa:"not a vpa"}}]) {
+    f.env.POCAGI_APPROVED_PROVIDERS=JSON.stringify(bad);
+    expect(()=>marketServer({...f.env},temp(),async()=>{throw new Error("no")})).toThrow();
+  }
+  f.env.POCAGI_APPROVED_PROVIDERS=JSON.stringify({[seller]:{fund:"fa_S",vpa:"seller@okbank"}});
+  let n=0;
+  const payer={};
+  const server=marketServer({...f.env},temp(),async(path,opts)=>{
+    if(path.endsWith("/orders"))return Response.json({id:"order_"+(++n),amount:1000,currency:"INR"});
+    const m=path.match(/payments\/pay_(\d+)$/);
+    if(m)return Response.json({id:"pay_"+m[1],order_id:"order_"+m[1],amount:1000,currency:"INR",captured:true,
+      status:"captured",amount_refunded:0,...payer[m[1]]});
+    if(path.endsWith("/payouts"))return Response.json({...JSON.parse(opts.body),id:"pout_M",status:"processing"});
+    throw new Error("Unexpected API call "+path);
+  });
+  const topUp=async(api,who)=>{
+    const order=await api("order",{pack:0});
+    payer[order.id.slice(6)]=who;
+    await f.hook(server,"payment.captured",{id:"pay_"+order.id.slice(6),order_id:order.id});
+  };
+  const s=f.client(server,"seller");
+  const sk=await bind(s);
+  await s("onboard",{accept:true});
+  const trade=async(api,key,status)=>{
+    const channel_id=randomBytes(8).toString("hex");
+    const v={attempt:1,buyer:key.peer,buyer_pk:key.pk,channel_id,expires_ms:Date.now()+30000,
+      max_tokens:1000,model_id:"fixture",price_per_1k:2000,provider:sk.peer,rail:"pocagi-live",session:false,task_id:"m2",v:1};
+    const wire="pocagi.swarm.voucher.v1\0"+JSON.stringify(v);
+    await api("reserve",{channel_id,amount_mc:2000,voucher:{...v,sig:key.proof(wire)}},status);
+    if(status!==200)return;
+    const r={channel_id,cumulative_amount:2000,cumulative_tokens:1000,seq:1};
+    await api("settle",{channel_id,receipt:JSON.stringify({...r,buyer_sig:key.proof("pocagi.swarm.receipt.v1\0"+JSON.stringify({...r,voucher_hash:sha(wire)}))})});
+  };
+  // Paid with the seller's own payout VPA (any case).
+  const a=f.client(server,"a"), ak=await bind(a);
+  await topUp(a,{vpa:"Seller@OKBank"});
+  await trade(a,ak,400);
+  // The seller topped up with the same UPI handle as this buyer.
+  const b=f.client(server,"b"), bk=await bind(b);
+  await topUp(b,{vpa:"family@upi",email:"b@example.invalid"});
+  await topUp(s,{vpa:"family@upi"});
+  await trade(b,bk,400);
+  // Unrelated buyer: allowed, and the seller can withdraw.
+  const c=f.client(server,"c"), ck=await bind(c);
+  await topUp(c,{vpa:"c@upi",contact:"+91 98765 43210"});
+  await trade(c,ck,200);
+  expect((await s("state")).earned_mc).toBe(2000);
+  // Later the seller tops up from the buyer's phone number: earnings from that buyer are held.
+  await topUp(s,{contact:"9876543210"});
+  await s("withdraw",{id:randomUUID(),mc:2000,paise:100},400);
+  expect((await s("state")).earned_mc).toBe(2000);
+});
 test("receipt stays private, pending is not processed, replay cannot regress or mint",async()=>{
   const dir=temp(), market=marketServer({POCAGI_MARKET:"simulate"},dir);
   const owner=client(market), stranger=client(market);

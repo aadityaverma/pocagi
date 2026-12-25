@@ -1,6 +1,7 @@
 import { test, expect, afterEach } from "bun:test";
 import { generateKeyPair, SignJWT } from "jose";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { marketServer } from "./market.js";
@@ -100,4 +101,34 @@ test("no automatic guest merge, signup bonus, token replay or unverified identit
   expect((await b.api("state")).balance_mc).toBe(50000);
   expect(await b.login("first",true)).toEqual({created:false,attached:false});
   expect((await b.api("state")).balance_mc).toBe(0);
+});
+
+test("M2: two Google accounts with the same mailbox (dots, +tags, googlemail) cannot trade; others can",async()=>{
+  const {browser}=fixture();
+  const sha=b=>createHash("sha256").update(b).digest("hex");
+  async function wallet(sub,email){
+    const w=browser();
+    await w.login(sub,false,{email});
+    const {publicKey,privateKey}=generateKeyPairSync("ed25519");
+    const raw=publicKey.export({type:"spki",format:"der"}).subarray(-32);
+    const proof=m=>sign(null,Buffer.from(m),privateKey).toString("hex");
+    const nonce=await w.api("challenge");
+    const {peer}=await w.api("bind",{nonce,pk:raw.toString("hex"),sig:proof("pocagi.market.bind.v1\0"+nonce)});
+    return {...w,peer,pk:raw.toString("hex"),proof};
+  }
+  const buyer=await wallet("buyer-sub","Demo.User+shop@gmail.com");
+  const twin=await wallet("twin-sub","demouser@googlemail.com");
+  const stranger=await wallet("stranger-sub","someone@example.invalid");
+  for(const s of [twin,stranger])await s.api("onboard",{accept:true});
+  const {id}=await buyer.api("order",{pack:0});
+  await buyer.api("confirm",{id,simulate:true});
+  const reserve=(seller,status)=>{
+    const channel_id=randomBytes(8).toString("hex");
+    const v={attempt:1,buyer:buyer.peer,buyer_pk:buyer.pk,channel_id,expires_ms:Date.now()+30000,
+      max_tokens:1000,model_id:"stub",price_per_1k:40,provider:seller.peer,rail:"pocagi-test",session:false,task_id:"m2",v:1};
+    const sig=buyer.proof("pocagi.swarm.voucher.v1\0"+JSON.stringify(v));
+    return buyer.api("reserve",{channel_id,amount_mc:40,voucher:{...v,sig}},status);
+  };
+  await reserve(twin,400);
+  await reserve(stranger,200);
 });
