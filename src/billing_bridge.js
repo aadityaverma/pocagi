@@ -38,8 +38,9 @@ const spendable = (s) => Math.max(0, s.balance_mc - sumHolds(s));
 const remember = (list, id) => { list.push(id); while (list.length > MAX_REMEMBERED) list.shift(); };
 const mc = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 
-/** A wallet over any `{getItem, setItem}` store (localStorage in the page, a fake in tests). */
-export function createWallet(store) {
+/** A wallet over any `{getItem, setItem}` store (localStorage in the page, a fake in tests). With `rail`
+ *  (src/chain_rail.js, off unless set up on pay.html) payments are test tokens on a chain instead. */
+export function createWallet(store, rail = null) {
   const load = () => {
     try {
       const raw = store && store.getItem(STORAGE_KEY);
@@ -111,10 +112,14 @@ export function createWallet(store) {
       return { ok: true };
     },
 
-    rails() { return RAILS.slice(); },
+    rails() { return rail ? [rail.railId] : RAILS.slice(); },
 
     /** Totals for the "Sell idle GPU" panel and the tests. */
     state() {
+      if (rail) {
+        const r = rail.state(), held = Object.values(r.holds).reduce((n, h) => n + h.mc - h.signed, 0);
+        return { rail: rail.railId, balance_mc: rail.balance(), spendable_mc: rail.balance(), held_mc: held, earned_mc: r.earned, spent_mc: r.spent, holds: Object.keys(r.holds).length };
+      }
       const s = load();
       return { balance_mc: s.balance_mc, spendable_mc: spendable(s), held_mc: sumHolds(s), earned_mc: s.earned_mc, spent_mc: s.spent_mc, holds: Object.keys(s.holds).length };
     },
@@ -129,6 +134,13 @@ export function createWallet(store) {
     call(json) {
       let c;
       try { c = JSON.parse(json); } catch (_) { return JSON.stringify({ error: "bad json" }); }
+      if (rail) {
+        // Never fall back to mock credits: that would answer a question about the other rail.
+        try {
+          const r = rail.call(c);
+          if (r) return JSON.stringify(r);
+        } catch (e) { return JSON.stringify({ error: String(e.message || e) }); }
+      }
       switch (c.op) {
         case "balance": return JSON.stringify({ balance_mc: api.balance() });
         case "reserve": {
@@ -163,7 +175,9 @@ export function install(scope) {
     const mem = new Map();
     store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => void mem.set(k, String(v)) };
   }
-  scope.pocagiBilling = createWallet(store);
+  let rail = null;
+  try { rail = scope.pocagiChainRail?.(store) || null; } catch (e) { console.warn("payment rail not used:", e.message); }
+  scope.pocagiBilling = createWallet(store, rail);
   return scope.pocagiBilling;
 }
 

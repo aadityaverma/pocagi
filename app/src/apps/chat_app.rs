@@ -1352,7 +1352,7 @@ impl ChatApp {
         ui.selectable_value(&mut priority, false, "Free swarm")
             .on_hover_text("Peers answer for free, in the shared queue.");
         ui.selectable_value(&mut priority, true, "Priority")
-            .on_hover_text("Peers that sell their idle GPU answer first, for mock credits.");
+            .on_hover_text("Peers that sell their idle GPU answer first, for mock or test credits.");
         ui.weak(format!("{} credits", crate::apps::swarm::paid::credits(v.balance_mc)));
         if priority != v.buying_priority {
             session.borrow_mut().set_priority(priority);

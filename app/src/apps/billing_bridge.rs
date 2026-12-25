@@ -55,6 +55,50 @@ impl Wallet for HostWallet {
     }
 }
 
+/// The page's on-chain rail (`src/chain_rail.js`), reached through the same bridge.
+#[cfg(target_arch = "wasm32")]
+struct HostRail {
+    id: String,
+}
+
+#[cfg(target_arch = "wasm32")]
+fn rail_call(req: &serde_json::Value) -> Option<serde_json::Value> {
+    serde_json::from_str(&js::billing_call(&req.to_string()).ok()?).ok()
+}
+
+/// The rail this page was set up with; `None` is mock credits.
+#[cfg(target_arch = "wasm32")]
+pub fn host_rail() -> Option<Box<dyn super::swarm::paid::Rail>> {
+    let id = rail_call(&serde_json::json!({"op": "rail"}))?.get("rail")?.as_str()?.to_owned();
+    Some(Box::new(HostRail { id }))
+}
+
+#[cfg(target_arch = "wasm32")]
+impl super::swarm::paid::Rail for HostRail {
+    fn id(&self) -> String {
+        self.id.clone()
+    }
+    fn account(&self) -> Option<String> {
+        Some(rail_call(&serde_json::json!({"op": "rail"}))?.get("account")?.as_str()?.to_owned())
+    }
+    fn voucher(&mut self, channel: &str, payee: &str, amount_mc: u64, expires_ms: u64) -> Option<String> {
+        let req = serde_json::json!({"op": "rail_voucher", "channel_id": channel, "payee": payee, "amount_mc": amount_mc, "expires_ms": expires_ms});
+        Some(rail_call(&req)?.get("data")?.as_str()?.to_owned())
+    }
+    fn admit(&mut self, channel: &str, data: &str, amount_mc: u64) -> bool {
+        let req = serde_json::json!({"op": "rail_admit", "channel_id": channel, "data": data, "amount_mc": amount_mc});
+        rail_call(&req).is_some_and(|v| v["ok"] == true)
+    }
+    fn sign(&mut self, channel: &str, amount_mc: u64) -> Option<String> {
+        let req = serde_json::json!({"op": "rail_sign", "channel_id": channel, "amount_mc": amount_mc});
+        Some(rail_call(&req)?.get("sig")?.as_str()?.to_owned())
+    }
+    fn check(&mut self, channel: &str, amount_mc: u64, sig: &str) -> bool {
+        let req = serde_json::json!({"op": "rail_check", "channel_id": channel, "amount_mc": amount_mc, "sig": sig});
+        rail_call(&req).is_some_and(|v| v["ok"] == true)
+    }
+}
+
 /// The bridge request for a call, and what to answer when there is no bridge.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 fn request(c: &WalletCall) -> (serde_json::Value, WalletResult) {

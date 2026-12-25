@@ -131,6 +131,8 @@ pub struct VoucherTerms {
     pub max_tokens: u32,
     pub price_per_1k: u32,
     pub rail: String,
+    /// See [`Voucher::rail_data`].
+    pub rail_data: Option<String>,
     pub session: bool,
     /// Distinguishes channels with otherwise equal terms.
     pub nonce: u64,
@@ -164,14 +166,20 @@ fn sign_voucher_with_channel(id: &Identity, terms: &VoucherTerms, channel_id: St
         expires_ms,
         session: terms.session,
         buyer_pk: super::identity::hex_encode(&id.public_key_bytes()),
+        rail_data: terms.rail_data.clone(),
         sig: String::new(),
     };
     v.sig = id.sign_hex(&voucher_bytes(&v));
     v
 }
 
+/// The channel id [`sign_voucher`] will use for these terms (a rail commits to it first).
+pub fn channel_id(id: &Identity, terms: &VoucherTerms) -> String {
+    channel_id_for(&id.peer_id(), &terms.provider, &terms.task_id, terms.attempt, terms.nonce)
+}
+
 pub fn sign_voucher(id: &Identity, terms: &VoucherTerms, now_ms: u64) -> Voucher {
-    let channel = channel_id_for(&id.peer_id(), &terms.provider, &terms.task_id, terms.attempt, terms.nonce);
+    let channel = channel_id(id, terms);
     let cap = terms.max_tokens.min(cap_for(terms.session));
     sign_voucher_with_channel(id, terms, channel, now_ms.saturating_add(terms.ttl_ms), cap)
 }
@@ -187,6 +195,7 @@ pub fn renew_voucher(id: &Identity, old: &Voucher, expires_ms: u64, max_tokens: 
         max_tokens: 0,
         price_per_1k: old.price_per_1k,
         rail: old.rail.clone(),
+        rail_data: old.rail_data.clone(),
         session: old.session,
         nonce: 0,
         ttl_ms: 0,
@@ -277,6 +286,7 @@ pub fn sign_receipt(id: &Identity, voucher: &Voucher, seq: u64, cumulative_token
         cumulative_tokens,
         cumulative_amount: amount_for(cumulative_tokens, voucher.price_per_1k),
         buyer_sig: String::new(),
+        rail_sig: None,
     };
     r.buyer_sig = id.sign_hex(&receipt_bytes(&r, &voucher_hash(voucher)));
     r
@@ -390,6 +400,7 @@ impl ChannelState {
             || new.provider != old.provider
             || new.price_per_1k != old.price_per_1k
             || new.rail != old.rail
+            || new.rail_data != old.rail_data
             || !new.session
             || !old.session
             || new.expires_ms <= old.expires_ms
@@ -729,6 +740,7 @@ mod tests {
             max_tokens: 2048,
             price_per_1k: PRICE,
             rail: "mock".into(),
+            rail_data: None,
             session: false,
             nonce: 7,
             ttl_ms: 30_000,
