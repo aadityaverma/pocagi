@@ -351,6 +351,9 @@ pub fn engine_label(engine: &str) -> &'static str {
         super::lfm3_choice::ENGINE_LABEL
     } else if engine == "transformers" {
         "CPU (transformers.js)"
+    } else if engine == "wllama" {
+        // The phone CPU tier (M1 T2).
+        "CPU (llama.cpp WASM)"
     } else {
         "WebGPU (WebLLM)"
     }
@@ -972,6 +975,7 @@ mod tests {
         );
         assert_eq!(engine_label("transformers"), "CPU (transformers.js)");
         assert_eq!(engine_label("webllm"), "WebGPU (WebLLM)");
+        assert_eq!(engine_label("wllama"), "CPU (llama.cpp WASM)");
     }
 
     #[test]
