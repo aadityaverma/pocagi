@@ -4,7 +4,7 @@ import {
   InterruptableStoppingCriteria,
   env,
 } from "@huggingface/transformers";
-import { buildPipelineOptions, buildGenerateOptions } from "../../pipeline_options.js";
+import { buildPipelineOptions, buildGenerateOptions, cpuRuntimePaths } from "../../pipeline_options.js";
 
 /**
  * ONNX/wasm engine (the previous backend). No constrained decoding: it ignores
@@ -24,7 +24,7 @@ export function createTransformersEngine() {
       cfg = config;
       env.allowLocalModels = false;
       env.useBrowserCache = true;
-      env.backends.onnx.wasm.wasmPaths = "./";
+      env.backends.onnx.wasm.wasmPaths = cpuRuntimePaths(self.location.href);
       let last = null;
       generator = await pipeline("text-generation", cfg.modelId, {
         ...buildPipelineOptions(cfg),

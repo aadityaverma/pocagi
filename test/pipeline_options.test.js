@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildPipelineOptions, buildGenerateOptions } from "../src/pipeline_options.js";
+import { buildPipelineOptions, buildGenerateOptions, cpuRuntimePaths } from "../src/pipeline_options.js";
 
 test("pipeline options carry dtype and always target wasm", () => {
   const o = buildPipelineOptions({ modelId: "m", dtype: "q4f16" });
@@ -26,4 +26,11 @@ test("generate options are greedy and carry no repetition penalty", () => {
 
 test("max_new_tokens falls back to 110", () => {
   assert.equal(buildGenerateOptions({}).max_new_tokens, 110);
+});
+
+test("the CPU engine loads the CPU-only ONNX Runtime build, beside the page", () => {
+  assert.deepEqual(cpuRuntimePaths("https://x.test/app/webllm_worker.js?v=1"), {
+    mjs: "https://x.test/app/ort-wasm-simd-threaded.mjs",
+    wasm: "https://x.test/app/ort-wasm-simd-threaded.wasm",
+  });
 });

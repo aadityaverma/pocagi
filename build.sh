@@ -59,7 +59,8 @@ echo "=== Copying OCR assets (tesseract worker, core, English data -> $OUT_DIR/o
 node scripts/copy_ocr_assets.mjs "$OUT_DIR/ocr"
 
 echo "=== Copying ONNX Runtime assets ==="
-# transformers.js loads these at runtime from env.backends.onnx.wasm.wasmPaths ("./").
+# transformers.js loads the plain (CPU-only) pair at runtime: cpuRuntimePaths in src/pipeline_options.js. It falls back
+# to the .jsep pair only if wasmPaths is left as a folder.
 # Each .wasm needs its paired .mjs glue module -- copying only the .wasm files
 # yields "no available backend found. ERR: [wasm] Failed to fetch ... .jsep.mjs".
 ORT_DIST="node_modules/onnxruntime-web/dist"
