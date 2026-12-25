@@ -16,6 +16,8 @@ export const PHONE_T1_CONTEXT = 1024;
  * prompt (~1474-1570 tokens) overflows the 1k window; Core fits and answered.
  */
 export const PHONE_T1_PROFILE = "core";
+/** JSON tool calls (the Agent) on phone T1; off until M3-t1-agent-tools makes them work. */
+export const PHONE_T1_TOOLS = false;
 
 /** The app's own default model ids: what the Load button sends when the user picked nothing. */
 export const APP_DEFAULT_MODEL_IDS = new Set([DEFAULT_MLC_MODEL, DEFAULT_WEBLLM_MODEL, DEFAULT_CPU_MODEL].map((s) => s.toLowerCase()));
@@ -95,9 +97,11 @@ export function planLoad(cfg = {}, choice) {
       // F2: the Full profile's prompt does not fit a 1k window; Core does.
       profile: profileFor(cfg.profile ?? "full", { phoneProfileCap: PHONE_T1_PROFILE }),
       phoneProfileCap: PHONE_T1_PROFILE,
-      // F4: tool calls through constrained JSON, so the Agent works on phone T1.
-      webllmTools: true,
     };
+    // F4: tool calls through constrained JSON. Off until it works on a device: the Air's recheck
+    // (2026-12-25) had LFM2.5 never call web_search, and Qwen3's calls fail to parse (an empty
+    // <think></think> first) and its answers overflow 1k with 5 results. Lane M3-t1-agent-tools.
+    if (PHONE_T1_TOOLS) out.webllmTools = true;
     if (b.extraBody) out.extraBody = b.extraBody;
     if (b.tierFallback) out.tierFallback = { ...b.tierFallback, modelId: fit.id };
     delete out.engine;

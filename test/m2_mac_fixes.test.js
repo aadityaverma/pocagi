@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { planLoad, isExplicitPick, profileFor, PHONE_T1_PROFILE } from "../src/mobile/load_plan.js";
+import { planLoad, isExplicitPick, profileFor, PHONE_T1_PROFILE, PHONE_T1_TOOLS } from "../src/mobile/load_plan.js";
 import { chooseTier, tierLabel } from "../src/device_tier.js";
 import { toolReplySchema, toolInstruction, toPlainMessages, parseToolReply, neutralTools } from "../src/ui/engines/json_tools.js";
 import { createWebLLMEngine } from "../src/ui/engines/webllm.js";
@@ -86,8 +86,9 @@ test("F2: profileFor maps a request to the cap, so generate() neither overflows 
 // ---------------------------------------------------------------- F4
 const tools = createPocagiTools({ search: async () => ({}) }).map((t) => ({ name: t.name, description: t.description, parameters: t.parameters }));
 
-test("F4: phone T1 plans turn on JSON tool calls; T2 and desktop plans do not", () => {
-  assert.equal(planLoad({}, pick(android8)).cfg.webllmTools, true);
+test("F4: JSON tool calls stay off on phone T1 until they work on a device; never on T2", () => {
+  assert.equal(PHONE_T1_TOOLS, false);
+  assert.equal(planLoad({}, pick(android8)).cfg.webllmTools, undefined);
   assert.equal(planLoad({}, pick(android8, null, "T2")).cfg.webllmTools, undefined);
 });
 
