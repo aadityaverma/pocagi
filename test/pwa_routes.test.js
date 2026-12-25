@@ -189,3 +189,13 @@ test("scoped deployments: manifest paths are relative to the scope", () => {
   assert.equal(stagedPath({ mode: "navigate" }, new URL(`${ORIGIN}/app/zzz`), c), "index.html");
   assert.equal(stagedPath({ mode: "no-cors" }, new URL(`${ORIGIN}/app/a.js`), c), "a.js");
 });
+
+test("a navigation to an .html file the manifest lists is that page; any other navigation is the app", () => {
+  const c = { ...ctx, scope: `${ORIGIN}/`, manifestHas: (p) => ["index.html", "pay.html", "app.js"].includes(p) };
+  const page = (u, mode = "navigate") => stagedPath({ mode }, new URL(u, ORIGIN), c);
+  assert.equal(page("/pay.html"), "pay.html");
+  assert.equal(page("/pay.html?x=1#y"), "pay.html");
+  for (const u of ["/", "/index.html", "/some/page", "/other.html", "/app.js", "/sub/pay.html"]) assert.equal(page(u), "index.html", u);
+  assert.equal(stagedPath({ mode: "navigate" }, new URL(`${ORIGIN}/pay.html`), ctx), "index.html", "no manifest, no pages");
+  assert.equal(decide(get(`${ORIGIN}/pay.html`, "navigate"), c), "network-first");
+});

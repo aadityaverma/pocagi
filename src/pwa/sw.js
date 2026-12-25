@@ -23,7 +23,7 @@
 // Updates: skipWaiting + clients.claim, no second prompt. The existing
 // "A new version of pocagi is available" notice (index.html) is what asks the user.
 
-import { decide, canCacheIndex, NAV_TIMEOUT_MS } from "./routes.js";
+import { decide, canCacheIndex, stagedPath, NAV_TIMEOUT_MS } from "./routes.js";
 import { createStaging, verifyFailedResponse } from "./staging.js";
 import { idbTrust, memoryTrust } from "./trust.js";
 import { createChunkStore } from "../release/store.js";
@@ -168,26 +168,29 @@ async function cacheFirst(req) {
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
   const isNav = req.mode === "navigate";
-  // Navigations all share one cached entry: this build's index.html.
-  const key = isNav ? new URL("./index.html", self.registration.scope).href : req;
+  // Navigations share one cached entry, this build's index.html, except to a page of its own (pay.html).
+  const page = isNav ? stagedPath(req, new URL(req.url), routeCtx()) : null;
+  const key = isNav ? new URL(page, self.registration.scope).href : req;
   const net = fetch(req).then(async (res) => {
     if (isNav) {
-      // D5: the page gets a signed-and-verified index.html or the old shell, never a bare network response. A
+      let own = false; // verified as this build's
+      // D5: the page gets a signed-and-verified index.html (or page) or the cached one, never a bare network response. A
       // navigation's redirect (opaqueredirect) carries no body: the browser follows it and asks again.
       if (res.type !== "opaqueredirect" && (await verifying())) {
         let reason = "bad-response";
         if (isPlain200(res)) {
           const bytes = new Uint8Array(await res.clone().arrayBuffer());
-          const v = await staging.verifyNavigation(bytes, new TextDecoder().decode(bytes));
+          const v = await staging.verifyNavigation(bytes, new TextDecoder().decode(bytes), page);
           reason = v.ok ? null : v.reason;
+          own = v.ok && v.stamp === BUILD;
         }
         if (reason) {
-          broadcast({ t: "verify-failed", path: "index.html", reason }).catch(() => {});
+          broadcast({ t: "verify-failed", path: page, reason }).catch(() => {});
           return (await cachedHit(cache, key)) || verifyFailedResponse();
         }
       }
       // Only this build's own index.html may replace the offline shell (see canCacheIndex).
-      if (await shellCacheable(res)) cache.put(key, res.clone());
+      if (page === "index.html" ? await shellCacheable(res) : own) cache.put(key, res.clone());
     } else {
       const v = await assetVerdict(req, res);
       if (v.fail) return (await cachedHit(cache, key)) || verifyFailedResponse();
