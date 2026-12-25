@@ -110,11 +110,22 @@ impl LiveVoice {
         std::mem::take(&mut self.spoke)
     }
 
+    /// Speech this module started may still be playing (cleared by `silence`).
+    pub fn spoke(&self) -> bool {
+        self.spoke
+    }
+
     /// The 🔇 toggle; true when it should stop speech now.
     pub fn toggle_mute(&mut self) -> bool {
         self.muted = !self.muted;
         self.muted && self.silence()
     }
+}
+
+/// Stop is pressable while a reply generates, and while a reply this module started is still
+/// being spoken (so Stop can silence it, as its hover text promises).
+pub fn stop_enabled(generating: bool, voice_spoke: bool, page_speaking: bool) -> bool {
+    generating || (voice_spoke && page_speaking)
 }
 
 thread_local! {
@@ -207,6 +218,26 @@ pub fn unlock_audio() {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stop_can_silence_a_reply_being_spoken() {
+        assert!(stop_enabled(true, false, false), "while generating");
+        assert!(stop_enabled(false, true, true), "while our reply is spoken");
+        assert!(!stop_enabled(false, true, false), "speech already ended");
+        assert!(
+            !stop_enabled(false, false, true),
+            "the helper's own speech: Talk/🔇 handle it"
+        );
+        let mut l = LiveVoice::default();
+        assert!(!l.spoke());
+        assert!(
+            l.reply_finished(true, false, false, false, "Hello there.")
+                .is_some()
+        );
+        assert!(l.spoke());
+        assert!(l.silence());
+        assert!(!l.spoke(), "Stop clears it, so the button disables again");
+    }
 
     #[test]
     fn a_new_reply_is_spoken_only_with_the_voice_on_and_unmuted() {

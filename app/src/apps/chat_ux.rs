@@ -68,11 +68,18 @@ impl ChatApp {
         };
         let busy = self.generating;
         let mut action = None;
-        ui.menu_button(format!("💬 {short}"), |ui| {
-            action = chat_store::menu_ui(ui, &mut self.chats, &self.transcript, busy);
-        })
-        .response
-        .on_hover_text("Your conversations: switch, rename, delete, export or import. Kept on this device only.");
+        // Clicks inside (✏, the rename box, 🗑) must not close it: menu_ui closes it itself after
+        // switch, new, export and import.
+        egui::containers::menu::MenuButton::new(format!("💬 {short}"))
+            .config(
+                egui::containers::menu::MenuConfig::new()
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+            )
+            .ui(ui, |ui| {
+                action = chat_store::menu_ui(ui, &mut self.chats, &self.transcript, busy);
+            })
+            .0
+            .on_hover_text("Your conversations: switch, rename, delete, export or import. Kept on this device only.");
         if let Some(a) = action {
             self.run_chat_action(ui.ctx(), a);
         }
@@ -352,6 +359,68 @@ mod tests {
         assert!(
             h.state().docs_open,
             "the desktop panel's setting is left alone"
+        );
+    }
+
+    #[test]
+    fn a_phone_keeps_room_for_the_transcript() {
+        for (w, hgt) in [(375.0, 812.0), (430.0, 932.0)] {
+            let mut h = harness(app_with(&["first", "second", "third"]), w, hgt);
+            h.run();
+            h.run();
+            assert!(h.state().layout.narrow);
+            // No blank strip above the chat (the hidden Documents panel took ~200 px).
+            let new_chat = h.get_by_label("New chat").rect();
+            assert!(
+                new_chat.min.y < 80.0,
+                "{w}: toolbar at the top: {new_chat:?}"
+            );
+            // The options are folded away from the docked composer.
+            assert!(
+                h.query_by_label("🔎 Web search").is_none(),
+                "{w}: options folded"
+            );
+            let composer = h
+                .get_by_role(egui::accesskit::Role::MultilineTextInput)
+                .rect();
+            let last = h.get_by_label("reply to third").rect();
+            assert!(
+                last.max.y <= composer.min.y + 0.5,
+                "{w}: the newest reply is above the composer: {last:?} vs {composer:?}"
+            );
+            assert!(
+                last.max.x <= w + 0.5,
+                "{w}: the reply fits the width: {last:?}"
+            );
+            assert!(
+                composer.min.y - new_chat.max.y >= 0.35 * hgt,
+                "{w}: the transcript keeps at least a third of the screen"
+            );
+            // The options are one tap away.
+            h.get_by_label_contains("Options: swarm").click();
+            for _ in 0..10 {
+                h.run();
+            }
+            assert!(
+                h.query_by_label_contains("Web search").is_some(),
+                "{w}: options open"
+            );
+        }
+    }
+
+    #[test]
+    fn the_chats_menu_stays_open_to_rename() {
+        let mut h = harness(app_with(&["plan a trip"]), 1200.0, 800.0);
+        h.run();
+        h.get_by_label_contains("💬 plan a trip").click();
+        h.run();
+        h.get_by_label("✏").click();
+        h.run();
+        assert!(h.state().chats.renaming.is_some(), "rename started");
+        h.run();
+        assert!(
+            h.query_by_role(egui::accesskit::Role::TextInput).is_some(),
+            "the menu is still open, with the name box"
         );
     }
 

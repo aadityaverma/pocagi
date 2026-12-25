@@ -649,12 +649,14 @@ impl ChatApp {
         };
         if shown.is_none() {
             // Collapsed: the panel still has to poll the bridge for progress.
-            ui.scope_builder(
+            // A child, not a scope: a scope would still take the panel's height in the layout
+            // (the blank strip above the chat on a phone).
+            let mut hidden = ui.new_child(
                 egui::UiBuilder::new()
                     .max_rect(egui::Rect::from_min_size(ui.max_rect().min, egui::Vec2::ZERO))
                     .invisible(),
-                |ui| panel.ui(ui),
             );
+            panel.ui(&mut hidden);
         }
 
         egui::CentralPanel::default().show(ui, |ui| {
@@ -669,6 +671,10 @@ impl ChatApp {
                     .id_salt("chat_top_narrow")
                     .max_height(chat_layout::top_max_height(ui.available_height()))
                     .show(ui, |ui| {
+                        // First, so opening it shows the options without scrolling.
+                        egui::CollapsingHeader::new("Options: swarm, web search, agent, documents")
+                            .id_salt("chat_options_narrow")
+                            .show(ui, |ui| self.composer_options(ui));
                         self.top_controls(ui);
                         self.shared_board_ui(ui);
                     });
@@ -1225,7 +1231,14 @@ impl ChatApp {
     fn stop_button(&mut self, _ui: &mut egui::Ui) {
         #[cfg(target_arch = "wasm32")]
         if _ui
-            .add_enabled(self.generating, egui::Button::new("Stop"))
+            .add_enabled(
+                crate::apps::live_voice::stop_enabled(
+                    self.generating,
+                    crate::apps::live_voice::with(|l| l.spoke()),
+                    self.helper.speaking(),
+                ),
+                egui::Button::new("Stop"),
+            )
             .clicked()
         {
             self.stop.set(true);
@@ -1445,7 +1458,15 @@ impl ChatApp {
             self.talk_button(ui);
         });
         self.voice_row(ui, now);
+        // On a narrow screen the options sit in the scrolling area above the transcript, so the
+        // docked composer stays small and the transcript keeps its room.
+        if !self.layout.narrow {
+            self.composer_options(ui);
+        }
+    }
 
+    /// The per-message options under the composer: swarm, web search, agent, documents.
+    fn composer_options(&mut self, ui: &mut egui::Ui) {
         chat_layout::row(ui, self.layout.narrow, |ui| {
             let swarm = ui
                 .checkbox(&mut self.ask_swarm, "🐝 Ask the swarm")
