@@ -205,7 +205,7 @@ pub fn ui(ui: &mut egui::Ui, steps: &[ToolStep], ended: bool) -> Option<egui::Id
     let mut h = egui::CollapsingHeader::new(header).id_salt("tool_steps");
     // Forcing it open while running makes egui remember it as open, so fold it once when the
     // reply ends; after that the user's own open/close sticks.
-    let forced = ui.id().with("tool_steps_forced_open");
+    let forced = ui.scope_id().with("tool_steps_forced_open");
     let was_forced = ui.data(|d| d.get_temp::<bool>(forced).unwrap_or(false));
     if let Some(open) = fold_state(ended, was_forced) {
         h = h.open(Some(open));
@@ -259,7 +259,7 @@ mod tests {
         let steps = run(vec![StepEvent::Start("web_search".into())]);
         let frame = |ended: bool| {
             let mut open = None;
-            let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ctx.run_ui(egui::RawInput::default(), |ui| {
                 ui.push_id("turn", |ui| {
                     let id = super::ui(ui, &steps, ended).expect("steps shown");
                     open = Some(
@@ -271,7 +271,9 @@ mod tests {
                         .is_open(),
                     );
                 });
-            });
+            })
+            .textures_delta
+            .clear();
             open
         };
         frame(false);
