@@ -12,7 +12,7 @@ import { createSearch } from "./ui/search/index.js";
 import "./helper_bridge.js"; // defines globalThis.pocagiHelper (B5: voice in/out and guide steps for the egui helper)
 import { createLfm3Route, addToCatalog as addLfm3ToCatalog } from "./lfm3/chat_route.js"; // engine "lfm3": in-browser LFM3-Omni via globalThis.pocagiLfm3
 import "./device_bridge.js"; // defines globalThis.pocagiDevice (M1: phone tier + default model, probed only when asked)
-import { withDeviceTier, needsDeviceTier } from "./mobile/load_plan.js";
+import { withDeviceTier, needsDeviceTier, profileFor } from "./mobile/load_plan.js";
 
 // Opt-in peer sharing of model shards (`?share_model=1`). Installed at load so
 // the egui WebRTC mesh finds `globalThis.pocagiModelShare` when it opens peer
@@ -597,6 +597,14 @@ export async function generate(messagesJson, onToken, optionsJson, reqId) {
   if (gate) await gate;
   const messages = JSON.parse(messagesJson);
   const options = optionsJson ? JSON.parse(optionsJson) : {};
+  // M2/F2: a phone T1 load caps the profile (Core in a 1k window); map the request to it.
+  if (options.profile && lastConfigJson) {
+    try {
+      options.profile = profileFor(options.profile, JSON.parse(lastConfigJson));
+    } catch {
+      /* keep the request as it is */
+    }
+  }
   if (options.ui === "json" && options.constrain !== false && options.profile && options.profile !== compiledProfile && lastConfigJson && !JSON.parse(lastConfigJson).lightGrammar) {
     // A different profile needs a fresh worker (grammar compile), which cannot
     // coexist with queued requests; fail them rather than silently drop.

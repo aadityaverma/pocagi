@@ -56,7 +56,7 @@ test("planLoad on a T1 phone: the phone model's MLC build, 1k window, thinking o
   assert.equal(p.cfg.engine, undefined, "the worker still picks WebLLM by its own GPU check");
   assert.equal(p.cfg.tierFallback.engine, "wllama");
   assert.equal(p.cfg.tierFallback.modelId, "lfm2.5-350m");
-  assert.equal(p.cfg.profile, "full");
+  assert.equal(p.cfg.profile, "core", "F2: Full overflows the 1k window");
   assert.match(p.reason, /^T1 GPU: .*LFM2\.5 350M: runs on the GPU/);
   const q = planLoad({ modelId: "Qwen3-0.6B-q4f16_1-MLC" }, choice(android8));
   assert.equal(q.cfg.mlcModelId, "Qwen3-0.6B-q4f16_1-MLC");
