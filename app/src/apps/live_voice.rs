@@ -312,7 +312,7 @@ mod tests {
         let downloading = VoiceStatus::from_json(
             r#"{"state":"downloading","loaded":100000000,"total":515000000}"#,
         );
-        let mut h = egui_kittest::Harness::builder()
+        let mut h = egui_kittest::Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(700.0, 120.0))
             .build_ui(move |ui| status_row(ui, &downloading, false));
         h.run_steps(2);
@@ -324,7 +324,7 @@ mod tests {
 
         with(|l| l.muted = false);
         let ready = VoiceStatus::from_json(r#"{"state":"ready"}"#);
-        let mut h = egui_kittest::Harness::builder()
+        let mut h = egui_kittest::Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(700.0, 120.0))
             .build_ui(move |ui| status_row(ui, &ready, true));
         h.run_steps(2);

@@ -280,7 +280,7 @@ mod tests {
         let c = catalog();
         let picked = std::rc::Rc::new(std::cell::RefCell::new(None::<Selection>));
         let out = picked.clone();
-        let mut harness = egui_kittest::Harness::builder()
+        let mut harness = egui_kittest::Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(700.0, 400.0))
             .build_ui(move |ui| {
                 let mut sel = out.borrow().clone();
@@ -332,7 +332,7 @@ mod tests {
             let pressed = std::rc::Rc::new(std::cell::Cell::new(0u8));
             let out = pressed.clone();
             let shown = status.clone();
-            let mut harness = egui_kittest::Harness::builder()
+            let mut harness = egui_kittest::Harness::builder().allow_missing_glyphs()
                 .with_size(egui::vec2(700.0, 200.0))
                 .build_ui(move |ui| match voice_control(ui, &shown) {
                     VoiceAction::TurnOn => out.set(1),

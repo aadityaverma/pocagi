@@ -215,7 +215,7 @@ mod tests {
     }
 
     fn harness(app: ChatApp, w: f32, h: f32) -> Harness<'static, ChatApp> {
-        Harness::builder()
+        Harness::builder().allow_missing_glyphs()
             .with_size(egui::vec2(w, h))
             .build_ui_state(|ui, app: &mut ChatApp| app.ui_inner(ui), app)
     }

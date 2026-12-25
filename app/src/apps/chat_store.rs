@@ -333,7 +333,8 @@ pub fn menu_ui(
                                 egui::TextEdit::singleline(text)
                                     .desired_width(180.0)
                                     .hint_text(&e.title),
-                            );
+                            )
+                            .accessible_name("Chat name");
                             let enter =
                                 edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                             if ui.button("Save").clicked() || enter {

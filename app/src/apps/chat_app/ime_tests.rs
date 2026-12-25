@@ -1,7 +1,8 @@
 //! The composer with IME and on-screen keyboard input (egui 0.36+ text agent, #8045/#8550).
 //!
 //! eframe web turns `compositionstart/update/end` and `beforeinput` into `Event::Ime`. These tests
-//! feed those events straight into the composer, which is as far as logic can go: the browser side
+//! feed those events straight into the composer (docked at the bottom in the phone layout),
+//! which is as far as logic can go: the browser side
 //! (keyboard placement, autocorrect, iOS Safari) needs a real phone.
 //! eframe web also drops any keydown sent while `isComposing` (and keyCode 229/0), so an Enter that
 //! confirms a composition never reaches the composer's Enter-to-send.
@@ -15,6 +16,7 @@ fn composer_harness(app: ChatApp) -> Harness<'static, ChatApp> {
         .with_size(egui::vec2(390.0, 844.0)) // a phone in portrait
         .build_ui_state(|ui, app: &mut ChatApp| app.ui_inner(ui), app);
     h.run();
+    assert!(h.state().layout.narrow, "the phone layout, with L6's docked composer");
     h.ctx.memory_mut(|m| m.request_focus(egui::Id::unique("chat_composer")));
     h.run();
     h

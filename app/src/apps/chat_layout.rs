@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn touch_spacing_makes_controls_tall_enough() {
         let ctx = egui::Context::default();
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        ctx.run_ui(egui::RawInput::default(), |ui| {
             touch_spacing(ui);
             assert!(ui.spacing().interact_size.y >= TOUCH);
             let r = ui.button("Send");
@@ -115,7 +115,9 @@ mod tests {
             let mut on = false;
             let c = ui.checkbox(&mut on, "x");
             assert!(c.rect.height() >= TOUCH, "{:?}", c.rect);
-        });
+        })
+        .textures_delta
+        .clear();
     }
 
     #[test]
