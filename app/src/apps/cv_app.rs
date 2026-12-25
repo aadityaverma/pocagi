@@ -171,8 +171,11 @@ impl CvApp {
                 {
                     self.filter.clear();
                 }
+                // A fixed id: the clear button appears before it after the first letter, which would
+                // move an automatic id and drop the focus mid-word.
                 ui.add(
                     egui::TextEdit::singleline(&mut self.filter)
+                        .id_salt("cv_filter")
                         .hint_text("filter skills/keywords")
                         .desired_width(200.0),
                 );
@@ -489,5 +492,30 @@ mod tests {
             harness.query_all_by_label_contains("+91").next().is_none(),
             "a phone number reached the public CV"
         );
+    }
+
+    /// The clear button appears after the first letter; the filter must keep its focus and take
+    /// the rest of the word.
+    #[test]
+    fn typing_a_word_into_the_filter_keeps_every_letter() {
+        let mut harness = Harness::builder()
+            .allow_missing_glyphs()
+            .with_size(egui::vec2(900.0, 800.0))
+            .build_ui_state(|ui, app: &mut CvApp| app.ui(ui), CvApp::default());
+        harness.run();
+        harness
+            .get_by_role(egui::accesskit::Role::TextInput)
+            .click();
+        harness.run();
+        for ch in ["r", "u", "s", "t"] {
+            harness
+                .get_by_role(egui::accesskit::Role::TextInput)
+                .type_text(ch);
+            harness.run();
+        }
+        assert_eq!(harness.state().filter, "rust");
+        harness.get_by_label("Clear filter").click();
+        harness.run();
+        assert_eq!(harness.state().filter, "", "the cross clears the filter");
     }
 }

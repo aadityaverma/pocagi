@@ -12,6 +12,13 @@ pub fn paint_cross(painter: &Painter, rect: Rect, stroke: Stroke) {
     painter.line_segment([rect.right_top(), rect.left_bottom()], stroke);
 }
 
+/// Paints a "✓" filling `rect`.
+pub fn paint_check(painter: &Painter, rect: Rect, stroke: Stroke) {
+    let p = |x: f32, y: f32| rect.lerp_inside(Vec2::new(x, y));
+    painter.line_segment([p(0.0, 0.55), p(0.38, 0.9)], stroke);
+    painter.line_segment([p(0.38, 0.9), p(1.0, 0.1)], stroke);
+}
+
 /// A small button the size of [`Ui::small_button`] with a painted "×", named `name` for screen
 /// readers and tests (e.g. "Remove", "Clear filter").
 pub fn cross_button(ui: &mut Ui, name: &str) -> Response {
@@ -41,6 +48,21 @@ pub fn cross_icon(ui: &mut Ui, color: Color32) -> Response {
         paint_cross(
             ui.painter(),
             rect.shrink(side * 0.25),
+            Stroke::new(2.0, color),
+        );
+    }
+    response
+}
+
+/// A "✓" in `color`, sized like one line of body text, for use next to a label. ("✔" comes from
+/// the colour emoji font on Apple platforms: black, whatever the callout's colour.)
+pub fn check_icon(ui: &mut Ui, color: Color32) -> Response {
+    let side = ui.text_style_height(&egui::TextStyle::Body);
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(side), Sense::hover());
+    if ui.is_rect_visible(rect) {
+        paint_check(
+            ui.painter(),
+            rect.shrink(side * 0.2),
             Stroke::new(2.0, color),
         );
     }
@@ -111,6 +133,31 @@ mod tests {
                 "cross {c:?} on panel {panel:?}: too faint"
             );
         }
+    }
+
+    /// The success tick is two strokes in the callout's own colour, never a glyph.
+    #[test]
+    fn the_success_check_is_painted_in_the_given_colour() {
+        let ctx = egui::Context::default();
+        let green = Color32::from_rgb(60, 160, 90);
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let _ = check_icon(ui, green);
+        });
+        out.textures_delta.clear();
+        let lines: Vec<Color32> = out
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::LineSegment { stroke, .. } => Some(stroke.color),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lines, vec![green, green]);
+        assert!(
+            !out.shapes
+                .iter()
+                .any(|s| matches!(s.shape, egui::Shape::Text(_)))
+        );
     }
 
     #[test]

@@ -749,9 +749,10 @@ pub fn move_item<T>(v: &mut Vec<T>, from: usize, to: usize) {
 fn show_callout(ui: &mut Ui, kind: CalloutKind, md: &str) {
     let (accent, icon) = match kind {
         CalloutKind::Info => (Color32::from_rgb(60, 130, 220), "ℹ"),
-        CalloutKind::Success => (Color32::from_rgb(60, 160, 90), "✔"),
+        CalloutKind::Success => (Color32::from_rgb(60, 160, 90), ""),
         CalloutKind::Warning => (Color32::from_rgb(220, 160, 40), "⚠"),
-        // Painted below: a "✖" glyph comes from the colour emoji font on Apple platforms.
+        // Error and Success are painted below: "✖" and "✔" come from the colour emoji font on Apple
+        // platforms, black whatever the accent.
         CalloutKind::Error => (Color32::from_rgb(210, 70, 70), ""),
     };
     egui::Frame::new()
@@ -764,6 +765,8 @@ fn show_callout(ui: &mut Ui, kind: CalloutKind, md: &str) {
             ui.horizontal_top(|ui| {
                 if matches!(kind, CalloutKind::Error) {
                     crate::apps::icons::cross_icon(ui, accent);
+                } else if matches!(kind, CalloutKind::Success) {
+                    crate::apps::icons::check_icon(ui, accent);
                 } else {
                     ui.label(RichText::new(icon).color(accent).strong());
                 }
