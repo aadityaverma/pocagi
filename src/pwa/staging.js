@@ -5,6 +5,7 @@
 // Trust boundary: pages fetch, verify and stage chunks; this module re-verifies the manifest and every chunk at
 // stage-commit, writes the commit record last, and serves only what a commit record names. Manifests read back from
 // the Cache API are re-verified (signature + hash) because a same-origin page can write to Cache storage too.
+import { stagedPath } from "./routes.js";
 import {
   parseManifest, verifyManifest, manifestHash, newTrustState, activeKeys, applyTrust, markInstalled, checkPins,
   sha256Hex, LIMITS, CONTENT_TYPES,
@@ -502,8 +503,6 @@ export function createStaging(deps) {
     const sp = new URL(scope).pathname;
     return u.pathname.startsWith(sp) ? u.pathname.slice(sp.length) : null;
   };
-  const isNavLike = (req, url) => req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
-
   async function markDamaged(build) {
     if (X.activeBuild === build) { X.activeBuild = null; await persist(); }
     await dropCommitted(build);
@@ -519,7 +518,7 @@ export function createStaging(deps) {
     if (!build || build === ownBuild) return null;
     const c = await loadCommitted(build);
     if (!c || refused(c.manifest)) return null;
-    const rel = isNavLike(req, url) ? "index.html" : relOf(url);
+    const rel = stagedPath(req, url, { origin, scope, manifestHas: (p) => c.manifest.files.some((x) => x.path === p) });
     const f = rel && c.manifest.files.find((x) => x.path === rel);
     if (!f) return null;
     const type = f.type;
@@ -576,15 +575,15 @@ export function createStaging(deps) {
     await refreshRoute();
   }
 
-  /** Is `bytes` the index.html some verified manifest signs? `bodyText` supplies the stamp. */
-  async function verifyNavigation(bytes, bodyText) {
+  /** Is `bytes` the `page` (index.html, pay.html) some verified manifest signs? `bodyText` supplies the stamp. */
+  async function verifyNavigation(bytes, bodyText, page = "index.html") {
     await init();
     if (!enabled) return ok({ skipped: true });
     const stamp = /v=(\d{14})/.exec(bodyText)?.[1];
     if (!stamp) return no("no-stamp");
     const m = await manifestForStamp(stamp);
     if (!m) return no("no-manifest");
-    const f = m.files.find((x) => x.path === "index.html");
+    const f = m.files.find((x) => x.path === page);
     if (!f || f.size !== bytes.length || (await sha256Hex(bytes)) !== f.sha256) return no("hash-mismatch");
     // Before the page sees it: the assets it is about to ask for are judged against this manifest.
     if (gt(stamp, ownBuild)) await rememberNext(m);

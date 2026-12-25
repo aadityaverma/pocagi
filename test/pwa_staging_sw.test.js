@@ -60,10 +60,10 @@ async function message(env, msg, source) {
   return replies[0];
 }
 
-async function stampedWorker() {
-  const own = await makeRelease(OWN);
+async function stampedWorker({ files } = {}) {
+  const own = await makeRelease(OWN, { files: files?.(OWN) });
   const env = makeSelf({ origin: ORIGIN });
-  const next = await makeRelease(NEW1);
+  const next = await makeRelease(NEW1, { files: files?.(NEW1) });
   const served = new Map([[OWN, own], [NEW1, next]]);
   env.self._fetch = async (url) => {
     const m = /release\/manifest-(\d{14})\.json/.exec(String(url.url || url));
@@ -175,6 +175,43 @@ test("sw.js bundle: D5 - a tampered navigation falls back to the cached shell, o
   r = await (await env.dispatch("fetch", { request: navReq() })).responded;
   assert.equal(r.status, 200);
   assert.equal(await r.text(), new TextDecoder().decode(own.files.get("index.html")));
+});
+
+test("sw.js bundle: pay.html opens as itself, checked like index.html and never mixed with it", async () => {
+  const enc = new TextEncoder(), dec = new TextDecoder(), type = "text/html; charset=utf-8";
+  const files = (b) => ["index", "pay"].map((n) => ({ path: `${n}.html`, type, data: enc.encode(`<!doctype html>${n}<script src="app.js?v=${b}"></script>`) }));
+  const { env, own, next } = await stampedWorker({ files });
+  const manifests = env.self._fetch;
+  let body = null; // null: offline
+  env.self._fetch = async (r) => {
+    if (/release\/manifest-/.test(String(r.url || r))) return manifests(r);
+    if (body === null) throw new TypeError("offline");
+    return basic(new Response(body, { status: 200, headers: { "content-type": "text/html" } }), r.url);
+  };
+  const go = async (path) => {
+    const r = await (await env.dispatch("fetch", { request: req(path, { mode: "navigate" }) })).responded;
+    const text = await r.text();
+    await new Promise((f) => setTimeout(f, 20));
+    return r.status === 200 ? text : r.status;
+  };
+  const [app, pay] = ["index.html", "pay.html"].map((p) => dec.decode(own.files.get(p)));
+  body = app;
+  assert.equal(await go(""), app);
+  assert.equal(await go("pay.html"), 502, "the app's own signed bytes are not pay.html");
+  assert.ok(env.posted.some((m) => m.t === "verify-failed" && m.path === "pay.html"));
+  body = pay;
+  assert.equal(await go("pay.html?x=1"), pay);
+  assert.equal(await go(""), app, "signed pay.html bytes do not pass as the app: the cached one is used");
+  body = pay.replace("pay", "evil");
+  assert.equal(await go("pay.html"), pay, "tampered: the cached page");
+  body = null;
+  assert.equal(await go("pay.html"), pay, "offline");
+  assert.equal(await go(""), app, "offline");
+  const newer = dec.decode(next.files.get("pay.html"));
+  body = newer;
+  assert.equal(await go("pay.html"), newer, "a newer signed build, before this worker has updated");
+  body = null;
+  assert.equal(await go("pay.html"), pay, "but it does not replace this build's copy");
 });
 
 test("sw.js bundle: an unstamped dev file keeps working (no pins: no staging, no verification)", async () => {

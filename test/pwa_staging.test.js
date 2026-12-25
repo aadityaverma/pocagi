@@ -297,6 +297,16 @@ test("switch-build: refuses an uncommitted build, switches a committed one, serv
   assert.equal((await head.arrayBuffer()).byteLength, 0);
 });
 
+test("a peer-delivered build serves its own pages: pay.html is not the app", async () => {
+  const e = await env();
+  const type = "text/html; charset=utf-8", files = { "index.html": bytes(2, 40), "pay.html": bytes(3, 40) };
+  await committed(e, NEW1, { files: Object.entries(files).map(([path, data]) => ({ path, type, data })) });
+  await e.send({ t: "switch-build", build: NEW1 });
+  for (const [path, want] of [["pay.html", "pay.html"], ["other.html", "index.html"], ["", "index.html"]]) {
+    assert.deepEqual(await read(await e.staging.serve(get(path, { mode: "navigate" }))), files[want], path);
+  }
+});
+
 test("the Content-Type comes from the signed manifest, not the extension", async () => {
   const e = await env();
   await committed(e, NEW1, { files: [

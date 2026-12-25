@@ -19,7 +19,7 @@
 //      on, a navigation carrying it is routed like any other.)
 //   3. A peer-delivered build is active: navigations and every path in its manifest -> staged (answered from
 //      verified chunks, never from the network); everything else -> bypass.
-//   4. Own build active: navigations and index.html -> network-first (caller applies the 3 s timeout, the cached
+//   4. Own build active: navigations (index.html, or an .html file of the manifest: stagedPath) -> network-first (caller applies the 3 s timeout, the cached
 //      shell fallback and the D5 check); model weights -> bypass; shell assets carrying ?v=<this build> -> cache-first
 //      (D5 check on a miss).
 //      With D5 on, a shell asset carrying ?v=<another build> -> network-first, checked against that build's signed
@@ -48,11 +48,16 @@ export function relPath(url, ctx) {
   return url.pathname.startsWith(sp) ? url.pathname.slice(sp.length) : null;
 }
 
-/** The manifest path a staged request maps to: navigations and directory paths are index.html. */
+/**
+ * The manifest path a request maps to. A navigation to an .html file the manifest lists (pay.html) is that file;
+ * every other navigation and directory path is the app, index.html.
+ */
 export function stagedPath(req, url, ctx) {
   const path = url.pathname;
-  if (req.mode === "navigate" || path === "/" || path.endsWith("/") || path.endsWith("/index.html")) return "index.html";
-  return relPath(url, ctx);
+  const rel = relPath(url, ctx);
+  if (path === "/" || path.endsWith("/") || path.endsWith("/index.html")) return "index.html";
+  if (req.mode === "navigate" && !(rel?.endsWith(".html") && ctx.manifestHas?.(rel))) return "index.html";
+  return rel;
 }
 
 export function decide(req, ctx) {
