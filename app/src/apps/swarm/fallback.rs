@@ -200,11 +200,11 @@ pub mod signal_spec {
     }
 }
 
-/// Largest text a browser may publish on the libp2p relay. `libp2p-floodsub` 0.44 caps the
-/// encoded RPC at 2048 bytes and closes the whole connection on a larger one; the rest is
-/// framing (source peer id, 20-byte seqno, topic), measured at 114 bytes.
+/// Largest text a browser publishes on the libp2p relay: the relay forwards no larger message
+/// (`MAX_FLOOD_MSG` in relay/src/limits.rs). Well under floodsub's own frame limit, above which
+/// the browser would lose its connection.
 #[cfg_attr(not(any(test, target_arch = "wasm32")), expect(dead_code))]
-pub const MAX_RELAY_FRAME: usize = 2048 - 128;
+pub const MAX_RELAY_FRAME: usize = 64 * 1024;
 
 /// Proof that a link (or a setup message) was signed by a swarm identity.
 ///
@@ -477,8 +477,9 @@ mod tests {
         wire::set_require_signed(None);
     }
 
-    /// A signed offer or answer is one floodsub message, and a browser cannot send one over
-    /// 2048 bytes, so a proof must not grow with the peers we know.
+    /// A signed offer or answer is one floodsub message. Browsers before the patched floodsub
+    /// (vendor/libp2p-floodsub) cannot read one over 2048 bytes, so a proof must not grow with
+    /// the peers we know.
     #[test]
     fn link_proof_does_not_grow_with_known_peers() {
         use super::super::crypto;
@@ -505,7 +506,8 @@ mod tests {
             "ts": 1_798_174_440_619_u64, "body": sdp, "room": room, "proof": crowded,
         })
         .to_string();
-        assert!(frame.len() <= super::MAX_RELAY_FRAME, "{} bytes", frame.len());
+        // 128: floodsub framing (source peer id, 20-byte seqno, topic), measured at 114 bytes.
+        assert!(frame.len() <= 2048 - 128, "{} bytes", frame.len());
         crypto::forget_peers();
         crypto::set_enabled(None);
     }
