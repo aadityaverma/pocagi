@@ -42,6 +42,7 @@ fn click(h: &mut Harness<'_, WrapApp>, pos: egui::Pos2) {
 #[test]
 fn a_click_at_the_published_centre_hits_the_named_control() {
     let mut h = Harness::builder()
+        .allow_missing_glyphs()
         .with_size(egui::vec2(1200.0, 800.0))
         .build_eframe(|cc| WrapApp::new(cc));
     h.run_steps(3);
@@ -82,6 +83,7 @@ fn a_click_at_the_published_centre_hits_the_named_control() {
 #[test]
 fn the_shared_poll_is_clicked_by_name() {
     let mut h = Harness::builder()
+        .allow_missing_glyphs()
         .with_size(egui::vec2(1200.0, 800.0))
         .build_eframe(|cc| WrapApp::new(cc));
     h.state_mut().state = serde_json::from_value(serde_json::json!({ "chat": {
