@@ -3,10 +3,11 @@
 //   PW_PREFIX=$HOME/pocagi-wt/.pw E2E_CHANNEL=chrome POCAGI_ROOT=$PWD/web_demo \
 //     ~/egui-wt/heavy-locked.sh bash test/e2e/run.sh test/e2e/audit.spec.cjs
 const { test, expect } = require("@playwright/test");
-const { DocsPage, fx, sleep } = require("./helpers.cjs");
+const { DocsPage, fx, sleep, locate } = require("./helpers.cjs");
 
-// "Audit" button of the first file card (canvas coordinates, viewport 1200x800; calibrated by screenshot)
-const AUDIT_BTN = [928, 169];
+// "Audit" button of the first file card, found by role and name in a test-hooks build. `at` is only the fallback for a
+// build without hooks (viewport 1200x800, calibrated by screenshot on egui 0.35).
+const AUDIT_BTN = { role: "button", label: "Audit", nth: 0, at: [928, 169] };
 
 test("Audit button on a spreadsheet card finds the planted total faults", async ({ browser }, testInfo) => {
   const d = await DocsPage.open(browser);
@@ -18,7 +19,7 @@ test("Audit button on a spreadsheet card finds the planted total faults", async 
     await testInfo.attach("before", { body: await d.page.screenshot({ clip: { x: 902, y: 28, width: 298, height: 420 } }), contentType: "image/png" });
 
     if (process.env.SHOT_DIR) await d.page.screenshot({ path: process.env.SHOT_DIR + "/before.png" });
-    await d.click(...AUDIT_BTN); // the real button; the wrapper in helpers.cjs records what audit() returned
+    await d.click(...(await locate(d.page, AUDIT_BTN)).at); // the real button; the wrapper in helpers.cjs records what audit() returned
     if (process.env.SHOT_DIR) { await sleep(3000); await d.page.screenshot({ path: process.env.SHOT_DIR + "/after.png" }); }
     const end = Date.now() + 30_000;
     let rec;

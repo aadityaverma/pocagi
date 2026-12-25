@@ -110,7 +110,10 @@ pub fn show(ui: &mut egui::Ui, offer: &[Attachment]) {
                         lib.borrow_mut().set_share_name(i, name_ok);
                         changed = true;
                     }
-                    if ui.small_button("✖").on_hover_text("Remove from the library").clicked() {
+                    if crate::apps::icons::cross_button(ui, "Remove from the library")
+                        .on_hover_text("Remove from the library")
+                        .clicked()
+                    {
                         remove = Some(i);
                     }
                 });

@@ -60,6 +60,8 @@ pub mod circles_ui;
 pub mod docs_panel;
 /// Dropped files read into bytes (async on the web) for the drop handlers.
 pub mod drops;
+/// Icons painted with strokes, so no platform font can turn them into colour emoji.
+pub mod icons;
 /// "Make an app from this sheet": the sheet-to-app builder dialog (lane A4).
 pub mod app_export_ui;
 /// Share an analysis: the chat's Share dialog and the `#share=` viewer.

@@ -751,7 +751,8 @@ fn show_callout(ui: &mut Ui, kind: CalloutKind, md: &str) {
         CalloutKind::Info => (Color32::from_rgb(60, 130, 220), "ℹ"),
         CalloutKind::Success => (Color32::from_rgb(60, 160, 90), "✔"),
         CalloutKind::Warning => (Color32::from_rgb(220, 160, 40), "⚠"),
-        CalloutKind::Error => (Color32::from_rgb(210, 70, 70), "✖"),
+        // Painted below: a "✖" glyph comes from the colour emoji font on Apple platforms.
+        CalloutKind::Error => (Color32::from_rgb(210, 70, 70), ""),
     };
     egui::Frame::new()
         .fill(accent.gamma_multiply(0.15))
@@ -761,7 +762,11 @@ fn show_callout(ui: &mut Ui, kind: CalloutKind, md: &str) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
-                ui.label(RichText::new(icon).color(accent).strong());
+                if matches!(kind, CalloutKind::Error) {
+                    crate::apps::icons::cross_icon(ui, accent);
+                } else {
+                    ui.label(RichText::new(icon).color(accent).strong());
+                }
                 ui.add(egui::Label::new(to_layout_job(md, ui, TextStyle::Body)).wrap());
             });
         });

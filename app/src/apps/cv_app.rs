@@ -166,7 +166,9 @@ impl CvApp {
             ui.weak("Live:");
             ui.hyperlink_to("pocagi.com", "https://pocagi.com");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if !self.filter.is_empty() && ui.small_button("✖").clicked() {
+                if !self.filter.is_empty()
+                    && crate::apps::icons::cross_button(ui, "Clear filter").clicked()
+                {
                     self.filter.clear();
                 }
                 ui.add(
