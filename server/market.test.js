@@ -1,6 +1,6 @@
 import { test, expect, afterEach, setSystemTime } from "bun:test";
 import { createHash, createHmac, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gateway, marketServer, SETTLE_GRACE_MS } from "./market.js";
@@ -22,6 +22,8 @@ function liveFixture() {
     POCAGI_APPROVED_PROVIDERS:JSON.stringify({[sha("pocagi:seller")]:fund}),
   };
   const dir=temp();
+  env.POCAGI_MARKET_HTML=join(dir,"market.html");
+  writeFileSync(env.POCAGI_MARKET_HTML,'<meta name="pocagi-build" content="v=20261225120000">wallet');
   const calls=[];
   const remote=async (path,opts)=>{
     calls.push(path);
@@ -457,4 +459,31 @@ test("Razorpay adapter rejects live mode, bad callback and mismatched payment ev
   evidence=p;
   await Promise.all([a("confirm",q),a("confirm",q)]);
   expect((await a("state")).balance_mc).toBe(10000);
+});
+
+test("O3: the wallet page is /market.html; live serves the stamped release copy", async () => {
+  const sim = marketServer({ POCAGI_MARKET: "simulate" }, temp());
+  const get = async (server, path, headers = {}) => server(new Request("http://127.0.0.1:18764" + path, { headers }), new URL("http://127.0.0.1:18764" + path));
+  const page = await get(sim, "/market.html");
+  expect(page.status).toBe(200);
+  expect(page.headers.get("content-type")).toContain("text/html");
+  expect(page.headers.get("cross-origin-opener-policy")).toBe("same-origin-allow-popups");
+  expect(await page.text()).toContain('content="v=__BUILD__"');
+  // Old links and bookmarks: a bare /market moves to the page, query kept.
+  const old = await get(sim, "/market?wallet=provider");
+  expect(old.status).toBe(301);
+  expect(old.headers.get("location")).toBe("/market.html?wallet=provider");
+
+  const { env, start, headers } = liveFixture();
+  env.POCAGI_PUBLIC_MARKET = "1";
+  const live = start();
+  const u = new URL("https://pocagi.com/market.html");
+  const r = await live(new Request(u, { headers }), u);
+  expect(r.status).toBe(200);
+  expect(await r.text()).toContain("v=20261225120000");
+  // The service worker accepts a page only with its build stamp: no stamp, no start.
+  writeFileSync(env.POCAGI_MARKET_HTML, "<title>unstamped</title>");
+  expect(start).toThrow();
+  delete env.POCAGI_MARKET_HTML;
+  expect(start).toThrow();
 });

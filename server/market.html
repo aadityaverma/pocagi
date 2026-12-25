@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pocagi-build" content="v=__BUILD__">
 <title>Pocagi | Compute wallet</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f6f0;color:#172e28;font:16px/1.5 system-ui,sans-serif}
@@ -90,7 +91,7 @@ button:disabled{opacity:.5;cursor:default}#packs button{background:white;border:
 <div id="packs"></div></section>
 <section id="peer" hidden><h2 id="peer-title">Test a Priority request</h2>
 <p id="guide">Open the provider first, then join as a buyer and submit a prompt. This local room uses a stub model, not a live GPU.</p>
-<p><a id="second" style="display:none" href="/market?wallet=provider" target="_blank" rel="noopener">Open separate provider wallet</a></p>
+<p><a id="second" style="display:none" href="/market.html?wallet=provider" target="_blank" rel="noopener">Open separate provider wallet</a></p>
 <div class="row"><a id="buyer" href="/?test=1&anchor=swarm&action=connect&paid=1&plan_first=0&room=e2e-72617a6f7270&priority=1&max_price=40">Join as buyer</a>
 <button id="join">Accept test terms &amp; enable provider</button>
 <a id="serve" hidden style="display:none" href="/?test=1&anchor=swarm&action=connect&paid=1&plan_first=0&room=e2e-72617a6f7270&sell=40">Serve at 40 mc / 1k</a></div>

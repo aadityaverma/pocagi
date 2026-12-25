@@ -1186,7 +1186,7 @@ impl ChatApp {
             // block in a wrapped row, so it took a whole line and pushed the rest down.
             let free = !self.generating;
             #[cfg(all(feature = "market-test", target_arch = "wasm32"))]
-            ui.hyperlink_to("Account & wallet", "/market");
+            ui.hyperlink_to("Account & wallet", "/market.html");
             ui.add_enabled(free, egui::Checkbox::new(&mut self.ui_mode, "Generative UI"))
                 .on_hover_text("Ask for structured output and render it as widgets");
             ui.add_enabled(

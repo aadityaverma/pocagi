@@ -12,7 +12,7 @@ test("mobile verification receipt distinguishes refund states without moving cre
     const state=await response.json();
     await route.fulfill({json:{...state,verification:record}});
   });
-  await page.goto(LIVE+"/market");
+  await page.goto(LIVE+"/market.html");
   for(const [status,label] of [["pending","Refund pending"],["failed","Refund failed"],["processed","Refund processed"]]){
     record.status=status;
     await page.locator("#recheck").click();
@@ -33,7 +33,7 @@ test("sandbox: paid WASM inference settles into the provider wallet", async ({ b
     const peer = await SwarmPeer.open(browser, name, { paid: "1", plan_first: "0", ...params }, {
       route: async context => {
         const page = await context.newPage();
-        await page.goto(LIVE + "/market");
+        await page.goto(LIVE + "/market.html");
         await expect(page.locator("#mode")).toHaveText("Local simulation");
         if (action === "buy") {
           await page.locator("#packs button").first().click();

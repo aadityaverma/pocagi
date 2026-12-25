@@ -13,7 +13,7 @@ Bun.serve({
   maxRequestBodySize: 65536,
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === "/market" || url.pathname === "/api/market" || url.pathname.startsWith("/api/market/")) {
+    if (url.pathname === "/market" || url.pathname === "/market.html" || url.pathname === "/api/market" || url.pathname.startsWith("/api/market/")) {
       const response = await market(req, url);
       if (response) return response;
     }

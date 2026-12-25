@@ -138,6 +138,13 @@ if [ "$(cd "$OUT_DIR" && pwd -P)" != "$(cd web_demo && pwd -P)" ]; then
   cp web_demo/chain_pay.js web_demo/chain_bridge.js "$OUT_DIR/"
 fi
 
+if [ "${POCAGI_MARKET_BUILD:-0}" = 1 ]; then
+  # The wallet page goes in the signed manifest, stamped, so the service worker opens /market.html as itself.
+  # The marketplace service serves this same file (POCAGI_MARKET_HTML, server/MARKET.md).
+  sed "s/__BUILD__/$BUILD_ID/g" server/market.html > "$OUT_DIR/market.html"
+  grep -q "__BUILD__" "$OUT_DIR/market.html" && { echo "ERROR: unstamped __BUILD__ left in market.html" >&2; exit 1; }
+fi
+
 echo "=== Service worker + PWA files (stamped with $BUILD_ID) ==="
 # src/pwa/sw.js is bundled (routes.js inlined) into the iife the browser runs as a
 # classic worker; __BUILD__ becomes this build's stamp so the cache name is per build.

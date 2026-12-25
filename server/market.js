@@ -148,6 +148,10 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
   requireThat(Array.isArray(packs) && packs.length && packs.every(p => integer(p.amount) && integer(p.mc)));
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   if (live) requireThat(packs.every(p => p.amount >= 100 && (!live.payouts || p.mc * live.rate <= p.amount * 1000)));
+  // The wallet page. The service worker opens a page only if its bytes are the signed release copy and carry
+  // its build stamp (v=<14 digits>), so live serves build.sh's stamped market.html, not this unstamped source.
+  const marketPage = live ? env.POCAGI_MARKET_HTML : join(import.meta.dir, "market.html");
+  if (live) requireThat(typeof marketPage === "string" && existsSync(marketPage) && /v=\d{14}/.test(readFileSync(marketPage, "utf8")));
   const file = join(directory, live ? "live.json" : pay.mode + (pay.key ? "-" + hash(pay.key).slice(0, 16) : "") + ".json");
   let db = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { users: {}, orders: {}, holds: {}, withdrawals: {} };
   let tail = Promise.resolve();
@@ -431,13 +435,15 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
         catch { return new Response(null,{status:400}); }
       }
     }
-    if (url.pathname === "/market" || url.pathname === "/billing_bridge.js") {
-      const html = url.pathname === "/market";
+    // Old links: once the service worker is installed a bare /market opens the app, so the page is /market.html.
+    if (url.pathname === "/market") return new Response(null, { status: 301, headers: { ...headers, Location: "/market.html" + url.search } });
+    if (url.pathname === "/market.html" || url.pathname === "/billing_bridge.js") {
+      const html = url.pathname === "/market.html";
       if (html) {
         headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups";
         headers["Referrer-Policy"] = live ? "strict-origin-when-cross-origin" : "no-referrer-when-downgrade";
       }
-      return new Response(Bun.file(join(import.meta.dir, html ? "market.html" : "market-bridge.js")),
+      return new Response(Bun.file(html ? marketPage : join(import.meta.dir, "market-bridge.js")),
         { headers: { ...headers, "Content-Type": html ? "text/html; charset=utf-8" : "text/javascript" } });
     }
     const second = url.pathname === "/api/market/provider";

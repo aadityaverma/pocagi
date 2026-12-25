@@ -2154,9 +2154,9 @@ impl SwarmDemo {
                     {
                         ui.label(format!("{} credits available", super::swarm::paid::credits(v.balance_mc)));
                         ui.hyperlink_to("Compute wallet", if v.selling && Self::swarm_search().contains("wallet=provider") {
-                            "/market?wallet=provider"
+                            "/market.html?wallet=provider"
                         } else {
-                            "/market"
+                            "/market.html"
                         });
                     }
                     #[cfg(not(feature = "market-test"))]

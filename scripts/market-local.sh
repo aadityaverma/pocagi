@@ -28,5 +28,5 @@ if [[ ${1:-} != --serve-only ]]; then
       --out-dir web_demo --out-name egui_demo_app --target no-modules --no-typescript
   )
 fi
-echo "Local wallet: http://127.0.0.1:$PORT/market"
+echo "Local wallet: http://127.0.0.1:$PORT/market.html"
 exec bun server/app.ts
