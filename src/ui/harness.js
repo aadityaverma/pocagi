@@ -3,7 +3,7 @@
 // decoding (catalog.js) and the deterministic layer (deterministic.js) are
 // composed here and nowhere else.
 
-import { replySchema, replyEbnf, typesFor } from "./catalog.js";
+import { lightReplySchema, replySchema, replyEbnf, typesFor } from "./catalog.js";
 import { buildMessages } from "./prompt.js";
 import { parseAndValidate } from "./deterministic.js";
 import { route, hintLine } from "./route.js";
@@ -12,13 +12,15 @@ import { runCalcFallback, factLine, calcNodeMd } from "./calc_fallback.js";
 import { sourcesBlock, sourceList } from "./search/index.js";
 
 /**
- * `constraint`: "schema" (json_object + schema), "ebnf" (grammar), "none".
+ * `constraint`: "schema" (json_object + schema), "light" (its shape only, for tablets), "ebnf" (grammar), "none".
  * An engine that cannot constrain gets none regardless.
  */
 export function buildResponseFormat(constraint, profile = "full", first) {
   switch (constraint) {
     case "schema":
       return { type: "json_object", schema: JSON.stringify(replySchema({ profile, first })) };
+    case "light":
+      return { type: "json_object", schema: JSON.stringify(lightReplySchema({ profile })) };
     case "ebnf":
       return { type: "grammar", grammar: replyEbnf() };
     default:

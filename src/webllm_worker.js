@@ -25,10 +25,10 @@ let pump = Promise.resolve();
 // A cold load emits thousands of progress events; each one crossing the worker
 // boundary invokes a wasm-bindgen closure and requests a repaint. Forward only
 // when the visible text would change.
-function postProgress({ text, progress }) {
+function postProgress({ text, progress, stage }) {
   if (text === lastProgressText) return;
   lastProgressText = text;
-  self.postMessage({ type: "progress", data: { text, progress: progress || 0 } });
+  self.postMessage({ type: "progress", data: { text, progress: progress || 0, ...(stage ? { stage } : {}) } });
 }
 
 // Who answered (server engines only): host and whether a fallback provider took over.
@@ -157,9 +157,11 @@ async function handleMessage(event) {
       // Compile the output grammar now so the first message is not a 10 s wait.
       // (A remote server has nothing to warm, and a warm-up would send a chat.)
       if (engine.name !== "openai") {
-        postProgress({ text: "Compiling output grammar", progress: 0.99 });
+        // The stage lets the page put a time limit on the full grammar (ui/grammar_policy.js).
+        const full = engine.capabilities?.constrained && !cfg.lightGrammar;
+        postProgress({ text: "Compiling output grammar", progress: 0.99, stage: full ? "full_grammar" : undefined });
         try {
-          await warmUp(engine, { profile: cfg.profile });
+          await warmUp(engine, { profile: cfg.profile, constraint: cfg.lightGrammar ? "light" : undefined });
         } catch (e) {
           console.warn("Grammar warm-up failed; the first request will compile instead.", e);
         }
@@ -204,7 +206,7 @@ async function handleMessage(event) {
         // Prompt + constraint come from the harness; messages are user/assistant only.
         ({ request, context } = prepareUiRequest(engine, messages, {
           contextBudget: plan?.budget,
-          constraint: options.constrain === false ? "none" : "schema",
+          constraint: options.constrain === false ? "none" : currentConfig.lightGrammar ? "light" : "schema",
           temperature: options.temperature,
           maxTokens: options.maxTokens,
           seed: options.seed,
