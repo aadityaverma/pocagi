@@ -46,9 +46,9 @@ function liveFixture() {
     expect(result.status).toBe(status);
     return result.json();
   };
-  async function hook(server,type,entity,valid=true){
+  async function hook(server,type,entity,valid=true,payload){
     const payout=type.startsWith("payout.");
-    const body=JSON.stringify({event:type,payload:{[payout?"payout":"payment"]:{entity}}});
+    const body=JSON.stringify({event:type,payload:payload??{[payout?"payout":"payment"]:{entity}}});
     const key=payout?env.POCAGI_X_WEBHOOK_SECRET:env.POCAGI_PAYMENT_WEBHOOK_SECRET;
     const signature=createHmac("sha256",valid?key:random()).update(body).digest("hex");
     const uri=base+(payout?"/payouts-hook":"/payments-hook");
@@ -163,6 +163,52 @@ test("live payouts need a daily cap; the cap counts pending and paid, not failed
   expect(calls.filter(path=>path.endsWith("/payouts"))).toHaveLength(2);
 });
 const url = new URL("http://127.0.0.1:18764/api/market");
+test("M1: refunds and chargebacks take credits back once per id, block spending while negative, and give back on failure",async()=>{
+  const {env,start,client,hook}=liveFixture();
+  env.POCAGI_PUBLIC_MARKET="1";
+  env.POCAGI_LIVE_PACKS="1";
+  const server=start();
+  const buyer=client(server,"buyer"), seller=client(server,"seller");
+  const a=await bind(buyer), b=await bind(seller);
+  await seller("onboard",{accept:true});
+  const order=await buyer("order",{pack:0});
+  await hook(server,"payment.captured",{id:"pay_L",order_id:order.id});
+  const spend=async(price)=>{
+    const channel_id=randomBytes(8).toString("hex");
+    const v={attempt:1,buyer:a.peer,buyer_pk:a.pk,channel_id,expires_ms:Date.now()+30000,
+      max_tokens:1000,model_id:"fixture",price_per_1k:price,provider:b.peer,rail:"pocagi-live",session:false,task_id:"m1",v:1};
+    const wire="pocagi.swarm.voucher.v1\0"+JSON.stringify(v);
+    return {channel_id,v,wire,go:status=>buyer("reserve",{channel_id,amount_mc:price,voucher:{...v,sig:a.proof(wire)}},status)};
+  };
+  const s=await spend(8000);
+  await s.go(200);
+  const r={channel_id:s.channel_id,cumulative_amount:8000,cumulative_tokens:1000,seq:1};
+  await buyer("settle",{channel_id:s.channel_id,receipt:JSON.stringify({...r,buyer_sig:a.proof("pocagi.swarm.receipt.v1\0"+JSON.stringify({...r,voucher_hash:sha(s.wire)}))})});
+  const bal=async()=>(await buyer("state")).balance_mc;
+  expect(await bal()).toBe(2000);
+  const refund=(event,id,amount)=>hook(server,event,null,true,{refund:{entity:{id,payment_id:"pay_L",amount}}});
+  const dispute=(event,id,amount)=>hook(server,event,null,true,{dispute:{entity:{id,payment_id:"pay_L",amount}}});
+  await refund("refund.created","rfnd_A",500);
+  await refund("refund.processed","rfnd_A",500);
+  expect(await bal()).toBe(-3000);
+  await (await spend(10)).go(400);
+  await dispute("payment.dispute.created","disp_A",1000);
+  await dispute("payment.dispute.lost","disp_A",1000);
+  expect(await bal()).toBe(-8000); // never more than the pack bought
+  await dispute("payment.dispute.won","disp_A",1000);
+  expect(await bal()).toBe(-3000);
+  await refund("refund.failed","rfnd_A",500);
+  await refund("refund.failed","rfnd_A",500);
+  expect(await bal()).toBe(2000);
+  await refund("refund.processed","rfnd_A",500); // a late duplicate after the failure takes nothing
+  await refund("refund.processed","rfnd_B",100);
+  expect(await bal()).toBe(1000);
+  await hook(server,"refund.processed",null,true,{refund:{entity:{id:"rfnd_C",payment_id:"pay_other",amount:100}}});
+  expect(await bal()).toBe(1000);
+  await hook(server,"refund.processed",null,false,{refund:{entity:{id:"rfnd_D",payment_id:"pay_L",amount:1000}}});
+  expect(await bal()).toBe(1000);
+  expect((await seller("state")).earned_mc).toBe(8000);
+});
 test("receipt stays private, pending is not processed, replay cannot regress or mint",async()=>{
   const dir=temp(), market=marketServer({POCAGI_MARKET:"simulate"},dir);
   const owner=client(market), stranger=client(market);

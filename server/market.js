@@ -166,6 +166,34 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
       log(u, "Payout returned", w.mc, w.id);
     }
   }
+  // Refunds and chargebacks take back the credits a payment bought, in proportion, at most
+  // once per refund or dispute id. The balance may go negative; reserve and withdraw refuse
+  // while it is. A failed refund or a won dispute gives back exactly what it took.
+  function clawback(d, key, paymentId, paise) {
+    d.clawbacks ??= {};
+    if (d.clawbacks[key]) return;
+    const o = Object.values(d.orders).find(x => x.payment && x.payment === paymentId);
+    if (!o) return; // not a wallet order (e.g. the verification link): nothing was credited
+    requireThat(integer(paise) && paise <= o.amount);
+    const mc = Math.min(o.mc - (o.clawed ?? 0), Math.ceil(o.mc * paise / o.amount));
+    const u = d.users[o.owner];
+    u.balance_mc -= mc;
+    o.clawed = (o.clawed ?? 0) + mc;
+    d.clawbacks[key] = { order: o.id, mc, time: Date.now() };
+    log(u, key.startsWith("refund:") ? "Refund" : "Chargeback", -mc, o.id);
+  }
+  function giveBack(d, key) {
+    d.clawbacks ??= {};
+    const c = d.clawbacks[key];
+    if (!c) return void (d.clawbacks[key] = { mc: 0, restored: true, time: Date.now() }); // arrived first
+    if (c.restored) return;
+    c.restored = true;
+    if (!c.mc) return;
+    const o = d.orders[c.order], u = d.users[o.owner];
+    u.balance_mc += c.mc;
+    o.clawed -= c.mc;
+    log(u, key.startsWith("refund:") ? "Refund failed" : "Chargeback won", c.mc, o.id);
+  }
   async function webhook(req, payout) {
     requireThat(req.method === "POST");
     const raw = Buffer.from(await req.arrayBuffer());
@@ -180,6 +208,22 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
         const o = d.orders[p.order_id];
         if (o && !o.payment) credit(d, o, await pay.captured(o, p.id));
       });
+    } else if (!payout && event.startsWith("refund.")) {
+      const r = payload.refund.entity;
+      requireThat(/^rfnd_[a-zA-Z0-9]+$/.test(r.id) && /^pay_[a-zA-Z0-9]+$/.test(r.payment_id));
+      const key = "refund:" + r.id;
+      if (event === "refund.failed") await transact(d => giveBack(d, key));
+      else if (event === "refund.created" || event === "refund.processed") {
+        await transact(d => clawback(d, key, r.payment_id, r.amount));
+      }
+    } else if (!payout && event.startsWith("payment.dispute.")) {
+      const x = payload.dispute.entity, paymentId = x.payment_id ?? payload.payment?.entity?.id;
+      requireThat(/^disp_[a-zA-Z0-9]+$/.test(x.id) && /^pay_[a-zA-Z0-9]+$/.test(paymentId));
+      const key = "dispute:" + x.id;
+      if (event === "payment.dispute.won") await transact(d => giveBack(d, key));
+      else if (["payment.dispute.created", "payment.dispute.lost", "payment.dispute.action_required"].includes(event)) {
+        await transact(d => clawback(d, key, paymentId, x.amount));
+      }
     }
     return new Response(null,{status:204});
   }
@@ -305,7 +349,7 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
       }
       case "withdraw": {
         requireThat(!live || (live.payouts && live.providers[uid]));
-        requireThat(u.provider && integer(q.mc) && /^[a-f0-9-]{36}$/.test(q.id));
+        requireThat(u.provider && u.balance_mc >= 0 && integer(q.mc) && /^[a-f0-9-]{36}$/.test(q.id));
         const existing = d.withdrawals[q.id];
         if (existing) requireThat(existing.owner === uid && existing.mc === q.mc);
         else {
