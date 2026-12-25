@@ -200,6 +200,12 @@ pub mod signal_spec {
     }
 }
 
+/// Largest text a browser may publish on the libp2p relay. `libp2p-floodsub` 0.44 caps the
+/// encoded RPC at 2048 bytes and closes the whole connection on a larger one; the rest is
+/// framing (source peer id, 20-byte seqno, topic), measured at 114 bytes.
+#[cfg_attr(not(any(test, target_arch = "wasm32")), expect(dead_code))]
+pub const MAX_RELAY_FRAME: usize = 2048 - 128;
+
 /// Proof that a link (or a setup message) was signed by a swarm identity.
 ///
 /// `identity.rs` only exposes envelope signing, so a proof is a signed
@@ -210,7 +216,7 @@ pub mod signal_spec {
 #[cfg_attr(not(any(test, target_arch = "wasm32")), expect(dead_code))]
 pub mod link_proof {
     use super::super::identity::{parse_and_verify, wire};
-    use super::super::proto::{Envelope, Kind, Payload, PeerId};
+    use super::super::proto::{CloseReason, Envelope, Kind, Payload, PeerId};
 
     pub const LINK_PREFIX: &str = "pocagi.link.v1|";
     pub const SETUP_PREFIX: &str = "pocagi.sig.v1|";
@@ -229,7 +235,10 @@ pub mod link_proof {
             max_hops: 0,
             deadline: 0,
             path: Vec::new(),
-            payload: Payload::Opine { topic: String::new() },
+            // Must not be a sealable payload: sealing adds a key per known peer (~137 bytes
+            // each), and one known peer was enough to push a setup frame over the relay's
+            // floodsub limit, so a third member could never join. `verify` ignores it.
+            payload: Payload::Close { reason: CloseReason::Cancelled },
         })
     }
 
@@ -466,5 +475,38 @@ mod tests {
         // garbage / unsigned
         assert_eq!(verify("not json"), None);
         wire::set_require_signed(None);
+    }
+
+    /// A signed offer or answer is one floodsub message, and a browser cannot send one over
+    /// 2048 bytes, so a proof must not grow with the peers we know.
+    #[test]
+    fn link_proof_does_not_grow_with_known_peers() {
+        use super::super::crypto;
+        use super::super::identity::{Identity, wire};
+        use super::link_proof::{make, verify};
+        crypto::set_enabled(Some(true));
+        crypto::forget_peers();
+        let id = Identity::generate();
+        let me = id.peer_id();
+        wire::set_identity(id);
+        let room = "x".repeat(57); // longest team transport room: 40-char name, '-', 16 hex
+        let sdp = "s".repeat(458); // Chrome's data-channel offer
+        let binding = format!("pocagi.sig.v1|offer|{me}|0123456789abcdef|1798174440619|{sdp}|{room}");
+        let alone = make(&me, &binding);
+        for _ in 0..10 {
+            let other = Identity::generate();
+            crypto::note_peer(&other.peer_id(), &other.public_key_bytes());
+        }
+        let crowded = make(&me, &binding);
+        assert_eq!(crowded.len(), alone.len(), "no key per known peer");
+        assert_eq!(verify(&crowded), Some((me.clone(), binding)));
+        let frame = serde_json::json!({
+            "pocagi_sig": 1, "t": "offer", "from": me, "to": "0123456789abcdef",
+            "ts": 1_798_174_440_619_u64, "body": sdp, "room": room, "proof": crowded,
+        })
+        .to_string();
+        assert!(frame.len() <= super::MAX_RELAY_FRAME, "{} bytes", frame.len());
+        crypto::forget_peers();
+        crypto::set_enabled(None);
     }
 }

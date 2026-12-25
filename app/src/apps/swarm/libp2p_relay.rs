@@ -249,7 +249,15 @@ impl SwarmTransport for Libp2pRelay {
 
 impl Libp2pRelay {
     /// Publish pre-encoded text on the swarm topic (signalling messages).
+    ///
+    /// A frame floodsub cannot carry is dropped here: publishing it would close the relay
+    /// connection, and with it signalling for every other peer.
     pub fn publish_raw(&self, text: &str) {
+        if text.len() > super::fallback::MAX_RELAY_FRAME {
+            log::warn!("signalling frame of {} bytes is too large for the relay; dropped", text.len());
+            *self.dropped.borrow_mut() += 1;
+            return;
+        }
         if self.outbound.unbounded_send(text.as_bytes().to_vec()).is_err() {
             *self.dropped.borrow_mut() += 1;
         }
