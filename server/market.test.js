@@ -17,7 +17,7 @@ function liveFixture() {
     POCAGI_RAZORPAY_KEY_ID:"rzp_live_"+random(), POCAGI_RAZORPAY_KEY_SECRET:random(),
     POCAGI_PAYMENT_WEBHOOK_SECRET:random(), POCAGI_X_WEBHOOK_SECRET:random(),
     POCAGI_X_KEY_ID:"rzp_live_"+random(), POCAGI_X_KEY_SECRET:random(),
-    POCAGI_X_ACCOUNT:random(), POCAGI_PAISE_PER_CREDIT:"50",
+    POCAGI_X_ACCOUNT:random(), POCAGI_PAISE_PER_CREDIT:"50", POCAGI_MAX_DAILY_PAYOUT_PAISE:"150",
     POCAGI_PACKS:JSON.stringify([{amount:1000,mc:10000}]),
     POCAGI_APPROVED_PROVIDERS:JSON.stringify({[sha("pocagi:seller")]:fund}),
   };
@@ -55,7 +55,7 @@ function liveFixture() {
     const r=await server(new Request(uri,{method:"POST",body,headers:{...headers,"x-razorpay-signature":signature}}),new URL(uri));
     expect(r.status).toBe(valid?204:400);
   }
-  return {env,start,client,calls,hook,fund};
+  return {env,start,client,calls,hook,fund,headers,base};
 }
 
 test("public access, live packs and payouts fail closed independently",async()=>{
@@ -117,6 +117,50 @@ test("mock live rails: recovered capture, verified usage, approved payout, proce
   expect((await provider("state")).earned_mc).toBe(0);
   for(const status of ["reversed","reversed","processed"]) await hook(server,"payout."+status,{...p,status});
   expect((await provider("state")).earned_mc).toBe(2000);
+});
+test("live payouts need a daily cap; the cap counts pending and paid, not failed; proxy secret is exact",async()=>{
+  const {env,start,client,calls,hook,fund,headers,base}=liveFixture();
+  env.POCAGI_PUBLIC_MARKET="1";
+  env.POCAGI_LIVE_PACKS="1";
+  env.POCAGI_LIVE_PAYOUTS="1";
+  const cap=env.POCAGI_MAX_DAILY_PAYOUT_PAISE;
+  for (const bad of [undefined,"","0","99","1.5","abc"]) {
+    env.POCAGI_MAX_DAILY_PAYOUT_PAISE=bad;
+    expect(start).toThrow();
+  }
+  env.POCAGI_MAX_DAILY_PAYOUT_PAISE=cap;
+  const server=start();
+  const u=new URL(base);
+  for (const proxy of [env.POCAGI_PROXY_SECRET+"x",env.POCAGI_PROXY_SECRET.slice(1),""]) {
+    const r=await server(new Request(u,{method:"POST",headers:{...headers,"x-pocagi-proxy":proxy,"x-pocagi-account":"seller"},
+      body:JSON.stringify({op:"state"})}),u);
+    expect(r.status).toBe(403);
+  }
+  const buyer=client(server,"buyer"), seller=client(server,"seller");
+  const a=await bind(buyer), b=await bind(seller);
+  await seller("onboard",{accept:true});
+  const order=await buyer("order",{pack:0});
+  await hook(server,"payment.captured",{id:"pay_L",order_id:order.id});
+  const channel_id=randomBytes(8).toString("hex");
+  const v={attempt:1,buyer:a.peer,buyer_pk:a.pk,channel_id,expires_ms:Date.now()+30000,
+    max_tokens:1000,model_id:"fixture",price_per_1k:6000,provider:b.peer,rail:"pocagi-live",session:false,task_id:"fixture",v:1};
+  const wire="pocagi.swarm.voucher.v1\0"+JSON.stringify(v);
+  await buyer("reserve",{channel_id,amount_mc:6000,voucher:{...v,sig:a.proof(wire)}});
+  const r={channel_id,cumulative_amount:6000,cumulative_tokens:1000,seq:1};
+  const buyer_sig=a.proof("pocagi.swarm.receipt.v1\0"+JSON.stringify({...r,voucher_hash:sha(wire)}));
+  await buyer("settle",{channel_id,receipt:JSON.stringify({...r,buyer_sig})});
+  expect((await seller("state")).earned_mc).toBe(6000);
+  const first={id:randomUUID(),mc:2000,paise:100};
+  await seller("withdraw",first);
+  // 100 already out (processing) + 100 > 150: refused, earnings untouched.
+  await seller("withdraw",{id:randomUUID(),mc:2000,paise:100},400);
+  expect((await seller("state")).earned_mc).toBe(4000);
+  const p={id:"pout_L",reference_id:first.id,fund_account_id:fund,amount:100,currency:"INR"};
+  await hook(server,"payout.failed",{...p,status:"failed"});
+  expect((await seller("state")).earned_mc).toBe(6000);
+  // A failed payout no longer counts toward the cap.
+  await seller("withdraw",{id:randomUUID(),mc:2000,paise:100});
+  expect(calls.filter(path=>path.endsWith("/payouts"))).toHaveLength(2);
 });
 const url = new URL("http://127.0.0.1:18764/api/market");
 test("receipt stays private, pending is not processed, replay cannot regress or mint",async()=>{

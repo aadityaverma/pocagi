@@ -18,6 +18,11 @@ function authenticate(secret, bytes, signature) {
   const expected = createHmac("sha256", secret).update(bytes).digest();
   requireThat(timingSafeEqual(expected, Buffer.from(signature, "hex")));
 }
+// Compare digests so neither the length nor the content leaks through timing.
+function sameSecret(given, secret) {
+  return typeof given === "string" && typeof secret === "string" && secret.length > 0 &&
+    timingSafeEqual(createHash("sha256").update(given).digest(), createHash("sha256").update(secret).digest());
+}
 function liveOptions(env) {
   const packs = env.POCAGI_LIVE_PACKS === "1";
   const payouts = env.POCAGI_LIVE_PAYOUTS === "1";
@@ -25,15 +30,17 @@ function liveOptions(env) {
     env.POCAGI_PAYMENT_WEBHOOK_SECRET?.length >= 16);
   const providers = JSON.parse(env.POCAGI_APPROVED_PROVIDERS || "{}");
   const rate = Number(env.POCAGI_PAISE_PER_CREDIT);
+  // Per provider, rolling 24 hours, in paise. Required with payouts: no cap means no payouts.
+  const dailyCap = Number(env.POCAGI_MAX_DAILY_PAYOUT_PAISE);
   if (payouts) {
-    requireThat(integer(rate,100) && /^rzp_live_[a-zA-Z0-9]+$/.test(env.POCAGI_X_KEY_ID) &&
+    requireThat(integer(rate,100) && integer(dailyCap) && dailyCap >= 100 && /^rzp_live_[a-zA-Z0-9]+$/.test(env.POCAGI_X_KEY_ID) &&
       env.POCAGI_X_KEY_SECRET && env.POCAGI_X_ACCOUNT && env.POCAGI_X_WEBHOOK_SECRET?.length >= 16 &&
       Object.keys(providers).length > 0);
   }
   for (const [user, fund] of Object.entries(providers)) {
     requireThat(/^[a-f0-9]{64}$/.test(user) && /^fa_[a-zA-Z0-9]+$/.test(fund));
   }
-  return { packs, payouts, providers, rate };
+  return { packs, payouts, providers, rate, dailyCap };
 }
 function signed(pk, sig, bytes) {
   requireThat(/^[a-f0-9]{64}$/.test(pk) && /^[a-f0-9]{128}$/.test(sig));
@@ -288,6 +295,9 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
             w.paise = q.mc * live.rate / 1000;
             requireThat(integer(w.paise) && w.paise >= 100 && q.paise === w.paise);
             w.created = Date.now();
+            const recent = Object.values(d.withdrawals).filter(x => x !== w && x.owner === uid &&
+              x.status !== "failed" && x.created > w.created - 86400000).reduce((a, x) => a + x.paise, 0);
+            requireThat(recent + w.paise <= live.dailyCap);
           }
           log(u, "Withdrawal pending", -q.mc, q.id);
         }
@@ -310,7 +320,7 @@ export function marketServer(env = process.env, directory = join(homedir(), ".lo
   return async (req, url) => {
     const headers = { "Cache-Control": "no-store", "X-Frame-Options": "DENY" };
     if (live) {
-      if (req.headers.get("x-pocagi-proxy") !== env.POCAGI_PROXY_SECRET ||
+      if (!sameSecret(req.headers.get("x-pocagi-proxy"), env.POCAGI_PROXY_SECRET) ||
           req.headers.get("host") !== "pocagi.com") return new Response(null,{status:403});
       if (["/api/market/payments-hook","/api/market/payouts-hook"].includes(url.pathname)) {
         try { return await webhook(req, url.pathname.endsWith("payouts-hook")); }
